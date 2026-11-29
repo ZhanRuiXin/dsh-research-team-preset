@@ -411,7 +411,7 @@ export function upsertItem(root, input = {}) {
   if (enteringBlocked && readWorklogSettings(root).blockedMode === 'advisor') {
     return {
       error:
-        'blocked decisions go to the advisor in this project: give the Lead the question with its options and the evidence that separates them (if you are the Lead, consult the advisor yourself), record the answer with research_decision, then set the item to the agreed next step (in_progress with next, or canceled) instead of blocked'
+        'blocked decisions go to the advisor in this project: give the Lead the question with its options and the evidence that separates them (if you are the Lead, consult the advisor yourself), record the answer with research_decision, then record the agreed next step and leave the item in todo for its owner to claim (or cancel it) instead of blocked'
     }
   }
   const history = previous !== undefined && Array.isArray(previous.history) ? [...previous.history] : []

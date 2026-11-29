@@ -92,7 +92,7 @@ export function buildReminder(root) {
     const ids = blockedItems.slice(0, MAX_ITEMS).map((item) => item.id).join(', ')
     const rest = blockedItems.length > MAX_ITEMS ? `, +${blockedItems.length - MAX_ITEMS} more` : ''
     lines.push(
-      `Blocked items the advisor decides (${blockedItems.length}): ${ids}${rest}. The Lead takes each question to the advisor with its options and the evidence that separates them, records the answer with research_decision, then moves the item to the agreed next step (in_progress with next, or canceled).`
+      `Blocked items the advisor decides (${blockedItems.length}): ${ids}${rest}. The Lead takes each question to the advisor with its options and the evidence that separates them, records the answer with research_decision, then records the agreed next step and leaves the item in todo for its owner to claim (or cancels it).`
     )
   }
   if (cards.length > 0) {

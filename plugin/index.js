@@ -101,7 +101,7 @@ Discipline:
 4. Handoff: before moving an item to in_review, run research_scope_check on the changed paths, then record the checklist items with evidence, the execution summary (changed files, self-checks, risks), the base..head commit range when the project uses git, and the next action with research_worklog op=gate.
 5. Review: the reviewer independently re-checks the item and records a PASS/FAIL verdict with evidence through research_worklog op=update; the Lead decides reopen or rework.
 6. Acceptance belongs to the user: never mark an item done. done means the user accepted it (op=update with by="user" after they do); blocked means the work cannot continue; canceled means it will not.
-7. Record decisions with research_decision, evidence with research_evidence, and design fields with research_design; the tools render PLAN.md and docs/evidence.md, so those files are never edited by hand.
+7. Record decisions with research_decision and architecture cards with research_architecture; the owning member records evidence with research_evidence, design fields with research_design, and literature/library writes. The tools render PLAN.md and docs/evidence.md, so those files are never edited by hand.
 8. Report at gates only: when a gate is reached or the user must act, report the item id, status and evidence. Do not narrate ledger bookkeeping between gates.
 9. Ask the user with ask_user_question when you need input, a login, or a decision, and record the wait on the item itself (status plus the question in its next field) instead of inventing a status elsewhere. If the answer does not arrive within the wait timeout, ask the advisor for an independent recommendation, record it with research_decision, and keep the work moving; the advisor's reply is advice, not the user's approval.
 10. The Lead has no file-writing or command-execution tools. write/edit/apply_patch, shells, run_code, terminal control and the write operations of the specialist tools are intentionally withheld; dispatch the step to the role that owns it and do not look for another write path. The Lead keeps read, the ledger, dispatch, integration and delivery.
@@ -2312,7 +2312,7 @@ export function apply(ctx) {
         if (args.blockedMode === 'human' || args.blockedMode === 'advisor') {
           const next = writeWorklogSettings(root, { blockedMode: args.blockedMode })
           return next.blockedMode === 'advisor'
-            ? { mode: 'advisor', message: 'Blockers now go to the advisor: message the advisor with the question and its options, record the answer with research_decision, then set the item to the agreed next step (in_progress with next, or canceled).' }
+            ? { mode: 'advisor', message: 'Blockers now go to the advisor: message the advisor with the question and its options, record the answer with research_decision, then record the agreed next step and leave the item in todo for its owner (or cancel it).' }
             : { mode: 'human', message: "Blockers are the user's call: set the item to blocked and write what it is waiting for." }
         }
         return { mode: readWorklogSettings(root).blockedMode }

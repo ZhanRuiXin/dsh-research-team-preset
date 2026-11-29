@@ -35,7 +35,7 @@ function project(t) {
 
 test('an item moves through todo, claim and gate with generated views', (t) => {
   const dir = project(t)
-  const created = upsertItem(dir, { id: 't-gate1', title: 'Pilot gate', owner: 'lead', next: 'run the pilot' })
+  const created = upsertItem(dir, { id: 't-gate1', title: 'Pilot gate', owner: 'builder', next: 'run the pilot' })
   assert.equal(created.created, true)
   assert.equal(created.item.status, 'todo')
 
@@ -69,6 +69,34 @@ test('claim refuses to take over another owner', (t) => {
   upsertItem(dir, { id: 'task-1', title: 'step', owner: 'data', status: 'in_progress' })
   const result = claimItem(dir, { id: 'task-1', owner: 'builder' })
   assert.match(result.error, /owned by data/)
+})
+
+test('claim refuses a todo item that is already assigned to another owner', (t) => {
+  const dir = project(t)
+  upsertItem(dir, { id: 'task-todo', title: 'assigned but not started', owner: 'builder' })
+  const result = claimItem(dir, { id: 'task-todo', owner: 'data' })
+  assert.match(result.error, /owned by builder/)
+  assert.equal(result.error.includes('todo'), true)
+})
+
+test('the Lead can claim only its own integration work, never a specialist item', (t) => {
+  const dir = project(t)
+  upsertItem(dir, { id: 'integration', title: 'assemble the report' })
+  const claimed = claimItem(dir, { id: 'integration', owner: 'lead', actor: 'lead' })
+  assert.equal(claimed.error, undefined)
+  assert.equal(claimed.item.status, 'in_progress')
+
+  upsertItem(dir, { id: 'build', title: 'fix the runner', owner: 'builder' })
+  const byRole = claimItem(dir, { id: 'build', owner: 'builder', actor: 'lead' })
+  assert.match(byRole.error, /Lead may only claim/)
+
+  const asOwner = claimItem(dir, { id: 'build', owner: 'data', actor: 'lead' })
+  assert.match(asOwner.error, /owned by builder/)
+
+  const unowned = upsertItem(dir, { id: 'unowned', title: 'needs an owner' })
+  const asBuilder = claimItem(dir, { id: 'unowned', owner: 'builder', actor: 'lead' })
+  assert.match(asBuilder.error, /Lead may only claim/)
+  assert.equal(unowned.item.owner, '')
 })
 
 test('a gated item is accepted by the user only, and unknown statuses are rejected', (t) => {

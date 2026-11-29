@@ -471,8 +471,15 @@ export function claimItem(root, input = {}) {
   if (owner === '') return { error: 'owner is required' }
   const previous = readItem(root, id)
   if (previous === undefined) return { error: `no work item "${id}"; create it with op=update first` }
-  if (previous.owner !== '' && previous.owner !== owner && previous.status !== 'todo') {
-    return { error: `"${id}" is owned by ${previous.owner} (${previous.status}); do not take it over — report it to the Lead, who reassigns it` }
+  if (previous.owner !== '' && previous.owner !== owner) {
+    return { error: `"${id}" is owned by ${previous.owner} (${previous.status}); only its owner may claim it` }
+  }
+  // The root agent is the Lead. It may claim integration work of its own, but
+  // never a specialist item: dispatch it to the owning role instead. Without
+  // this check the old todo exception let the Lead pass owner=<role>, move the
+  // item to in_progress, and do the work itself.
+  if (input.actor === 'lead' && owner !== 'lead') {
+    return { error: `the Lead may only claim an item it owns (owner=lead); "${id}" belongs to ${owner} work — dispatch it to ${owner} instead` }
   }
   return upsertItem(root, { ...previous, id, owner, status: 'in_progress' })
 }

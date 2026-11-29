@@ -50,6 +50,7 @@ import {
   writeWorklogSettings
 } from './worklog.js'
 import { matchRoleName, modelForRole } from './settings-store.js'
+import { installLeadGate, restrictLeadTools } from './lead-gate.js'
 
 export const name = 'research-project'
 
@@ -103,6 +104,7 @@ Discipline:
 7. Record decisions with research_decision, evidence with research_evidence, and design fields with research_design; the tools render PLAN.md and docs/evidence.md, so those files are never edited by hand.
 8. Report at gates only: when a gate is reached or the user must act, report the item id, status and evidence. Do not narrate ledger bookkeeping between gates.
 9. Ask the user with ask_user_question when you need input, a login, or a decision, and record the wait on the item itself (status plus the question in its next field) instead of inventing a status elsewhere. If the answer does not arrive within the wait timeout, ask the advisor for an independent recommendation, record it with research_decision, and keep the work moving; the advisor's reply is advice, not the user's approval.
+10. The Lead has no file-writing or command-execution tools. write/edit/apply_patch, shells, run_code, terminal control and the write operations of the specialist tools are intentionally withheld; dispatch the step to the role that owns it and do not look for another write path. The Lead keeps read, the ledger, dispatch, integration and delivery.
 The worklog lives at the project root returned by research_project and is the record.`
 
 async function runGit(cwd, args) {
@@ -1724,6 +1726,9 @@ const RESEARCH_PRESET_ID = 'research-team'
  */
 export async function ensureTeamMode(ctx, agent) {
   if (agent === undefined || agent === null) return false
+  // Even when the Teams service is absent, a root Lead must not keep the
+  // file/command tools it would use to do a teammate's work.
+  restrictLeadTools(agent)
   const teams = typeof ctx.get === 'function' ? ctx.get('agentTeams', false) : undefined
   if (teams === undefined || teams === null) return false
   if (typeof teams.isEnabled !== 'function' || typeof teams.setEnabled !== 'function') return false
@@ -1737,6 +1742,7 @@ export async function ensureTeamMode(ctx, agent) {
 }
 
 export function apply(ctx) {
+  const disposeLeadGuard = installLeadGate(ctx)
   const disposeSection = ctx.systemPrompt.section({
     name: 'plugin:dsh-research-team-worklog',
     order: 180,
@@ -1749,6 +1755,7 @@ export function apply(ctx) {
   const enableTeamFor = (agent) => {
     if (agent === undefined || agent === null) return
     if (agent.session?.header?.origin === 'subagent') return
+    restrictLeadTools(agent)
     void ensureTeamMode(ctx, agent)
   }
 
@@ -2234,7 +2241,7 @@ export function apply(ctx) {
   const disposeWorklog = ctx.tools.register({
     name: 'research_worklog',
     description:
-      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json and one items/<id>.json per item); worklog/PLAN.md, worklog/INDEX.md and worklog/<id>.md are generated views that this tool rewrites, so do not hand-edit them. ops: init (create the store, importing a legacy markdown worklog once), list, get, update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar), claim (take an item as owner and set in_progress; refuses to take over another owner), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next). Status is one of todo, in_progress, in_review, blocked, done, canceled; an internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. Pass parent with the id of the gated item an internal step serves; the panel shows that step inside the item. The project decision mode (op=decision-mode) either leaves blockers to the user (human) or sends every new blocker to the advisor (advisor): in advisor mode a move into blocked is refused, so message the advisor with the question and its options, record the answer with research_decision, and set the agreed next step instead.',
+      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json and one items/<id>.json per item); worklog/PLAN.md, worklog/INDEX.md and worklog/<id>.md are generated views that this tool rewrites, so do not hand-edit them. ops: init (create the store, importing a legacy markdown worklog once), list, get, update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar), claim (take an item as owner and set in_progress; only the owner named on the item may claim it, and the Lead can claim only owner=lead items), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. Pass parent with the id of the gated item an internal step serves; the panel shows that step inside the item. The project decision mode (op=decision-mode) either leaves blockers to the user (human) or sends every new blocker to the advisor (advisor): in advisor mode a move into blocked is refused, so message the advisor with the question and its options, record the answer with research_decision, and set the agreed next step instead.',
     parameters: {
       type: 'object',
       properties: {
@@ -2310,13 +2317,24 @@ export function apply(ctx) {
         }
         return { mode: readWorklogSettings(root).blockedMode }
       }
-      if (op === 'claim') return claimItem(root, { id: args.id, owner: args.owner })
+      if (op === 'claim') {
+        const worker = exec?.agent?.session?.header?.origin === 'subagent'
+        return claimItem(root, { id: args.id, owner: args.owner, actor: worker ? 'member' : 'lead' })
+      }
       if (op === 'gate') {
         const result = gateItem(root, args)
         if (result.error === undefined) renderViews(root)
         return result
       }
       if (op === 'update') {
+        // Claim is the single entry into in_progress: it records the owner and
+        // keeps the Lead from advancing a member's item without dispatching it.
+        if (args.status === 'in_progress') {
+          const previous = readItem(root, args.id)
+          if (previous === undefined || previous.status !== 'in_progress') {
+            return { error: 'in_progress is entered only by op=claim with the item owner; use claim, or leave the item in todo for its owner' }
+          }
+        }
         const result = upsertItem(root, args)
         return result
       }
@@ -2437,6 +2455,7 @@ export function apply(ctx) {
   })
 
   return () => {
+    disposeLeadGuard()
     disposeTeamMode()
     disposeDesign()
     disposeEvidence()

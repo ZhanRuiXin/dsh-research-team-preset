@@ -33,7 +33,7 @@ test('advisor and reviewer have no write scope at all', () => {
   }
 })
 
-test('the Lead is unrestricted', () => {
+test('the Lead has an open scope (its tool gate is separate)', () => {
   const value = checkScope('lead', ['anything/at/all.txt'])
   assert.equal(value.ok, true)
   assert.equal(value.envelope, null)

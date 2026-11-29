@@ -25,13 +25,44 @@ function worker(name, args = {}) {
   }
 }
 
-test('the Lead loses the file and command tools', () => {
-  for (const name of ['write', 'edit', 'apply_patch', 'bash', 'pwsh', 'run_code', 'terminal_send', 'remote_ssh_exec', 'job_kill']) {
+test('the Lead loses the direct file and command tools', () => {
+  for (const name of ['write', 'edit', 'apply_patch', 'bash', 'pwsh', 'terminal_send', 'remote_ssh_exec', 'job_kill']) {
     assert.match(gate.leadToolDenial(root(name)), /does not write files or run commands/)
   }
   assert.equal(gate.leadToolDenial(root('read')), undefined)
   assert.equal(gate.leadToolDenial(root('research_workspace_init')), undefined)
   assert.equal(gate.leadToolDenial(root('research_architecture', { op: 'save' })), undefined)
+})
+
+test('run_code is allowed only as the PTC program entry', () => {
+  assert.equal(
+    gate.leadToolDenial(root('run_code', { code: 'return tools.read()', description: 'read the ledger' })),
+    undefined
+  )
+  const nested = {
+    ...root('run_code', { code: 'return 1', description: 'nested program' }),
+    parent: 'opaque-program-token'
+  }
+  assert.match(gate.leadToolDenial(nested), /PTC program entry/)
+})
+
+test('allowed Lead tools stay reachable through the PTC entry', () => {
+  for (const name of ['research_worklog', 'research_state', 'spawn_teammate_with_model', 'send_message', 'read']) {
+    assert.equal(gate.leadToolDenial(root(name)), undefined)
+  }
+})
+
+test('tools called inside a PTC program are still gated', () => {
+  for (const name of ['write', 'edit', 'apply_patch', 'bash', 'pwsh', 'terminal_send', 'ops_write_file', 'remote_ssh_exec']) {
+    assert.match(
+      gate.leadToolDenial({ ...root(name), parent: 'opaque-program-token' }),
+      /does not write files or run commands/
+    )
+  }
+  assert.match(
+    gate.leadToolDenial({ ...root('research_zotero', { op: 'create' }), parent: 'opaque-program-token' }),
+    /researcher work/
+  )
 })
 
 test('a teammate keeps the tools the Lead loses', () => {
@@ -67,8 +98,9 @@ test('restrictLeadTools removes the tools from a root agent and leaves a teammat
   gate.restrictLeadTools(lead)
   assert.equal(calls.length, 1)
   assert.deepEqual(calls[0].deny, gate.LEAD_RESTRICTED_TOOLS)
-  assert.equal(gate.LEAD_DENIED_TOOLS.includes('run_code'), true)
+  assert.equal(gate.LEAD_DENIED_TOOLS.includes('run_code'), false)
   assert.equal(gate.LEAD_RESTRICTED_TOOLS.includes('run_code'), false)
+  assert.equal(gate.LEAD_RESTRICTED_TOOLS.includes('write'), true)
 
   const teammate = {
     session: { header: { origin: 'subagent' } },
@@ -99,4 +131,26 @@ test('a host without restrict still has the guard', () => {
   }
   gate.installLeadGate(ctx)
   assert.equal(restricted.length, 1)
+})
+
+test('the guard allows the PTC entry without narrowing the tool view', () => {
+  const restricted = []
+  const execution = {
+    name: 'run_code',
+    args: { code: '', description: 'run the program' },
+    agent: {
+      session: { header: { origin: 'startup' } },
+      ctx: { tools: { restrict(definition) { restricted.push(definition) } } }
+    }
+  }
+  const ctx = {
+    tools: {
+      guard(predicate) {
+        assert.equal(predicate(execution), undefined)
+        return () => {}
+      }
+    }
+  }
+  gate.installLeadGate(ctx)
+  assert.equal(restricted.length, 0)
 })

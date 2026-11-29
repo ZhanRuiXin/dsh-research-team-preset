@@ -11,11 +11,19 @@
  *   because they also have read operations (`research_experiment` and the
  *   library/literature tools). It denies only the write operations.
  *
+ * `run_code` is the PTC program entry, not a direct effect tool: in the PTC
+ * tool form every ordinary tool call is wrapped in it, so denying the entry
+ * makes the Lead's allowed tools unreachable. It is therefore allowed as an
+ * entry, while the tools a program calls remain restricted and guarded. This
+ * gate is a workflow boundary, not a code sandbox: a program runs as Node
+ * code in the Lead's session, so the Lead must use it only for the tool
+ * bindings, never for process, filesystem, or child-process APIs.
+ *
  * A subagent is identified by `session.header.origin === 'subagent'`; it is a
  * teammate, not the Lead, so the gate does not apply to it.
  */
 
-/** Tools a root agent may never call: they produce files, commands or jobs. */
+/** Tools a root agent may never call directly: they produce files, commands or jobs. */
 export const LEAD_DENIED_TOOLS = Object.freeze([
   'write',
   'edit',
@@ -23,7 +31,6 @@ export const LEAD_DENIED_TOOLS = Object.freeze([
   'bash',
   'shell',
   'pwsh',
-  'run_code',
   'ops_write_file',
   'ops_edit_file',
   'ops_replace',
@@ -44,13 +51,16 @@ export const LEAD_DENIED_TOOLS = Object.freeze([
   'job_kill'
 ])
 
+/** The reserved PTC program entry that carries every ordinary tool call. */
+export const LEAD_PTC_ENTRY_TOOL = 'run_code'
+
 /**
- * The subset passed to `tools.restrict`. `run_code` is the reserved PTC
- * program entry that `restrict` refuses to name, so it stays out of the mask
- * and is denied by the guard instead.
+ * The subset passed to `tools.restrict`. The PTC entry is reserved and cannot
+ * be named in a restriction mask; it is not a direct effect tool either, so
+ * only the tools a program calls are masked.
  */
 export const LEAD_RESTRICTED_TOOLS = Object.freeze(
-  LEAD_DENIED_TOOLS.filter(name => name !== 'run_code')
+  LEAD_DENIED_TOOLS.filter(name => name !== LEAD_PTC_ENTRY_TOOL)
 )
 
 /** Write operations on tools that must stay visible for their read operations. */
@@ -110,6 +120,13 @@ export function leadToolDenial(execution) {
   if (isLeadExecution(execution) === false) return undefined
   const name = typeof execution?.name === 'string' ? execution.name : ''
   if (name === '') return undefined
+  if (name === LEAD_PTC_ENTRY_TOOL) {
+    // A model-direct call is the program entry. A call nested under an
+    // enclosing execution is not a second entry and has no tool binding.
+    return execution?.parent === undefined
+      ? undefined
+      : `"${name}" is the Lead's PTC program entry; a program calls the tools it exposes, not the entry.`
+  }
   if (LEAD_DENIED_TOOLS.includes(name)) {
     return `the Lead does not write files or run commands: "${name}" belongs to the teammate that owns the step. Dispatch it with research_worklog and spawn_teammate_with_model; a retry with another write tool is refused too.`
   }

@@ -5,6 +5,7 @@
  */
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 const prompt = await import('../plugin/prompt.js')
@@ -18,6 +19,12 @@ test('the persona is the shared core with no role duties baked in', () => {
   assert.match(core, /## Experiment admission/)
   assert.match(core, /research-role-lead/)
   assert.ok(core.length > 15000 && core.length < 30000, `core is ${core.length} chars`)
+  assert.doesNotMatch(core, /todo_write|TodoWrite|todo list/i)
+})
+
+test('the plan-mode section carries no TodoWrite instruction', () => {
+  const patch = readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
+  assert.doesNotMatch(patch, /todo_write|TodoWrite|todo list/i)
 })
 
 test('the row exposes no role-specific persona API', () => {

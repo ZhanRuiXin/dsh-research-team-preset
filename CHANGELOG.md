@@ -12,6 +12,7 @@ All notable changes to Research Team Mode are documented here. The project uses 
 - The bundle tarball no longer carries `panel/`, the separately published sidebar package. The panel declares its own `engines` (Node and DSH) and ships its `LICENSE`.
 - Make a single specialist request a dispatch instead of an exception: the Lead now asks which role owns a request before judging its size, and a one-role task is treated as a full dispatch rather than a reason to keep the work. The size test limits only the small-answer exception, and the scale rule decides how many roles the work needs, not whether to delegate.
 - Enforce that delegation contract at runtime: the Lead has no `write`, `edit`, `apply_patch`, shell, terminal, or specialist record-write tool, and a guard refuses those calls with a dispatch hint; only the owner of a work item can claim it, the Lead can claim only `owner=lead` integration items, and `in_progress` is entered only through a claim. Teammates keep their tools, so the restriction applies to the root Agent alone. `run_code` remains only as the PTC transport wrapper; its inner write and command calls are refused.
+- Scope that runtime gate to sessions running the research-team preset: a creation-mode root keeps its write and command tools, explicit preset selection marks or releases the gate, and a session switched away is released even when its creation-time header still names research-team.
 
 ## 0.3.2 — 2026-11-28
 

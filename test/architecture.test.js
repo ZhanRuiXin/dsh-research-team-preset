@@ -306,6 +306,46 @@ test('teamRoster reports the Lead and continuable children with their work item'
   assert.equal((await teamRoster({}, 's-1', items)).length, 0)
 })
 
+test('teamRoster reads the project members file and the legacy log once', async () => {
+  let observations = 0
+  const ctx = {
+    agents: {
+      get: (id) => (id === 's-cached-team' ? { id: 's-cached-team', status: 'running' } : undefined)
+    },
+    subagents: {
+      rootOf: () => ({ id: 's-cached-team' }),
+      listDescendants: async () => ([
+        { id: 's-tracked', path: 'custom-agent', label: 'custom teammate', mode: 'continuable' },
+        { id: 's-legacy-old', mode: 'continuable' }
+      ])
+    },
+    sessionQuery: {
+      observeSession: async () => {
+        observations += 1
+        return {
+          events: [
+            { type: 'team/member', data: { member: { id: 's-legacy-old', name: 'legacy-name', description: 'old teammate', phase: 'active' } } }
+          ]
+        }
+      }
+    }
+  }
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'research-team-roster-cache-'))
+  fs.mkdirSync(path.join(root, '.research', 'team'), { recursive: true })
+  fs.writeFileSync(
+    path.join(root, '.research', 'team', 'members.jsonl'),
+    `${JSON.stringify({ id: 's-tracked', name: 'custom-agent', role: 'designer' })}\n`
+  )
+  const first = await teamRoster(ctx, 's-cached-team', [], root)
+  // The tracked id has no standard role in its path, so only members.jsonl
+  // (read from `projectRoot`, not the root Agent) admits it to the roster.
+  assert.equal(first.some((row) => row.id === 's-tracked'), true)
+  assert.equal(observations, 1)
+  const second = await teamRoster(ctx, 's-cached-team', [], root)
+  assert.deepEqual(second, first)
+  assert.equal(observations, 1)
+})
+
 test('experiments move through the lifecycle through the tool functions', () => {
   const root = makeRoot()
   const registered = registerRun(root, {

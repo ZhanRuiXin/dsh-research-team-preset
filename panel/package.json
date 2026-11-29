@@ -1,18 +1,39 @@
 {
   "name": "dsh-research-team-panel",
   "version": "0.3.2",
-  "private": true,
-  "description": "Research sidebar module for the Research Team preset: team state, architecture cards and annotations.",
+  "description": "The Research sidebar for the Research Team preset: live team, architecture cards that quote into the composer, work items, experiments and literature.",
   "type": "module",
   "main": "./index.js",
   "exports": {
     ".": "./index.js",
-    "./client": "./client.js"
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "icon.svg",
+    "locale/*.json",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.2.3-alpha.3 <0.3.0"
   },
   "dsh": {
     "client": {
       "platform": "web"
     }
   },
-  "icon": "./icon.svg"
+  "icon": "./icon.svg",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ZhanRuiXin/dsh-research-team-preset.git",
+    "directory": "panel"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

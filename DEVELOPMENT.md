@@ -27,7 +27,14 @@ dsh-research-team-preset/
 │   └── settings-store.js
 ├── settings/index.js         # Settings API (GET/POST /api/dsh-research-team-settings)
 ├── client/index.js           # Plugins-page profile editor (prebuilt module)
+├── locale/                   # Plugin-page title and description (en, zh)
 ├── docs/                     # Translated READMEs and translation notes
+├── icon.svg                  # 36×36 plugin-page artwork (also panel/icon.svg)
+├── panel/                    # Sidebar package (dsh-research-team-panel), published beside the bundle
+│   ├── index.js              # Host half of the second client bundle
+│   ├── client.js             # 科研 tab: roster, architecture, work items, experiments, literature
+│   ├── locale/               # Plugin-page title and description for the row
+│   └── LICENSE               # The panel's own copy, shipped with the published package
 └── test/
     ├── modeled-teammates.test.js
     ├── prompt.test.js
@@ -35,6 +42,7 @@ dsh-research-team-preset/
     ├── literature.test.js
     ├── reminder.test.js
     ├── scope-check.test.js
+    ├── plugin-metadata.test.js
     └── workspace-init.test.js
 ```
 
@@ -64,7 +72,7 @@ node --check client/index.js
 npm test
 ```
 
-`npm test` runs the seventeen test files: spawn routing, permission inheritance and automatic team mode, write-envelope scope checks, worklog scaffolding, the JSON worklog store, architecture cards and the experiment lifecycle, the shared persona, the role-skill provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, and settings-route mounting.
+`npm test` runs the nineteen test files: spawn routing, permission inheritance and automatic team mode, write-envelope scope checks, worklog scaffolding, the JSON worklog store, architecture cards and the experiment lifecycle, the shared persona, the role-skill provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, settings-route mounting, and the plugin-page display metadata of both packages.
 
 Parse `cordis.patch.yml` with the `yaml` package after stripping `!!js` tags, confirm the single `research-team` preset carries the prompt row, the role-skills row and the `research-modeled-teammates` row, then check `prompt/core.md` and every `prompt/roles/*.md` (`node tmp/val-prompt.cjs`). Keep the 12 READMEs structurally in sync (same `## ` and `### ` headings in each).
 
@@ -84,4 +92,11 @@ research_scope_check                     # envelope check on a card handoff
 
 ## Versioning
 
-Semantic versioning. The current release is **0.3.2**; see [CHANGELOG.md](CHANGELOG.md). Releases are tagged from `main` as `vX.Y.Z` and published to npm as `dsh-research-team-preset`.
+Semantic versioning. The current release is **0.3.2**; see [CHANGELOG.md](CHANGELOG.md). Releases are tagged from `main` as `vX.Y.Z`.
+
+Two packages are published in this order:
+
+1. `dsh-research-team-panel` (the `panel/` directory), keeping the same version as the bundle; it declares its own `engines`, ships `LICENSE`, and the bundle tarball does not carry `panel/`: the release-time exact dependency is what installs the panel.
+2. `dsh-research-team-preset`, whose `dependencies` pin that exact panel version so an npm install resolves the bundle's own copy of the sidebar row (bundle-row-package-selection). A link install needs no pin to work, which is why the dependency is added at release time rather than kept in the working tree.
+
+The Plugin page reads display metadata only from a package specifier: `locale/en.json` and `locale/zh.json` supply `meta.title` and `meta.description`, `./icon` supplies the artwork, and the patch rows must name their package (`dsh-research-team-preset`, `dsh-research-team-panel`) for those resources to resolve.

@@ -4,6 +4,11 @@ All notable changes to Research Team Mode are documented here. The project uses 
 
 ## Unreleased
 
+- Ship the Plugin-page display metadata: `locale/en.json` and `locale/zh.json` give the bundle and the sidebar row their own title and a description that names the exact UI labels, the extra model turns, the local `.research/` and Zotero access, and what turning the bundle off removes; both packages export `./locale/*.json` and `./icon`, the 36×36 artwork stays self-contained, and `engines.dsh` now declares the runtime range the code was checked against (`>=0.2.3-alpha.3 <0.3.0`, the first release with the `subagents` roster the panel reads).
+- The sidebar ships as its own published package (`dsh-research-team-panel`, `panel/`) because display metadata is read only from a package specifier: a relative path row would title itself with its module path. Release both packages together, the panel first and the bundle pinned to that exact version, so an npm install resolves the bundle's own copy while a link install keeps using the copy linked into the profile.
+- Read the ledger reminder from DSH 0.2.3's `session` assembly and from the `workingDirectory` projection, so a Host move of the Session directory keeps the reminder on the project the session works in now; the previous `workspaceRegistry` lookup returned a Promise and could never match its synchronous string test.
+- Fix the panel roster's tracked-member lookup: `teamRoster` shadowed the project root with the root Agent, read `members.jsonl` from `[object Object]`, and silently dropped every teammate recorded only there. The parsed members file and the immutable legacy team log are now reused across the five-second panel refresh instead of rescanning the whole session log each time.
+- The bundle tarball no longer carries `panel/`, the separately published sidebar package. The panel declares its own `engines` (Node and DSH) and ships its `LICENSE`.
 - Make a single specialist request a dispatch instead of an exception: the Lead now asks which role owns a request before judging its size, and a one-role task is treated as a full dispatch rather than a reason to keep the work. The size test limits only the small-answer exception, and the scale rule decides how many roles the work needs, not whether to delegate.
 
 ## 0.3.2 — 2026-11-28

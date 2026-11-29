@@ -59,6 +59,15 @@ const execFileAsync = promisify(execFile)
 
 const NL = String.fromCharCode(10)
 const TEAM_MEMBER_EVENT = 'team/member'
+const CACHE_LIMIT = 32
+const MEMBERS_CACHE_LIMIT = 64
+// The legacy team log only exists on sessions recorded before teammates became
+// subagents. Re-reading it on every five-second panel refresh repeats a full
+// session-log scan for a value that cannot change; keep the first observation.
+const legacyTeamCache = new Map()
+// members.jsonl is small but read on the same refresh; reuse the parsed rows
+// until the file changes.
+const teamMembersCache = new Map()
 
 const PLAN_TEMPLATE = (objective) => `# PLAN
 
@@ -1532,10 +1541,19 @@ function rosterRow(ctx, id, name, role, items, routeRole = '') {
 
 /** Read the teammates this preset recorded under a project. */
 export function readTeamMembers(root) {
+  if (typeof root !== 'string' || root === '') return new Map()
+  const file = path.join(root, '.research', 'team', 'members.jsonl')
+  let stat
+  try {
+    stat = fs.statSync(file)
+  } catch {
+    teamMembersCache.delete(root)
+    return new Map()
+  }
+  const cached = teamMembersCache.get(root)
+  if (cached !== undefined && cached.size === stat.size && cached.mtimeMs === stat.mtimeMs) return cached.members
   const members = new Map()
   try {
-    const file = path.join(String(root), '.research', 'team', 'members.jsonl')
-    if (fs.existsSync(file) === false) return members
     for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/u)) {
       if (line.trim() === '') continue
       try {
@@ -1548,6 +1566,11 @@ export function readTeamMembers(root) {
       } catch {}
     }
   } catch {}
+  if (teamMembersCache.size >= MEMBERS_CACHE_LIMIT) {
+    const oldest = teamMembersCache.keys().next().value
+    if (oldest !== undefined) teamMembersCache.delete(oldest)
+  }
+  teamMembersCache.set(root, { size: stat.size, mtimeMs: stat.mtimeMs, members })
   return members
 }
 
@@ -1562,8 +1585,25 @@ export async function legacyTeamMembers(ctx, sessionId) {
   const query = ctx?.sessionQuery
   if (query === undefined || query === null || typeof query.observeSession !== 'function') return new Map()
   if (typeof sessionId !== 'string' || sessionId === '') return new Map()
-  let observation
-  try { observation = await query.observeSession(sessionId) } catch { return new Map() }
+  const cached = legacyTeamCache.get(sessionId)
+  if (cached !== undefined) return cached
+  const pending = readLegacyTeamMembers(query, sessionId)
+  if (legacyTeamCache.size >= CACHE_LIMIT) {
+    const oldest = legacyTeamCache.keys().next().value
+    if (oldest !== undefined) legacyTeamCache.delete(oldest)
+  }
+  legacyTeamCache.set(sessionId, pending)
+  try {
+    return await pending
+  } catch {
+    // A failed observation must not pin an empty roster on this session.
+    legacyTeamCache.delete(sessionId)
+    return new Map()
+  }
+}
+
+async function readLegacyTeamMembers(query, sessionId) {
+  const observation = await query.observeSession(sessionId)
   const members = new Map()
   try {
     for (const event of Array.isArray(observation?.events) ? observation.events : []) {
@@ -1592,21 +1632,24 @@ export async function legacyTeamMembers(ctx, sessionId) {
  * continuable child of the Lead, so the roster is the Lead plus every
  * continuable descendant; the team service no longer stores members itself.
  */
-export async function teamRoster(ctx, sessionId, items, root) {
+export async function teamRoster(ctx, sessionId, items, projectRoot) {
   try {
     const agent = typeof sessionId === 'string' && sessionId.length > 0 ? ctx?.agents?.get?.(sessionId) : undefined
     if (agent === undefined || agent === null) return []
     const service = ctx?.subagents
     if (service === undefined || typeof service.rootOf !== 'function' || typeof service.listDescendants !== 'function') return []
-    const root = service.rootOf(agent)
-    if (root === undefined || root === null || typeof root.id !== 'string') return []
+    const rootAgent = service.rootOf(agent)
+    if (rootAgent === undefined || rootAgent === null || typeof rootAgent.id !== 'string') return []
     const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
       ? AbortSignal.timeout(4000)
       : undefined
-    const entries = await service.listDescendants(root.id, signal)
+    const entries = await service.listDescendants(rootAgent.id, signal)
     const legacy = await legacyTeamMembers(ctx, sessionId)
-    const tracked = readTeamMembers(root)
-    const lead = rosterRow(ctx, root.id, 'lead', 'lead', items)
+    // `projectRoot` is the project directory the route resolved. Keep it apart
+    // from the root Agent: the previous shadowing read `members.jsonl` from
+    // `[object Object]` and silently dropped every tracked teammate.
+    const tracked = typeof projectRoot === 'string' && projectRoot !== '' ? readTeamMembers(projectRoot) : new Map()
+    const lead = rosterRow(ctx, rootAgent.id, 'lead', 'lead', items)
     lead.description = 'root agent'
     const rows = [lead]
     const seen = new Set([lead.id])
@@ -1630,7 +1673,7 @@ export async function teamRoster(ctx, sessionId, items, root) {
       row.description = historical !== undefined && historical.description !== ''
         ? historical.description
         : typeof entry.label === 'string' ? entry.label : ''
-      if (historical !== undefined) { row.legacy = true; legacy.delete(entry.id) }
+      if (historical !== undefined) row.legacy = true
       rows.push(row)
     }
     for (const [id, member] of legacy) {

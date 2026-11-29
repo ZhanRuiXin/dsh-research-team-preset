@@ -183,8 +183,13 @@
 # Research sidebar module. Its own package (panel/) so dsh-client-modules
 # composes a second client bundle, independent of the settings page: the
 # sidebar can be enabled or disabled on its own, and a failure in it cannot
-# take the settings form down with it. The row resolves through the package
-# directory next to this patch.
+# take the settings form down with it. The row keeps the package name, because
+# display metadata (locale title, description, icon) is read only from a
+# package specifier: a relative path row would title itself with its module
+# path. The panel is therefore published beside this bundle and declared as an
+# exact dependency, which is also what lets an npm install resolve its own
+# copy (bundle-row-package-selection); a link install resolves the copy linked
+# into the profile.
 - insert:
     - id: research-team-panel
       name: 'dsh-research-team-panel'

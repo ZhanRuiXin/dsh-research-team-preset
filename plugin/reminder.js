@@ -106,16 +106,27 @@ export function buildReminder(root) {
 }
 
 export function reminderFor(ctx, assembly) {
-  const session = assembly?.agent?.session
-  const cwd = session?.header?.cwd
-  if (typeof cwd !== 'string' || cwd === '') return ''
-  let root = cwd
+  // DSH 0.2.3 assembles with `session`; older builds put the same Session on
+  // `agent`. Both resolve the same project, so read whichever is present.
+  const session = assembly?.session ?? assembly?.agent?.session
+  if (session === undefined || session === null) return ''
+  const cwd = session.header?.cwd
+  let root = ''
   try {
-    const resolved = ctx?.get?.('workspaceRegistry', false)?.resolveByPath?.(cwd)
-    if (typeof resolved === 'string' && resolved !== '') root = resolved
+    // The working-directory projection follows a Host move of the Session
+    // directory; the immutable header keeps the original project. Read the
+    // committed value without filesystem I/O, and fall back to the header when
+    // the service is unavailable or has no state for this Session.
+    const service = ctx?.get?.('workingDirectory', false)
+    if (service !== undefined && service !== null && typeof service.get === 'function') {
+      const current = service.get(session)
+      if (typeof current === 'string' && current !== '') root = current
+    }
   } catch (error) {
-    root = cwd
+    // A service that cannot answer falls back to the header below.
   }
+  if (root === '' && typeof cwd === 'string' && cwd !== '') root = cwd
+  if (root === '') return ''
   return buildReminder(root)
 }
 

@@ -79,6 +79,24 @@ test('the context resolves the project from the assembling agent', () => {
   assert.equal(entries[0].text({}), '')
 })
 
+test('the context follows the Host working directory and the 0.2.3 session shape', () => {
+  const original = project()
+  writePlan(original, { objective: 'Old project' })
+  const moved = project()
+  writePlan(moved, { objective: 'Moved project' })
+  const entries = []
+  const ctx = {
+    get: (name) => (name === 'workingDirectory' ? { get: () => moved } : undefined),
+    inject: (names, register) => register({ systemPrompt: { context: (entry) => entries.push(entry) } })
+  }
+  apply(ctx)
+  // DSH 0.2.3 passes `session`; the header keeps the original project while
+  // the working-directory projection follows the Host's move.
+  const text = entries[0].text({ session: { header: { cwd: original } } })
+  assert.match(text, /Moved project/)
+  assert.doesNotMatch(text, /Old project/)
+})
+
 test('advisor mode names the blocked items that need the advisor', () => {
   const root = project()
   upsertItem(root, { id: 'b-1', title: 'Blocked work', status: 'blocked', blocked: 'waiting on GPUs' })

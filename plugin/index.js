@@ -50,7 +50,14 @@ import {
   writeWorklogSettings
 } from './worklog.js'
 import { matchRoleName, modelForRole } from './settings-store.js'
-import { installLeadGate, restrictLeadTools } from './lead-gate.js'
+import {
+  installLeadGate,
+  isLeadRoot,
+  markLeadRoot,
+  RESEARCH_PRESET_ID,
+  restrictLeadTools,
+  unmarkLeadRoot
+} from './lead-gate.js'
 
 export const name = 'research-project'
 
@@ -1714,9 +1721,6 @@ function renderInit(value) {
   return [{ type: 'text', text: lines.join(NL) }]
 }
 
-/** Preset id this bundle declares, used to scope automatic Team mode. */
-const RESEARCH_PRESET_ID = 'research-team'
-
 /**
  * Turn on Team collaboration for a root session. Teammates are continuable
  * subagent children, but the host exposes the team tools and guidance only
@@ -1726,9 +1730,10 @@ const RESEARCH_PRESET_ID = 'research-team'
  */
 export async function ensureTeamMode(ctx, agent) {
   if (agent === undefined || agent === null) return false
-  // Even when the Teams service is absent, a root Lead must not keep the
-  // file/command tools it would use to do a teammate's work.
-  restrictLeadTools(agent)
+  // Even when the Teams service is absent, a research Lead must not keep the
+  // file/command tools it would use to do a teammate's work. A creation-mode
+  // root keeps its normal tools.
+  if (isLeadRoot(agent)) restrictLeadTools(agent)
   const teams = typeof ctx.get === 'function' ? ctx.get('agentTeams', false) : undefined
   if (teams === undefined || teams === null) return false
   if (typeof teams.isEnabled !== 'function' || typeof teams.setEnabled !== 'function') return false
@@ -1752,33 +1757,36 @@ export function apply(ctx) {
   // The host shows the team tools only while the root session's Team selection
   // is on. Turn it on when a Research Team session starts, so creating a
   // teammate never depends on a manual toggle, and again before every spawn.
-  const enableTeamFor = (agent) => {
+  const enableTeamFor = (agent, force = false) => {
     if (agent === undefined || agent === null) return
     if (agent.session?.header?.origin === 'subagent') return
+    if (force !== true && isLeadRoot(agent) === false) return
+    markLeadRoot(agent)
     restrictLeadTools(agent)
     void ensureTeamMode(ctx, agent)
   }
 
   const disposeTeamModeCreated = typeof ctx.on === 'function'
     ? ctx.on('agent/created', ({ agent } = {}) => {
-        // Every opened session in this profile gets Team collaboration on,
-        // including old workspaces whose session header still names the preset
-        // they were created with. Subagents inherit their root's selection.
-        enableTeamFor(agent)
+        // Only an actual research-preset root gets Team collaboration and the
+        // Lead gate; creation-mode sessions must keep their tools.
+        if (isLeadRoot(agent)) enableTeamFor(agent)
       }, { global: true })
     : () => {}
 
   // A session can start under another preset and select this one a moment
   // later; the header keeps the creation-time preset, so the selection event is
-  // the authority here. Retry briefly because the agent may not be registered
-  // yet when the event fires.
+  // the authority here. Mark on research-team and release on any other preset.
+  // Retry briefly because the agent may not be registered yet when the event
+  // fires.
   const disposeTeamModeSelected = typeof ctx.on === 'function'
     ? ctx.on('agent-preset/selected', (sessionId, agentPreset) => {
-        if (agentPreset !== RESEARCH_PRESET_ID || typeof ctx.agents?.get !== 'function') return
+        if (typeof ctx.agents?.get !== 'function') return
         const attempt = (left) => {
           const agent = ctx.agents.get(sessionId)
           if (agent !== undefined) {
-            enableTeamFor(agent)
+            if (agentPreset === RESEARCH_PRESET_ID) enableTeamFor(agent, true)
+            else unmarkLeadRoot(agent)
             return
           }
           if (left > 0) setTimeout(() => attempt(left - 1), 50)

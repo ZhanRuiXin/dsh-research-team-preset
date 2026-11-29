@@ -21,7 +21,16 @@
  *
  * A subagent is identified by `session.header.origin === 'subagent'`; it is a
  * teammate, not the Lead, so the gate does not apply to it.
+ *
+ * The gate applies only to a research-team Lead, not to every root session:
+ * the plugin can be active in a profile where a session was created under
+ * another preset. A root is gated when its header names `research-team`, or
+ * when the preset selection marked it; an explicit unmark wins, so switching
+ * away releases the gate.
  */
+
+/** Preset id whose root session is the research Lead. */
+export const RESEARCH_PRESET_ID = 'research-team'
 
 /** Tools a root agent may never call directly: they produce files, commands or jobs. */
 export const LEAD_DENIED_TOOLS = Object.freeze([
@@ -90,6 +99,37 @@ export function isWorkerAgent(agent) {
   return agent !== null && agent !== undefined && agent?.session?.header?.origin === 'subagent'
 }
 
+/**
+ * Explicit gate overrides keyed by Agent: true when a session was selected
+ * into the preset after creation, false when it switched away. A missing
+ * override falls back to the creation-time preset in the session header.
+ */
+const LEAD_ROOT_GATE = new WeakMap()
+
+function isTrackableAgent(agent) {
+  return agent !== null && typeof agent === 'object'
+}
+
+/** Mark a root as running the research preset, even if its header says otherwise. */
+export function markLeadRoot(agent) {
+  if (isTrackableAgent(agent) === false || isWorkerAgent(agent)) return
+  LEAD_ROOT_GATE.set(agent, true)
+}
+
+/** Release the gate explicitly, overriding a creation-time research header. */
+export function unmarkLeadRoot(agent) {
+  if (isTrackableAgent(agent) === false) return
+  LEAD_ROOT_GATE.set(agent, false)
+}
+
+/** True when the agent is a root running the research preset. */
+export function isLeadRoot(agent) {
+  if (isTrackableAgent(agent) === false || isWorkerAgent(agent)) return false
+  const override = LEAD_ROOT_GATE.get(agent)
+  if (override !== undefined) return override
+  return agent?.session?.header?.agentPreset === RESEARCH_PRESET_ID
+}
+
 /** True when the execution belongs to the root Lead. */
 export function isLeadExecution(execution) {
   return execution !== null && execution !== undefined && isWorkerAgent(execution.agent) === false
@@ -101,7 +141,7 @@ export function isLeadExecution(execution) {
  * @param {unknown} agent
  */
 export function restrictLeadTools(agent) {
-  if (isWorkerAgent(agent)) return
+  if (isLeadRoot(agent) === false) return
   const restrict = agent?.ctx?.tools?.restrict
   if (typeof restrict !== 'function') return
   try {
@@ -118,6 +158,7 @@ export function restrictLeadTools(agent) {
  */
 export function leadToolDenial(execution) {
   if (isLeadExecution(execution) === false) return undefined
+  if (isLeadRoot(execution?.agent) === false) return undefined
   const name = typeof execution?.name === 'string' ? execution.name : ''
   if (name === '') return undefined
   if (name === LEAD_PTC_ENTRY_TOOL) {

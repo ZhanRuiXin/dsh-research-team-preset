@@ -13,7 +13,7 @@ function root(name, args = {}) {
   return {
     name,
     args,
-    agent: { id: 'lead-1', session: { header: { origin: 'startup' } } }
+    agent: { id: 'lead-1', session: { header: { origin: 'startup', agentPreset: 'research-team' } } }
   }
 }
 
@@ -21,7 +21,15 @@ function worker(name, args = {}) {
   return {
     name,
     args,
-    agent: { id: 'builder-1', session: { header: { origin: 'subagent' } } }
+    agent: { id: 'builder-1', session: { header: { origin: 'subagent', agentPreset: 'research-team' } } }
+  }
+}
+
+function creationRoot(name, args = {}) {
+  return {
+    name,
+    args,
+    agent: { id: 'creation-1', session: { header: { origin: 'startup', agentPreset: 'creation' } } }
   }
 }
 
@@ -32,6 +40,69 @@ test('the Lead loses the direct file and command tools', () => {
   assert.equal(gate.leadToolDenial(root('read')), undefined)
   assert.equal(gate.leadToolDenial(root('research_workspace_init')), undefined)
   assert.equal(gate.leadToolDenial(root('research_architecture', { op: 'save' })), undefined)
+})
+
+test('a creation-mode root keeps its tools and is not restricted', () => {
+  for (const name of ['write', 'edit', 'bash']) {
+    assert.equal(gate.leadToolDenial(creationRoot(name)), undefined)
+  }
+  assert.equal(gate.leadToolDenial(creationRoot('read')), undefined)
+  assert.equal(gate.RESEARCH_PRESET_ID, 'research-team')
+
+  const calls = []
+  const agent = {
+    session: { header: { origin: 'startup', agentPreset: 'creation' } },
+    ctx: { tools: { restrict(definition) { calls.push(definition) } } }
+  }
+  assert.equal(gate.isLeadRoot(agent), false)
+  gate.restrictLeadTools(agent)
+  assert.equal(calls.length, 0)
+
+  const execution = { name: 'write', args: {}, agent }
+  let guard
+  gate.installLeadGate({ tools: { guard(predicate) { guard = predicate; return () => {} } } })
+  assert.equal(guard(execution), undefined)
+  assert.equal(calls.length, 0)
+})
+
+test('marking a root gates it and unmarking releases it', () => {
+  const calls = []
+  const agent = {
+    session: { header: { origin: 'startup', agentPreset: 'creation' } },
+    ctx: { tools: { restrict(definition) { calls.push(definition) } } }
+  }
+  const execution = (name) => ({ name, args: {}, agent })
+
+  assert.equal(gate.isLeadRoot(agent), false)
+  assert.equal(gate.leadToolDenial(execution('write')), undefined)
+
+  gate.markLeadRoot(agent)
+  assert.equal(gate.isLeadRoot(agent), true)
+  assert.match(gate.leadToolDenial(execution('write')), /does not write files or run commands/)
+  gate.restrictLeadTools(agent)
+  assert.equal(calls.length, 1)
+
+  gate.unmarkLeadRoot(agent)
+  assert.equal(gate.isLeadRoot(agent), false)
+  assert.equal(gate.leadToolDenial(execution('write')), undefined)
+  gate.restrictLeadTools(agent)
+  assert.equal(calls.length, 1)
+})
+
+test('an explicit unmark overrides a creation-time research header', () => {
+  const agent = {
+    session: { header: { origin: 'startup', agentPreset: 'research-team' } }
+  }
+  const execution = { name: 'write', args: {}, agent }
+
+  assert.equal(gate.isLeadRoot(agent), true)
+  assert.match(gate.leadToolDenial(execution), /does not write files or run commands/)
+  gate.unmarkLeadRoot(agent)
+  assert.equal(gate.isLeadRoot(agent), false)
+  assert.equal(gate.leadToolDenial(execution), undefined)
+
+  gate.markLeadRoot(agent)
+  assert.equal(gate.isLeadRoot(agent), true)
 })
 
 test('run_code is allowed only as the PTC program entry', () => {
@@ -92,7 +163,7 @@ test('the Lead may read specialist records but not write them', () => {
 test('restrictLeadTools removes the tools from a root agent and leaves a teammate alone', () => {
   const calls = []
   const lead = {
-    session: { header: { origin: 'startup' } },
+    session: { header: { origin: 'startup', agentPreset: 'research-team' } },
     ctx: { tools: { restrict(definition) { calls.push(definition) } } }
   }
   gate.restrictLeadTools(lead)
@@ -103,7 +174,7 @@ test('restrictLeadTools removes the tools from a root agent and leaves a teammat
   assert.equal(gate.LEAD_RESTRICTED_TOOLS.includes('write'), true)
 
   const teammate = {
-    session: { header: { origin: 'subagent' } },
+    session: { header: { origin: 'subagent', agentPreset: 'research-team' } },
     ctx: { tools: { restrict(definition) { calls.push(definition) } } }
   }
   gate.restrictLeadTools(teammate)
@@ -111,13 +182,13 @@ test('restrictLeadTools removes the tools from a root agent and leaves a teammat
 })
 
 test('a host without restrict still has the guard', () => {
-  const lead = { session: { header: { origin: 'startup' } }, ctx: {} }
+  const lead = { session: { header: { origin: 'startup', agentPreset: 'research-team' } }, ctx: {} }
   assert.equal(gate.restrictLeadTools(lead), undefined)
   const restricted = []
   const execution = {
     name: 'write',
     agent: {
-      session: { header: { origin: 'startup' } },
+      session: { header: { origin: 'startup', agentPreset: 'research-team' } },
       ctx: { tools: { restrict(definition) { restricted.push(definition) } } }
     }
   }
@@ -139,7 +210,7 @@ test('the guard allows the PTC entry without narrowing the tool view', () => {
     name: 'run_code',
     args: { code: '', description: 'run the program' },
     agent: {
-      session: { header: { origin: 'startup' } },
+      session: { header: { origin: 'startup', agentPreset: 'research-team' } },
       ctx: { tools: { restrict(definition) { restricted.push(definition) } } }
     }
   }

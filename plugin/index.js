@@ -49,7 +49,7 @@ import {
   writePlan,
   writeWorklogSettings
 } from './worklog.js'
-import { matchRoleName, modelForRole } from './settings-store.js'
+import { modelForRole } from './settings-store.js'
 import {
   installLeadGate,
   isLeadRoot,
@@ -1640,8 +1640,9 @@ async function readLegacyTeamMembers(query, sessionId) {
 
 /**
  * Read the live team from the subagent tree. Since DSH 0.2.2 a teammate is a
- * continuable child of the Lead, so the roster is the Lead plus every
- * continuable descendant; the team service no longer stores members itself.
+ * continuable child of the Lead, but only the children this preset recorded
+ * (or the old session's team/member log) are members; arbitrary subagents,
+ * including temporary ones, stay out.
  */
 export async function teamRoster(ctx, sessionId, items, projectRoot) {
   try {
@@ -1672,11 +1673,13 @@ export async function teamRoster(ctx, sessionId, items, projectRoot) {
       const historical = legacy.get(entry.id)
       const path = typeof entry.path === 'string' && entry.path !== '' ? entry.path : ''
       const name = historical !== undefined ? historical.name : path !== '' ? path : shortSessionId(entry.id)
-      // A teammate is a direct, named child of the Lead. Children that only
-      // descend further, and subagents other plugins create, are not team
-      // members: keep the recorded spawns and role-named children.
+      // A teammate is a direct child of the Lead that this preset recorded.
+      // A name is not membership evidence: a temporary subagent can be named
+      // after a role word ("data-scout"), and children other plugins create
+      // are not this team's members. Keep only recorded spawns and the
+      // historical team/member entries below.
       const direct = path !== '' && path.includes('/') === false
-      const usable = historical !== undefined || (direct && (tracked.has(entry.id) || matchRoleName(name) !== undefined))
+      const usable = historical !== undefined || (direct && tracked.has(entry.id))
       if (usable === false) continue
       const record = tracked.get(entry.id)
       const routeRole = typeof record?.role === 'string' ? record.role : ''

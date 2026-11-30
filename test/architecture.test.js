@@ -251,6 +251,8 @@ test('teamRoster reports the Lead and continuable children with their work item'
         { id: 's-builder', path: 'builder', label: 'implementation', mode: 'continuable' },
         { id: 's-legacy-0', mode: 'continuable' },
         { id: 's-custom', path: 'elha-r-advisor', label: 'custom teammate', mode: 'continuable' },
+        { id: 's-scout', path: 'data-scout', label: 'temporary data scout', mode: 'continuable' },
+        { id: 's-unrecorded', path: 'data', label: 'unrecorded data child', mode: 'continuable' },
         { id: 's-nested', path: 'builder/checker', label: 'nested probe', mode: 'continuable' },
         { id: 's-mnemom', path: 'mnemom-run-v1-1150abcdef', label: 'mnemom run', mode: 'continuable' },
         { id: 's-broken', kind: 'diagnostic', reason: 'corrupt', mode: 'continuable' },
@@ -272,7 +274,11 @@ test('teamRoster reports the Lead and continuable children with their work item'
   ]
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'research-team-roster-'))
   fs.mkdirSync(path.join(root, '.research', 'team'), { recursive: true })
-  fs.writeFileSync(path.join(root, '.research', 'team', 'members.jsonl'), `${JSON.stringify({ id: 's-custom', name: 'elha-r-advisor' })}\n`)
+  fs.writeFileSync(
+    path.join(root, '.research', 'team', 'members.jsonl'),
+    `${JSON.stringify({ id: 's-builder', name: 'builder', role: 'builder' })}\n`
+      + `${JSON.stringify({ id: 's-custom', name: 'elha-r-advisor' })}\n`
+  )
   const roster = await teamRoster(ctx, 's-1', items, root)
   assert.equal(roster.length, 5)
   assert.equal(roster[0].name, 'lead')
@@ -300,6 +306,9 @@ test('teamRoster reports the Lead and continuable children with their work item'
   assert.equal(roster[4].name, 'researcher')
   assert.equal(roster[4].legacy, true)
   assert.equal(roster[4].description, 'Literature search')
+  assert.equal(roster.some((row) => row.name === 'data-scout'), false)
+  assert.equal(roster.some((row) => row.name === 'data'), true, 'the recorded legacy data member stays')
+  assert.equal(roster.some((row) => row.id === 's-unrecorded'), false)
   assert.equal(roster.some((row) => row.name.includes('mnemom')), false)
   assert.equal(roster.some((row) => row.name.includes('/')), false)
   assert.equal((await teamRoster(ctx, 'missing', items)).length, 0)

@@ -32,7 +32,10 @@
 /** Preset id whose root session is the research Lead. */
 export const RESEARCH_PRESET_ID = 'research-team'
 
-/** Tools a root agent may never call directly: they produce files, commands or jobs. */
+/**
+ * Tools a root agent may never call directly: they produce files, commands or
+ * jobs, or they bypass the named team with a temporary subagent.
+ */
 export const LEAD_DENIED_TOOLS = Object.freeze([
   'write',
   'edit',
@@ -57,8 +60,13 @@ export const LEAD_DENIED_TOOLS = Object.freeze([
   'remote_ssh_move',
   'remote_ssh_mkdir',
   'remote_ssh_push',
-  'job_kill'
+  'job_kill',
+  'subagent',
+  'subagent_fork'
 ])
+
+/** Temporary delegation tools the Lead does not use; a member may. */
+const LEAD_DENIED_SUBAGENT_TOOLS = new Set(['subagent', 'subagent_fork'])
 
 /** The reserved PTC program entry that carries every ordinary tool call. */
 export const LEAD_PTC_ENTRY_TOOL = 'run_code'
@@ -225,6 +233,9 @@ export function leadToolDenial(execution) {
     return execution?.parent === undefined
       ? undefined
       : `"${name}" is the Lead's PTC program entry; a program calls the tools it exposes, not the entry.`
+  }
+  if (LEAD_DENIED_SUBAGENT_TOOLS.has(name)) {
+    return `the Lead does not delegate through temporary subagents: "${name}" bypasses the named roster and its role route. Dispatch the work with research_worklog and spawn_teammate_with_model; a member may use one scoped subagent layer, but the Lead may not.`
   }
   if (LEAD_DENIED_TOOLS.includes(name)) {
     return `the Lead does not write files or run commands: "${name}" belongs to the teammate that owns the step. Dispatch it with research_worklog and spawn_teammate_with_model; a retry with another write tool is refused too.`

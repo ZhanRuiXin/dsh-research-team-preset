@@ -37,6 +37,9 @@ test('the Lead loses the direct file and command tools', () => {
   for (const name of ['write', 'edit', 'apply_patch', 'bash', 'pwsh', 'terminal_send', 'remote_ssh_exec', 'job_kill']) {
     assert.match(gate.leadToolDenial(root(name)), /does not write files or run commands/)
   }
+  for (const name of ['subagent', 'subagent_fork']) {
+    assert.match(gate.leadToolDenial(root(name)), /does not delegate through temporary subagents/)
+  }
   assert.equal(gate.leadToolDenial(root('read')), undefined)
   assert.equal(gate.leadToolDenial(root('research_workspace_init')), undefined)
   assert.equal(gate.leadToolDenial(root('research_architecture', { op: 'save' })), undefined)
@@ -137,7 +140,7 @@ test('tools called inside a PTC program are still gated', () => {
 })
 
 test('a teammate keeps the tools the Lead loses', () => {
-  for (const name of ['write', 'edit', 'bash', 'pwsh', 'run_code']) {
+  for (const name of ['write', 'edit', 'bash', 'pwsh', 'run_code', 'subagent', 'subagent_fork']) {
     assert.equal(gate.leadToolDenial(worker(name)), undefined)
   }
 })
@@ -172,6 +175,8 @@ test('restrictLeadTools removes the tools from a root agent and leaves a teammat
   assert.equal(gate.LEAD_DENIED_TOOLS.includes('run_code'), false)
   assert.equal(gate.LEAD_RESTRICTED_TOOLS.includes('run_code'), false)
   assert.equal(gate.LEAD_RESTRICTED_TOOLS.includes('write'), true)
+  assert.equal(gate.LEAD_RESTRICTED_TOOLS.includes('subagent'), true)
+  assert.equal(gate.LEAD_RESTRICTED_TOOLS.includes('subagent_fork'), true)
 
   const teammate = {
     session: { header: { origin: 'subagent', agentPreset: 'research-team' } },

@@ -95,7 +95,10 @@ test('the role section injects the research Lead but not a creation-mode root', 
     id: 'creation-1',
     session: { header: { origin: 'startup', agentPreset: 'creation' } }
   }
-  assert.match(role.text({ agent: researchRoot }), /^You are the Team Lead/)
+  const leadBrief = role.text({ agent: researchRoot })
+  assert.match(leadBrief, /^You are the Team Lead/)
+  assert.match(leadBrief, /do not use subagent or subagent_fork for research work/)
+  assert.doesNotMatch(leadBrief, /one-shot delegation without a role belongs/)
   assert.equal(role.text({ agent: creationRoot }), '')
   assert.equal(role.text({}), '')
 

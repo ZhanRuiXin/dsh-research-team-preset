@@ -22,8 +22,21 @@ test('the persona is the shared core with no role duties baked in', () => {
   assert.match(core, /research-role-lead/)
   assert.match(core, /role brief is injected/)
   assert.match(core, /candidate research ideas/)
+  assert.match(core, /fresh scoped subagent with a review packet/)
+  assert.match(core, /delegation-depth refusal falls back/)
   assert.ok(core.length > 15000 && core.length < 21000, `core is ${core.length} chars; the shared prompt budget is 21,000`)
   assert.doesNotMatch(core, /todo_write|TodoWrite|todo list/i)
+})
+
+test('the reviewer can run a fresh final review and fall back at the depth limit', () => {
+  const reviewer = readFileSync(new URL('../prompt/roles/reviewer.md', import.meta.url), 'utf8')
+  assert.match(reviewer, /## Final independent review/)
+  assert.match(reviewer, /one scoped `subagent` with a fresh context/)
+  assert.match(reviewer, /self-contained review packet/)
+  assert.match(reviewer, /advisory, not another gate/)
+  assert.match(reviewer, /already at its delegation depth/)
+  assert.match(reviewer, /review the item yourself/)
+  assert.match(reviewer, /plus `subagent` for one fresh final-review child/)
 })
 
 test('the plan-mode section carries no TodoWrite instruction', () => {
@@ -113,5 +126,11 @@ test('the role section injects the research Lead but not a creation-mode root', 
   assert.match(advisorBrief, /^You are the advisor/)
   assert.match(advisorBrief, /## Generating ideas/)
   assert.match(advisorBrief, /ranked portfolio/)
+
+  const reviewer = { id: 'reviewer-1', session: { header: { origin: 'subagent' } } }
+  rememberRole(reviewer, 'reviewer')
+  const reviewerBrief = role.text({ agent: reviewer })
+  assert.match(reviewerBrief, /^You are the reviewer/)
+  assert.match(reviewerBrief, /## Final independent review/)
   clearRoles()
 })

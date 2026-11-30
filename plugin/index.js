@@ -54,8 +54,10 @@ import {
   installLeadGate,
   isLeadRoot,
   markLeadRoot,
+  releaseLeadTools,
   RESEARCH_PRESET_ID,
   restrictLeadTools,
+  setLeadPresetReader,
   unmarkLeadRoot
 } from './lead-gate.js'
 
@@ -1732,8 +1734,10 @@ export async function ensureTeamMode(ctx, agent) {
   if (agent === undefined || agent === null) return false
   // Even when the Teams service is absent, a research Lead must not keep the
   // file/command tools it would use to do a teammate's work. A creation-mode
-  // root keeps its normal tools.
+  // root keeps its normal tools, and a session that switched away from the
+  // preset gets its tools back.
   if (isLeadRoot(agent)) restrictLeadTools(agent)
+  else releaseLeadTools(agent)
   const teams = typeof ctx.get === 'function' ? ctx.get('agentTeams', false) : undefined
   if (teams === undefined || teams === null) return false
   if (typeof teams.isEnabled !== 'function' || typeof teams.setEnabled !== 'function') return false
@@ -1747,6 +1751,26 @@ export async function ensureTeamMode(ctx, agent) {
 }
 
 export function apply(ctx) {
+  // The session header keeps the preset a session was created with, so a
+  // session switched to another preset would still read as a research Lead.
+  // Ask the registry which preset generation the Agent is composed from (a
+  // blank session can switch before its first turn and be recomposed without
+  // changing the header), then the committed selection projection, and fall
+  // back to the header only when the host has no registry.
+  setLeadPresetReader((agent) => {
+    const presets = typeof ctx.get === 'function' ? ctx.get('agentPresets', false) : undefined
+    if (presets === undefined || presets === null) return undefined
+    try {
+      if (typeof presets.composedPreset === 'function') {
+        const composed = presets.composedPreset(agent.ctx)
+        if (typeof composed === 'string') return composed
+      }
+      if (typeof presets.presetForSession === 'function') return presets.presetForSession(agent.session) ?? null
+    } catch {
+      return undefined
+    }
+    return undefined
+  })
   const disposeLeadGuard = installLeadGate(ctx)
   const disposeSection = ctx.systemPrompt.section({
     name: 'plugin:dsh-research-team-worklog',

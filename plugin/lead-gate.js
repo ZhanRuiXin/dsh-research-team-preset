@@ -102,9 +102,36 @@ export function isWorkerAgent(agent) {
 /**
  * Explicit gate overrides keyed by Agent: true when a session was selected
  * into the preset after creation, false when it switched away. A missing
- * override falls back to the creation-time preset in the session header.
+ * override asks the live preset reader, then falls back to the creation-time
+ * preset in the session header.
  */
 const LEAD_ROOT_GATE = new WeakMap()
+
+/**
+ * The live preset readers the host offers. The session header records the
+ * preset a session was created with and never changes, so a session switched
+ * from research-team to another preset would still look like a Lead. The
+ * registry projection is the authority; the header is only the fallback for a
+ * host without that service.
+ */
+let leadPresetReader
+
+/**
+ * Install the function that reads the current preset of an Agent's session.
+ * It returns the preset id, `null` when no selection is recorded, or
+ * `undefined` when the host cannot answer.
+ * @param {((agent: unknown) => string | null | undefined) | undefined} reader
+ */
+export function setLeadPresetReader(reader) {
+  leadPresetReader = typeof reader === 'function' ? reader : undefined
+}
+
+/**
+ * The restriction layer installed on a Lead's tool view. Restricting is
+ * idempotent and reversible: switching the session away from the preset must
+ * hand the missing tools back instead of leaving the session half-gated.
+ */
+const LEAD_TOOL_RESTRICTIONS = new WeakMap()
 
 function isTrackableAgent(agent) {
   return agent !== null && typeof agent === 'object'
@@ -120,11 +147,23 @@ export function markLeadRoot(agent) {
 export function unmarkLeadRoot(agent) {
   if (isTrackableAgent(agent) === false) return
   LEAD_ROOT_GATE.set(agent, false)
+  releaseLeadTools(agent)
 }
 
 /** True when the agent is a root running the research preset. */
 export function isLeadRoot(agent) {
   if (isTrackableAgent(agent) === false || isWorkerAgent(agent)) return false
+  // The live composition wins: a mark from creation time must not keep a
+  // session gated after it was recomposed into another preset.
+  if (leadPresetReader !== undefined) {
+    let current
+    try {
+      current = leadPresetReader(agent)
+    } catch {
+      current = undefined
+    }
+    if (typeof current === 'string') return current === RESEARCH_PRESET_ID
+  }
   const override = LEAD_ROOT_GATE.get(agent)
   if (override !== undefined) return override
   return agent?.session?.header?.agentPreset === RESEARCH_PRESET_ID
@@ -144,10 +183,29 @@ export function restrictLeadTools(agent) {
   if (isLeadRoot(agent) === false) return
   const restrict = agent?.ctx?.tools?.restrict
   if (typeof restrict !== 'function') return
+  if (LEAD_TOOL_RESTRICTIONS.has(agent)) return
   try {
-    restrict.call(agent.ctx.tools, { deny: LEAD_RESTRICTED_TOOLS })
+    const dispose = restrict.call(agent.ctx.tools, { deny: LEAD_RESTRICTED_TOOLS })
+    if (typeof dispose === 'function') LEAD_TOOL_RESTRICTIONS.set(agent, dispose)
   } catch {
     // A host without tool restriction still has the guard below.
+  }
+}
+
+/**
+ * Undo `restrictLeadTools` so a session that left the preset gets its tools
+ * back. Safe to call on an agent that was never restricted.
+ * @param {unknown} agent
+ */
+export function releaseLeadTools(agent) {
+  if (isTrackableAgent(agent) === false) return
+  const dispose = LEAD_TOOL_RESTRICTIONS.get(agent)
+  if (dispose === undefined) return
+  LEAD_TOOL_RESTRICTIONS.delete(agent)
+  try {
+    dispose()
+  } catch {
+    // The layer is already gone; the tools are visible again either way.
   }
 }
 

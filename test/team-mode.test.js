@@ -9,7 +9,7 @@ const workdir = fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-teammode-cwd-'))
 
 const { apply: applyPanel } = await import('../plugin/index.js')
 const { apply: applySpawn } = await import('../plugin/modeled-teammates.js')
-const { isLeadRoot } = await import('../plugin/lead-gate.js')
+const { isLeadRoot, leadToolDenial } = await import('../plugin/lead-gate.js')
 
 function makeTeams() {
   const calls = []
@@ -29,6 +29,7 @@ function makeTeams() {
 function baseCtx(teams, handlers) {
   const tools = {}
   const restricted = []
+  const released = []
   const agent = {
     id: 's1',
     session: { header: { agentPreset: 'research-team', origin: 'startup', cwd: workdir }, append() {} }
@@ -42,6 +43,7 @@ function baseCtx(teams, handlers) {
       },
       restrict(definition) {
         restricted.push(definition)
+        return () => { released.push(definition) }
       },
       guard() {
         return () => {}
@@ -69,7 +71,7 @@ function baseCtx(teams, handlers) {
     }
   }
   agent.ctx = ctx
-  return { ctx, tools, agent, restricted }
+  return { ctx, tools, agent, restricted, released }
 }
 
 test('a Research Team session turns team collaboration on', async () => {
@@ -126,7 +128,7 @@ test('selecting the preset after creation turns team collaboration on', async ()
 test('selecting research-team marks a creation session and selecting away releases it', async () => {
   const teams = makeTeams()
   const handlers = new Map()
-  const { ctx, agent, restricted } = baseCtx(teams, handlers)
+  const { ctx, agent, restricted, released } = baseCtx(teams, handlers)
   agent.session.header.agentPreset = 'creation'
   applyPanel(ctx)
 
@@ -142,6 +144,7 @@ test('selecting research-team marks a creation session and selecting away releas
   await new Promise((resolve) => setTimeout(resolve, 0))
   assert.equal(isLeadRoot(agent), false)
   assert.equal(restricted.length, before)
+  assert.equal(released.length, 1, 'switching away must hand the tools back')
 })
 
 test('the first research_project call enables team collaboration as well', async () => {
@@ -151,4 +154,23 @@ test('the first research_project call enables team collaboration as well', async
   applyPanel(ctx)
   await tools.research_project.execute({}, { agent })
   assert.deepEqual(teams.calls, [{ id: 's1', value: true }])
+})
+
+test('a session switched away from the preset is not gated by its creation header', async () => {
+  const teams = makeTeams()
+  const handlers = new Map()
+  const { ctx, agent } = baseCtx(teams, handlers)
+  let live = 'research-team'
+  ctx.get = (name) => {
+    if (name === 'agentPresets') return { presetForSession: () => live }
+    return name === 'agentTeams' ? teams : undefined
+  }
+  applyPanel(ctx)
+  assert.equal(agent.session.header.agentPreset, 'research-team')
+  assert.equal(isLeadRoot(agent), true)
+  assert.match(leadToolDenial({ name: 'write', args: {}, agent }), /does not write files or run commands/)
+
+  live = 'standard'
+  assert.equal(isLeadRoot(agent), false)
+  assert.equal(leadToolDenial({ name: 'write', args: {}, agent }), undefined)
 })

@@ -225,3 +225,52 @@ test('the guard allows the PTC entry without narrowing the tool view', () => {
   gate.installLeadGate(ctx)
   assert.equal(restricted.length, 0)
 })
+
+test('restricting is idempotent and leaving the preset hands the tools back', () => {
+  const calls = []
+  const released = []
+  const agent = {
+    session: { header: { origin: 'startup', agentPreset: 'research-team' } },
+    ctx: {
+      tools: {
+        restrict(definition) {
+          calls.push(definition)
+          return () => { released.push(definition) }
+        }
+      }
+    }
+  }
+  gate.restrictLeadTools(agent)
+  gate.restrictLeadTools(agent)
+  assert.equal(calls.length, 1, 'a second restrict call must not stack another layer')
+
+  gate.unmarkLeadRoot(agent)
+  assert.equal(released.length, 1, 'unmarking must dispose the restriction layer')
+  assert.equal(gate.isLeadRoot(agent), false)
+  gate.restrictLeadTools(agent)
+  assert.equal(calls.length, 1, 'an unmarked root is not restricted again')
+})
+
+test('the live preset beats the creation-time header', () => {
+  const agent = {
+    session: { header: { origin: 'startup', agentPreset: 'research-team' } },
+    ctx: {}
+  }
+  const execution = { name: 'write', args: {}, agent }
+
+  gate.setLeadPresetReader(() => 'creation')
+  assert.equal(gate.isLeadRoot(agent), false)
+  assert.equal(gate.leadToolDenial(execution), undefined)
+  gate.markLeadRoot(agent)
+  assert.equal(gate.isLeadRoot(agent), false, 'a stale mark must not beat the live composition')
+  gate.unmarkLeadRoot(agent)
+
+  gate.setLeadPresetReader(() => 'research-team')
+  assert.equal(gate.isLeadRoot(agent), true)
+  assert.match(gate.leadToolDenial(execution), /does not write files or run commands/)
+
+  gate.setLeadPresetReader(() => undefined)
+  const fresh = { session: { header: { origin: 'startup', agentPreset: 'research-team' } }, ctx: {} }
+  assert.equal(gate.isLeadRoot(fresh), true, 'the header answers when the registry cannot')
+  gate.setLeadPresetReader(undefined)
+})

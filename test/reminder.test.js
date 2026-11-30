@@ -39,9 +39,17 @@ test('the reminder lists open items, live cards and unfinished runs', () => {
   assert.match(text, /blocked-run .*waiting on data/)
   assert.match(text, /Method overview/)
   assert.match(text, /run-a running/)
-  assert.doesNotMatch(text, /Old thing/)
+  assert.match(text, /Recently completed \(1\): finished \(Old thing\)/)
   assert.doesNotMatch(text, /Retired/)
   assert.doesNotMatch(text, /run-b/)
+})
+
+test('the reminder marks a step as inside its parent', () => {
+  const root = project()
+  upsertItem(root, { id: 't-parent', title: 'Parent gate', status: 'in_progress', owner: 'lead', kind: 'gated' })
+  upsertItem(root, { id: 's-step', title: 'Read the draft', status: 'todo', owner: 'researcher', kind: 'internal', parent: 't-parent' })
+  const text = buildReminder(root)
+  assert.match(text, /s-step Read the draft \(todo, researcher\) \(step of t-parent\)/)
 })
 
 test('the reminder names unowned and Lead-owned items as delegation gaps', () => {

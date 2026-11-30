@@ -79,6 +79,18 @@ test('claim refuses a todo item that is already assigned to another owner', (t) 
   assert.equal(result.error.includes('todo'), true)
 })
 
+test('claiming a step starts its still-todo parent', (t) => {
+  const dir = project(t)
+  upsertItem(dir, { id: 't-parent', title: 'Parent gate', owner: 'lead', status: 'todo', kind: 'gated' })
+  upsertItem(dir, { id: 's-step', title: 'Step one', owner: 'builder', status: 'todo', kind: 'internal', parent: 't-parent' })
+  const claimed = claimItem(dir, { id: 's-step', owner: 'builder' })
+  assert.equal(claimed.error, undefined)
+  assert.equal(claimed.item.status, 'in_progress')
+  const parent = readItem(dir, 't-parent')
+  assert.equal(parent.status, 'in_progress')
+  assert.equal(parent.owner, 'lead')
+})
+
 test('the Lead can claim only its own integration work, never a specialist item', (t) => {
   const dir = project(t)
   upsertItem(dir, { id: 'integration', title: 'assemble the report' })

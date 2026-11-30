@@ -7,6 +7,7 @@ export const REMINDER_ORDER = 240
 export const OPEN_STATUSES = Object.freeze(['todo', 'in_progress', 'in_review', 'blocked'])
 export const OPEN_RUN_STATES = Object.freeze(['planned', 'awaiting_approval', 'approved', 'running'])
 const MAX_ITEMS = 8
+const MAX_DONE = 3
 const MAX_CARDS = 6
 const MAX_RUNS = 4
 
@@ -62,10 +63,15 @@ function experimentRows(root) {
 export function buildReminder(root) {
   if (typeof root !== 'string' || root === '' || fs.existsSync(path.join(root, '.research')) === false) return ''
   const plan = readPlan(root)
-  const items = listItems(root).filter((item) => OPEN_STATUSES.includes(item.status))
+  const all = listItems(root)
+  const items = all.filter((item) => OPEN_STATUSES.includes(item.status))
+  const done = all
+    .filter((item) => item.status === 'done')
+    .sort((a, b) => String(b.updated).localeCompare(String(a.updated)))
+  const closed = done.slice(0, MAX_DONE)
   const cards = architectureRows(root)
   const runs = experimentRows(root)
-  if (plan.objective === '' && items.length === 0 && cards.length === 0 && runs.length === 0) return ''
+  if (plan.objective === '' && items.length === 0 && done.length === 0 && cards.length === 0 && runs.length === 0) return ''
   const lines = ['[Research ledger reminder]']
   if (typeof plan.objective === 'string' && plan.objective !== '') {
     const milestone = typeof plan.milestone === 'string' && plan.milestone !== '' ? ` (milestone: ${plan.milestone})` : ''
@@ -76,9 +82,14 @@ export function buildReminder(root) {
     for (const item of items.slice(0, MAX_ITEMS)) {
       const extra = item.status === 'blocked' && typeof item.blocked === 'string' && item.blocked !== '' ? `: ${item.blocked}` : ''
       const owner = typeof item.owner === 'string' && item.owner !== '' ? `, ${item.owner}` : ''
-      lines.push(`- ${item.id} ${item.title} (${item.status}${owner})${extra}`)
+      const step = typeof item.parent === 'string' && item.parent !== '' ? ` (step of ${item.parent})` : ''
+      lines.push(`- ${item.id} ${item.title} (${item.status}${owner})${extra}${step}`)
     }
     if (items.length > MAX_ITEMS) lines.push(`- +${items.length - MAX_ITEMS} more`)
+  }
+  if (done.length > 0) {
+    const rows = closed.map((item) => `${item.id} (${item.title})`).join('; ')
+    lines.push(`Recently completed (${done.length}): ${rows}${done.length > closed.length ? '; …' : ''}`)
   }
   const loose = items.filter((item) => typeof item.owner !== 'string' || item.owner === '' || item.owner === 'lead')
   if (loose.length > 0) {

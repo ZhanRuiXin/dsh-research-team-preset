@@ -102,7 +102,7 @@ __pycache__/
 
 /** The coordination ledger: worklog files are the record (see `## Coordination ledger`). */
 const WORKLOG_PROTOCOL_EN = `The team records its work in the project worklog. Its machine state is JSON under .research/worklog/: plan.json (objective, milestones, next) and one items/<id>.json per work item (id, title, owner, status, kind, next, blocked, evidence, checklist). worklog/PLAN.md, worklog/INDEX.md and worklog/<id>.md are generated views of that state; read and write the ledger with research_worklog, never by editing the views.
-An item enters in_review only when every step that names it as parent is done or canceled; else the move is refused with the open steps. Status moves follow one table: todo -> in_progress -> in_review -> done; blocked and canceled are side states. blocked needs its reason, canceled may carry one, a gate needs at least one evidence entry or a noted checklist item, and every move is kept in the item history.
+An internal step names the gated item it serves as parent; claiming the step also starts its still-todo parent, and an item enters in_review only when every step that names it as parent is done or canceled; else the move is refused with the open steps. Status moves follow one table: todo -> in_progress -> in_review -> done; blocked and canceled are side states. blocked needs its reason, canceled may carry one, a gate needs at least one evidence entry or a noted checklist item, and every move is kept in the item history.
 Discipline:
 1. Read before acting: call research_state (or research_worklog op=list) before starting, then read the one item you are taking. Do not scan every file in the worklog.
 2. Claim before working: call research_worklog op=claim with your role. If another owner holds the item, stop and report; never take it over.
@@ -1458,7 +1458,8 @@ function renderWorklog(value) {
     ''
   ]
   for (const item of items) {
-    lines.push(`- ${item.id} · ${item.status} · ${item.owner || 'unowned'} · ${item.title}`)
+    const step = typeof item.parent === 'string' && item.parent !== '' ? ` (step of ${item.parent})` : ''
+    lines.push(`- ${item.id} · ${item.status} · ${item.owner || 'unowned'} · ${item.title}${step}`)
     if (item.next) lines.push(`    next: ${item.next}`)
   }
   if (Array.isArray(value?.notes)) for (const note of value.notes) lines.push(`note: ${note}`)
@@ -1510,12 +1511,23 @@ function renderDesign(value) {
   }]
 }
 
-function renderState(value) {
+export function renderState(value) {
   if (value !== null && typeof value === 'object' && typeof value.error === 'string') {
     return [{ type: 'text', text: value.error }]
   }
+  const runs = Array.isArray(value?.runs) ? value.runs : []
+  const finished = runs.filter((run) => ['completed', 'stopped', 'failed'].includes(run?.state)).slice(0, 3)
   const lines = [renderWorklog(value.worklog)[0]?.text ?? '']
-  lines.push('', `Runs: ${(value.runs ?? []).length}, designs: ${(value.designs ?? []).length}, architecture cards: ${(value.architectures ?? []).length}`)
+  lines.push('', `Runs: ${runs.length}${finished.length > 0 ? ` (${finished.length} finished)` : ''}, designs: ${(value.designs ?? []).length}, architecture cards: ${(value.architectures ?? []).length}`)
+  if (finished.length > 0) {
+    lines.push('Finished experiments (newest first):')
+    for (const run of finished) {
+      const detail = typeof run.evidence === 'string' && run.evidence !== ''
+        ? run.evidence
+        : typeof run.reason === 'string' ? run.reason : ''
+      lines.push(`- ${run.name} · ${run.state}${detail !== '' ? ` · ${detail.slice(0, 160)}` : ''}`)
+    }
+  }
   return [{ type: 'text', text: lines.join(NL) }]
 }
 
@@ -2276,7 +2288,7 @@ export function apply(ctx) {
   const disposeWorklog = ctx.tools.register({
     name: 'research_worklog',
     description:
-      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json and one items/<id>.json per item); worklog/PLAN.md, worklog/INDEX.md and worklog/<id>.md are generated views that this tool rewrites, so do not hand-edit them. ops: init (create the store, importing a legacy markdown worklog once), list, get, update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar), claim (take an item as owner and set in_progress; only the owner named on the item may claim it, and the Lead can claim only owner=lead items), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. Pass parent with the id of the gated item an internal step serves; the panel shows that step inside the item. The project decision mode (op=decision-mode) either leaves blockers to the user (human) or sends every new blocker to the advisor (advisor): in advisor mode a move into blocked is refused, so message the advisor with the question and its options, record the answer with research_decision, and set the agreed next step instead.',
+      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json and one items/<id>.json per item); worklog/PLAN.md, worklog/INDEX.md and worklog/<id>.md are generated views that this tool rewrites, so do not hand-edit them. ops: init (create the store, importing a legacy markdown worklog once), list, get, update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar), claim (take an item as owner and set in_progress; only the owner named on the item may claim it, and the Lead can claim only owner=lead items; claiming a step also starts its still-todo parent), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. Pass parent with the id of the gated item an internal step serves; the panel shows that step inside the item. The project decision mode (op=decision-mode) either leaves blockers to the user (human) or sends every new blocker to the advisor (advisor): in advisor mode a move into blocked is refused, so message the advisor with the question and its options, record the answer with research_decision, and set the agreed next step instead.',
     parameters: {
       type: 'object',
       properties: {

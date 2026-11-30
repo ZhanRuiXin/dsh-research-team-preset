@@ -22,6 +22,7 @@ import {
   checkArchitectureCard,
   finishRun,
   listArchitectureCards,
+  renderState,
   registerRun,
   saveArchitectureCard,
   startRun,
@@ -97,6 +98,26 @@ test('worklog results survive the host JSON rule, including internal steps', () 
   for (const [name, value] of Object.entries(results)) {
     assert.equal(isRemoteJsonValue(value), true, `${name} is not lossless JSON: ${JSON.stringify(value)?.slice(0, 200)}`)
   }
+})
+
+test('research_state renders a step parent and finished experiments', () => {
+  const text = renderState({
+    worklog: {
+      plan: { objective: 'Objective' },
+      items: [{ id: 's-step', status: 'in_progress', owner: 'builder', title: 'Step one', parent: 't-parent' }],
+      counts: { in_progress: 1 }
+    },
+    runs: [
+      { name: 'run-a', state: 'completed', evidence: 'validation Dice 0.91' },
+      { name: 'run-b', state: 'running', evidence: 'still going' }
+    ],
+    designs: [],
+    architectures: []
+  })[0].text
+  assert.match(text, /s-step · in_progress · builder · Step one \(step of t-parent\)/)
+  assert.match(text, /Runs: 2 \(1 finished\)/)
+  assert.match(text, /Finished experiments \(newest first\):\n- run-a · completed · validation Dice 0.91/)
+  assert.doesNotMatch(text, /run-b/)
 })
 
 test('panel, architecture, experiment and literature payloads survive the host JSON rule', () => {

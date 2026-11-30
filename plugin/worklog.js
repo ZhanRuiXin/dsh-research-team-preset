@@ -481,7 +481,19 @@ export function claimItem(root, input = {}) {
   if (input.actor === 'lead' && owner !== 'lead') {
     return { error: `the Lead may only claim an item it owns (owner=lead); "${id}" belongs to ${owner} work — dispatch it to ${owner} instead` }
   }
-  return upsertItem(root, { ...previous, id, owner, status: 'in_progress' })
+  const claimed = upsertItem(root, { ...previous, id, owner, status: 'in_progress' })
+  if (claimed.error !== undefined || claimed.item === undefined) return claimed
+  // A step can be the first part of a gated item to start.  If its parent is
+  // still todo, a panel showing a running step under a not-started gate is a
+  // contradictory state; start the parent too, without changing its owner.
+  const parentId = claimed.item.parent
+  if (parentId !== '') {
+    const parent = readItem(root, parentId)
+    if (parent !== undefined && parent.status === 'todo') {
+      upsertItem(root, { ...parent, status: 'in_progress', by: owner })
+    }
+  }
+  return claimed
 }
 
 export function gateItem(root, input = {}) {

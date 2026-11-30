@@ -148,6 +148,8 @@ Lead 不撰寫實驗設計。對於以設計為主的工作，designer 在專案
 
 builder 實作該設計，runner 執行該設計，reviewer 在提案關卡檢查該設計能否回答所提出的問題，並在結果關卡檢查執行是否與設計一致。advisor 在提案關卡給出獨立的科學判斷。Lead 確認設計文件存在，且 researcher 與 data 的輸入已就位，然後接納或退回該步驟。對於以實作為主的工作，由 builder 起草設計，advisor 審閱一次。
 
+在最終關卡或高風險關卡，reviewer 可以啟動一個乾淨上下文、唯讀、一次性的限定範圍 subagent，作為獨立的第二遍複核。該 subagent 會收到一份自包含的 review packet；它的 PASS/FAIL 只是建議，最終 verdict 仍由 reviewer 記錄。它不是 teammate，不會出現在團隊面板；當 `subagent` 或委派深度不可用時，reviewer 回退到自己的複核。
+
 ## 寫入範圍
 
 每個角色只在自己的寫入範圍內寫檔案：advisor 和 reviewer 不寫任何檔案；researcher 擁有 `literature/`、`notes/` 和 `docs/evidence`；data 擁有 `data/`、`manifests/`、`scripts/` 下的下載腳本和 `reports/`；designer 擁有 `docs/design/`；builder 擁有 `src/`、`configs/` 和 `tests/`；runner 擁有 `runs/`、`logs/` 和 `checkpoints/`；writer 擁有 `paper/` 和 `figures/`；Lead 沒有檔案和命令工具，自己的整合工作透過工作紀錄記錄。讀取、檢索和卡片評論對所有人開放。

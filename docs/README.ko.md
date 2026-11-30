@@ -146,6 +146,8 @@ Lead는 실험 설계를 직접 작성하지 않습니다. 설계 비중이 큰 
 
 builder는 설계를 구현하고 runner는 이를 실행하며, reviewer는 제안 게이트에서 설계가 질문에 답할 수 있는지, 결과 게이트에서 실행이 설계와 일치했는지 확인합니다. advisor는 제안 게이트에서 독립적인 과학적 검토 의견을 제시합니다. Lead는 설계 문서가 존재하고 researcher와 data의 입력이 마련되었는지 확인한 뒤 해당 단계를 승인하거나 반려합니다. 구현 주도 작업에서는 builder가 설계 초안을 작성하고 advisor가 이를 한 번 검토합니다.
 
+최종 또는 고위험 게이트에서 reviewer는 독립적인 두 번째 검토로, 새 컨텍스트의 읽기 전용 일회성 범위 지정 subagent를 시작할 수 있습니다. subagent는 자체 완결형 리뷰 패킷을 받고, 그 PASS/FAIL은 권고이며 verdict는 reviewer가 기록합니다. 이는 teammate가 아니며 팀 패널에 표시되지 않고, `subagent` 또는 위임 깊이를 사용할 수 없으면 reviewer는 자체 검토로 돌아갑니다.
+
 ## 쓰기 범위
 
 각 역할은 자기 쓰기 범위 안에서만 쓴다. advisor와 reviewer는 아무것도 쓰지 않는다. researcher는 `literature/`, `notes/`, `docs/evidence`를, data는 `data/`, `manifests/`, `scripts/` 아래 다운로드 스크립트와 `reports/`를, designer는 `docs/design/`을, builder는 `src/`, `configs/`, `tests/`를, runner는 `runs/`, `logs/`, `checkpoints/`를, writer는 `paper/`, `figures/`를 소유한다. Lead에게는 파일이나 명령 도구가 없으며 통합 작업은 워크로그에 기록합니다. 읽기, 검색, 카드 댓글은 모두에게 열려 있다.

@@ -146,6 +146,8 @@ El Lead no redacta el diseño del experimento. En el trabajo con un diseño inte
 
 El builder implementa el diseño, el runner lo ejecuta y el reviewer comprueba en la puerta de propuesta que el diseño puede responder a la pregunta y, en la puerta de resultados, que la ejecución coincidió con él. El advisor ofrece una lectura científica independiente en la puerta de propuesta. El Lead confirma que el documento de diseño existe y que las entradas del researcher y de data están listas, y luego admite o devuelve el paso. En el trabajo liderado por la implementación, el builder redacta el diseño y el advisor lo revisa una vez.
 
+En una puerta final o de alto riesgo, el reviewer puede iniciar un subagent de ámbito limitado, de un solo uso, de solo lectura y con contexto limpio, como una segunda revisión independiente. El subagent recibe un paquete de revisión autónomo; su PASS/FAIL es consultivo y el reviewer registra el veredicto. No es un teammate, no aparece en el panel del equipo, y el reviewer vuelve a su propia revisión cuando `subagent` o la profundidad de delegación no está disponible.
+
 ## Ámbito de escritura
 
 Cada rol escribe solo dentro de su propio ámbito. Advisor y reviewer no escriben nada; researcher posee `literature/`, `notes/` y `docs/evidence`; data posee `data/`, `manifests/`, scripts de descarga bajo `scripts/` y `reports/`; designer posee `docs/design/`; builder posee `src/`, `configs/` y `tests/`; runner posee `runs/`, `logs/` y `checkpoints/`; writer posee `paper/` y `figures/`; el Lead no tiene herramientas de archivo ni de comandos y registra su trabajo de integración mediante el worklog. Leer, buscar y comentar tarjetas sigue abierto a todos.

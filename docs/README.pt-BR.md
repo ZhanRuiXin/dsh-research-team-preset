@@ -148,6 +148,8 @@ O Lead não redige o design do experimento. No trabalho com forte ênfase em des
 
 O builder implementa o design, o runner o executa e o reviewer verifica, no gate de proposta, se o design consegue responder à pergunta e, no gate de resultados, se a execução correspondeu a ele. O advisor dá uma leitura científica independente no gate de proposta. O Lead confirma que o documento de design existe e que as entradas do researcher e de data estão prontas, e então admite ou devolve a etapa. No trabalho liderado pela implementação, o builder redige o design e o advisor o revisa uma vez.
 
+Em um gate final ou de alto risco, o reviewer pode iniciar um subagent de escopo limitado, descartável, somente leitura e com contexto limpo, como uma segunda verificação independente. O subagent recebe um pacote de revisão autônomo; seu PASS/FAIL é consultivo, e o reviewer registra o veredicto. Ele não é um teammate, não aparece no painel da equipe, e o reviewer volta à própria revisão quando `subagent` ou a profundidade de delegação não estiverem disponíveis.
+
 ## Escopo de escrita
 
 Cada papel escreve apenas dentro do seu próprio escopo. Advisor e reviewer não escrevem nada; researcher possui `literature/`, `notes/` e `docs/evidence`; data possui `data/`, `manifests/`, scripts de download em `scripts/` e `reports/`; designer possui `docs/design/`; builder possui `src/`, `configs/` e `tests/`; runner possui `runs/`, `logs/` e `checkpoints/`; writer possui `paper/` e `figures/`; o Lead não tem ferramentas de arquivo ou de comando e registra seu trabalho de integração pelo worklog. Ler, buscar e comentar cartões continua aberto a todos.

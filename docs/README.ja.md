@@ -146,6 +146,8 @@ Lead は実験設計を書きません。設計が中心となる作業では、
 
 builder がその設計を実装し、runner がそれを実行し、reviewer は提案ゲートでその設計が問いに答えられるかを、結果ゲートで実行が設計と一致したかを確認します。advisor は提案ゲートで独立した科学的見解を示します。Lead は設計ドキュメントが存在し、researcher と data の入力が揃っていることを確認してから、そのステップを承認または差し戻します。実装主導の作業では、builder が設計を起草し、advisor が一度レビューします。
 
+最終ゲートまたは高リスクのゲートでは、reviewer は独立した第二の確認として、新しいコンテキストを持つ読み取り専用の一度限りのスコープ付き subagent を起動できます。subagent は自己完結したレビューパケットを受け取り、その PASS/FAIL は助言であり、verdict は reviewer が記録します。これは teammate ではなく、チームパネルにも表示されません。`subagent` または委譲の深さが利用できない場合、reviewer は自身のレビューに戻ります。
+
 ## 書き込み範囲
 
 各ロールは自分の書き込み範囲の中だけに書く。advisor と reviewer は何も書かない。researcher は `literature/`、`notes/`、`docs/evidence` を、data は `data/`、`manifests/`、`scripts/` 配下のダウンロードスクリプトと `reports/` を、designer は `docs/design/` を、builder は `src/`、`configs/`、`tests/` を、runner は `runs/`、`logs/`、`checkpoints/` を、writer は `paper/`、`figures/` を持つ。Lead にはファイルやコマンドのツールがなく、統合作業はワークログに記録します。読み取り、検索、カードへのコメントは全員に開かれている。

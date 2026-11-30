@@ -146,6 +146,8 @@ Le Lead ne rédige pas la conception de l'expérience. Pour les travaux à forte
 
 Le builder met en œuvre la conception, le runner l'exécute, et le reviewer vérifie à la porte de proposition que la conception permet de répondre à la question, puis à la porte des résultats que l'exécution y correspond. L'advisor donne une lecture scientifique indépendante à la porte de proposition. Le Lead confirme que le document de conception existe et que les apports du researcher et du data sont en place, puis admet ou renvoie l'étape. Pour les travaux menés par l'implémentation, le builder rédige la conception et l'advisor la relit une fois.
 
+Lors d'une porte finale ou à haut risque, le reviewer peut lancer un subagent limité, ponctuel, en lecture seule et à contexte neuf, comme seconde vérification indépendante. Le subagent reçoit un paquet de revue autonome ; son PASS/FAIL est consultatif et le reviewer consigne le verdict. Il n'est pas un teammate, n'apparaît pas dans le panneau d'équipe, et le reviewer revient à sa propre revue si `subagent` ou la profondeur de délégation n'est pas disponible.
+
 ## Périmètre d’écriture
 
 Chaque rôle n’écrit que dans son propre périmètre. Advisor et reviewer n’écrivent rien ; researcher possède `literature/`, `notes/` et `docs/evidence` ; data possède `data/`, `manifests/`, les scripts de téléchargement sous `scripts/` et `reports/` ; designer possède `docs/design/` ; builder possède `src/`, `configs/` et `tests/` ; runner possède `runs/`, `logs/` et `checkpoints/` ; writer possède `paper/` et `figures/` ; le Lead n’a pas d’outils de fichier ni de commande et consigne son travail d’intégration dans le worklog. Lire, chercher et commenter les cartes reste ouvert à tous.

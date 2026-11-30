@@ -146,6 +146,8 @@ Der Lead verfasst das Experiment-Design nicht. Bei designlastiger Arbeit verantw
 
 Der Builder setzt das Design um, der Runner führt es aus, und der Reviewer prüft am Proposal-Gate, ob das Design die Frage beantworten kann, und am Results-Gate, ob die Ausführung dazu passt. Der Advisor gibt am Proposal-Gate eine unabhängige wissenschaftliche Einschätzung ab. Der Lead bestätigt, dass das Design-Dokument vorliegt und die Zulieferungen von Researcher und Data vorhanden sind, und nimmt den Schritt dann an oder gibt ihn zurück. Bei implementierungsgetriebener Arbeit entwirft der Builder das Design und der Advisor prüft es einmal.
 
+An einem abschließenden oder risikoreichen Gate kann der Reviewer einen frischen, schreibgeschützten, einmaligen, begrenzten Subagenten als unabhängige zweite Prüfung starten. Der Subagent erhält ein in sich geschlossenes Review-Paket; sein PASS/FAIL ist beratend, und der Reviewer zeichnet das Urteil. Er ist kein Teammate, erscheint nicht im Team-Panel, und der Reviewer fällt auf seine eigene Prüfung zurück, wenn `subagent` oder die Delegationstiefe nicht verfügbar ist.
+
 ## Schreibbereich
 
 Jede Rolle schreibt nur innerhalb ihres eigenen Bereichs. Advisor und Reviewer schreiben nichts; Researcher besitzt `literature/`, `notes/` und `docs/evidence`; Data besitzt `data/`, `manifests/`, Download-Skripte unter `scripts/` und `reports/`; Designer besitzt `docs/design/`; Builder besitzt `src/`, `configs/` und `tests/`; Runner besitzt `runs/`, `logs/` und `checkpoints/`; Writer besitzt `paper/` und `figures/`; der Lead hat keine Datei- oder Befehlswerkzeuge und verbucht seine Integrationsarbeit im Worklog. Lesen, Suchen und Kartenkommentare bleiben allen offen.

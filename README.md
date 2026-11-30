@@ -152,6 +152,8 @@ The Lead does not author the experiment design. For design-heavy work the design
 
 The builder implements the design, the runner executes it, and the reviewer checks at the proposal gate that the design can answer the question and at the results gate that execution matched it. The advisor gives an independent scientific read at the proposal gate. The Lead confirms that the design document exists and that the researcher and data inputs are in place, then admits or returns the step. For implementation-led work the builder drafts the design and the advisor reviews it once.
 
+At a final or high-stakes gate, the reviewer may start one fresh, read-only, one-shot scoped subagent as an independent second pass. The subagent receives a self-contained review packet; its PASS/FAIL is advisory, and the reviewer records the verdict. It is not a teammate, does not appear in the team panel, and the reviewer falls back to its own review when `subagent` or delegation depth is unavailable.
+
 ## Write envelope
 
 Each role writes only inside its own envelope. The advisor and the reviewer write nothing; the researcher owns `literature/`, `notes/`, and `docs/evidence`; data owns `data/`, `manifests/`, download scripts under `scripts/`, and `reports/`; the designer owns `docs/design/`; the builder owns `src/`, `configs/`, and `tests/`; the runner owns `runs/`, `logs/`, and `checkpoints/`; the writer owns `paper/` and `figures/`; the Lead has no file or command tools and records its integration work through the ledger. Reading, searching, and the annotation note on an architecture card stay open to everyone.

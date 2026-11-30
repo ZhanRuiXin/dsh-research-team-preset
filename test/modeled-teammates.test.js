@@ -135,8 +135,7 @@ test('a modeled spawn resolves the file route and injects agentOptions', async (
   assert.equal('agentPreset' in activations[0], false)
   assert.equal(activations[0].prompt.length, 1)
   assert.equal(activations[0].prompt[0].type, 'text')
-  assert.match(activations[0].prompt[0].text, /^Review the design\./)
-  assert.match(activations[0].prompt[0].text, /`research-role-advisor` skill/)
+  assert.equal(activations[0].prompt[0].text, 'Review the design.')
 })
 
 test('a custom teammate name is refused', async () => {
@@ -173,8 +172,7 @@ test('a fork inherits the context instead of selecting the member preset', async
     { agent }
   )
   assert.equal('agentPreset' in activations[0], false)
-  assert.match(activations[0].prompt[0].text, /^Build it\./)
-  assert.match(activations[0].prompt[0].text, /`research-role-builder` skill/)
+  assert.equal(activations[0].prompt[0].text, 'Build it.')
 })
 
 test('a teammate cannot spawn teammates of its own', async () => {
@@ -234,7 +232,7 @@ test('a role without a name uses the role as the name', async () => {
   assert.equal(result.role, 'runner')
   assert.equal(activations[0].name, 'runner')
   assert.equal(result.member.name, 'runner')
-  assert.match(activations[0].prompt[0].text, /`research-role-runner` skill/)
+  assert.equal(activations[0].prompt[0].text, 'Run it.')
 })
 
 test('a name that disagrees with the role is refused', async () => {

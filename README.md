@@ -16,7 +16,7 @@ Research Team Mode is a DSH agent preset for running end-to-end research as a te
 
 The mode is built for research that spans days or weeks, needs traceable evidence, and benefits from clear role boundaries. It is not a one-shot Q&A mode: the Lead creates only the roles a task actually needs.
 
-The preset has one system prompt for the whole team. `prompt/core.md` holds the shared discipline and is mounted by `plugin/prompt.js`; each role's own duties are a built-in skill under `prompt/roles/`, registered by `plugin/roles.js` as `research-role-<role>`. The Lead loads `research-role-lead`, and a teammate loads the one its task message names, so every member runs the same preset with the same cacheable system prefix while carrying only the rules it needs.
+The preset has one shared core for the whole team. `prompt/core.md` holds the shared discipline and is mounted by `plugin/prompt.js`; the same row appends the brief for each agent's own role from `prompt/roles/`, so the Lead gets the Lead brief, and a teammate gets the brief recorded by `spawn_teammate_with_model`. The briefs remain available as `research-role-<role>` skills through `plugin/roles.js` for a manual reload. Every member runs the same preset with the same cacheable shared prefix while carrying only the rules it needs.
 
 ## At a glance
 
@@ -307,7 +307,7 @@ $DSH_HOME/research-team-settings.json
 | Setting | Location | Notes |
 | --- | --- | --- |
 | Preset id | `cordis.patch.yml` | `research-team`; use it when a session should run this preset. Teammates inherit it, so it is the only preset you pick |
-| Prompt | `prompt/` | English shared core mounted as the preset persona by `plugin/prompt.js`; the role briefs ship as built-in skills through `plugin/roles.js` |
+| Prompt | `prompt/` | English shared core mounted as the preset persona by `plugin/prompt.js`, plus the per-agent role section injected from `prompt/roles/`; `plugin/roles.js` also serves the briefs as built-in skills for a manual reload |
 | `research-modeled-teammates.enabled` | `cordis.patch.yml` | Set `false` to remove `spawn_teammate_with_model` and its service wrapper |
 | `freshProvider` / `forkProvider` | `cordis.patch.yml` | Subagent providers used by the modeled spawn tool; defaults `spawn` / `fork` |
 | `research-team-settings` row | `cordis.patch.yml` | Top-level host row; keep the package-root name |
@@ -316,7 +316,7 @@ $DSH_HOME/research-team-settings.json
 
 ## How it works
 
-- **Preset**: `cordis.patch.yml` declares one preset row, `research-team`, with the prompt row, the role-skill row, the tool rows, the modeled-teammates submodule, and the top-level settings row. The prompt row mounts `prompt/core.md` for every member; the role-skill row serves `research-role-lead` and the eight specialist briefs, which the model loads with the `skill` tool. The preset also mounts `@deepseek-ai/dsh-tool-subagent-control` and `@deepseek-ai/dsh-tool-agent-team`: the profile supplies the subagent and agent-team services, not the tool packages, so `list_agents`, `send_message`, `wait_agent`, `interrupt_agent` and `team_task_*` only exist when the preset declares them. A spawned teammate inherits this preset instead of mounting a second one, and the spawn tool refuses a teammate caller so only the Lead can create teammates.
+- **Preset**: `cordis.patch.yml` declares one preset row, `research-team`, with the prompt row, the role-brief row, the tool rows, the modeled-teammates submodule, and the top-level settings row. The prompt row mounts `prompt/core.md` for every member and appends the brief for each agent's own role; the role-brief row still serves `research-role-lead` and the eight specialist briefs as built-in skills for a manual reload. The preset also mounts `@deepseek-ai/dsh-tool-subagent-control` and `@deepseek-ai/dsh-tool-agent-team`: the profile supplies the subagent and agent-team services, not the tool packages, so `list_agents`, `send_message`, `wait_agent`, `interrupt_agent` and `team_task_*` only exist when the preset declares them. A spawned teammate inherits this preset instead of mounting a second one, and the spawn tool refuses a teammate caller so only the Lead can create teammates.
 - **Coordination ledger**: `plugin/index.js` registers an English ledger section (`plugin:dsh-research-team-worklog`) at the preset scope and provides `research_project` to resolve the current project root.
 - **Per-role routing**: `plugin/modeled-teammates.js` wraps `subagents.startActivation` with `AsyncLocalStorage` and injects `agentOptions` only for a `spawn_teammate_with_model` call. It resolves the route from `plugin/settings-file.js` (the settings JSON, read at spawn time) and falls back to the in-process store, so a preset submodule never depends on the top-level settings row having filled that store first. The official Agent Teams package is untouched. Cordis returns a traceable proxy for services, so the wrapper verifies its own property descriptor instead of method identity.
 - **Settings**: `settings/index.js` loads/saves the profile JSON file and serves `GET/POST /api/dsh-research-team-settings`; `client/index.js` registers the Plugins-page profile editor through `plugins.row.config`.

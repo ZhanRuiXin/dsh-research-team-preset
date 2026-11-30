@@ -318,7 +318,7 @@ $DSH_HOME/research-team-settings.json
 
 ## 工作原理
 
-- **预设**：`cordis.patch.yml` 只声明一个预设行 `research-team`，含 prompt 行、角色 skill 行、工具行和 modeled-teammates 子模块。prompt 行给所有成员挂载 `prompt/core.md`；角色 skill 行通过 `skill` 工具提供 `research-role-lead` 与其余八份说明。启动的队友继承这个预设；spawn 工具会拒绝队友作为调用者，因此只有 Lead 能创建队友。
+- **预设**：`cordis.patch.yml` 只声明一个预设行 `research-team`，含 prompt 行、角色 brief 行、工具行和 modeled-teammates 子模块。prompt 行给所有成员挂载 `prompt/core.md`，并按 agent 追加其角色 brief；角色 brief 行仍通过 `skill` 工具提供 `research-role-lead` 与其余八份说明，供手动重载。启动的队友继承这个预设；spawn 工具会拒绝队友作为调用者，因此只有 Lead 能创建队友。
 - **按角色路由**：`plugin/modeled-teammates.js` 通过 `AsyncLocalStorage` 包装 `subagents.startActivation`，只对 `spawn_teammate_with_model` 调用注入 `agentOptions`。路由由 `plugin/settings-file.js` 在 spawn 时直接读配置 JSON 解析，读不到才退回进程内快照，因此 preset 子模块不再依赖顶层设置行先填好快照。官方 Agent Teams 包未被修改。 Cordis 对服务返回可追踪代理，因此包装器校验自身属性描述符，而不比较方法身份。
 - **设置**：`settings/index.js` 加载/保存配置 JSON 文件并提供 `GET/POST /api/dsh-research-team-settings`；`client/index.js` 通过 `plugins.row.config` 注册「插件」页的配置编辑器。
 - **刷新**：`plugin/settings-store.js` 持有内存快照，在每次读取和 spawn 时解析活动配置，并在读取失败时保留最后一次有效快照。

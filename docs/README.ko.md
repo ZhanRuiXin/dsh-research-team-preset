@@ -312,7 +312,7 @@ $DSH_HOME/research-team-settings.json
 
 ## 동작 방식
 
-- **프리셋**: `cordis.patch.yml`은 프리셋 행을 하나만 선언합니다(`research-team`). prompt 행, 역할 skill 행, 도구 행, modeled-teammates 모듈을 포함합니다. prompt 행이 모든 멤버에게 `prompt/core.md`를 마운트하고, 역할 skill 행이 `skill` 도구를 통해 `research-role-lead`와 여덟 개의 전문 브리프를 제공합니다. 시작된 팀원은 이 프리셋을 상속하며, spawn 도구는 팀원의 호출을 거부하므로 Lead만 팀원을 만들 수 있습니다.
+- **프리셋**: `cordis.patch.yml`은 프리셋 행을 하나만 선언합니다(`research-team`). prompt 행, 역할 brief 행, 도구 행, modeled-teammates 모듈을 포함합니다. prompt 행이 모든 멤버에게 `prompt/core.md`를 마운트하고 각 에이전트에 해당 역할의 brief를 덧붙입니다. 역할 brief 행은 `skill` 도구를 통해 `research-role-lead`와 여덟 개의 전문 brief를 내장 skill로 계속 제공하여 수동으로 다시 불러올 수 있습니다. 시작된 팀원은 이 프리셋을 상속하며, spawn 도구는 팀원의 호출을 거부하므로 Lead만 팀원을 만들 수 있습니다.
 - **역할별 라우팅**: `plugin/modeled-teammates.js`가 `AsyncLocalStorage`로 `subagents.startActivation`을 감싸고 `spawn_teammate_with_model` 호출에만 `agentOptions`를 주입합니다. 공식 Agent Teams 패키지는 수정되지 않습니다. Cordis는 서비스를 추적 가능한 프록시로 반환하므로, 래퍼는 메서드 동일성 대신 자체 속성 설명자를 검증합니다.
 - **설정**: `settings/index.js`가 프로필 JSON 파일을 로드/저장하고 `GET/POST /api/dsh-research-team-settings`를 제공합니다. `client/index.js`는 `plugins.row.config`를 통해 Plugins 페이지의 프로필 편집기를 등록합니다.
 - **새로 고침**: `plugin/settings-store.js`가 인메모리 스냅샷을 보관하고, 읽기와 spawn 시마다 활성 프로필을 확인하며, 읽기에 실패하면 마지막 정상 스냅샷을 유지합니다.

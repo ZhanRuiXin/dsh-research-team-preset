@@ -314,7 +314,7 @@ $DSH_HOME/research-team-settings.json
 
 ## 運作原理
 
-- **預設**：`cordis.patch.yml` 只宣告一個預設列 `research-team`，含 prompt 列、角色 skill 列、工具列和 modeled-teammates 子模組。prompt 列給所有成員掛載 `prompt/core.md`；角色 skill 列透過 `skill` 工具提供 `research-role-lead` 與其餘八份說明。啟動的隊友繼承這個預設；spawn 工具會拒絕隊友作為呼叫者，因此只有 Lead 能建立隊友。
+- **預設**：`cordis.patch.yml` 只宣告一個預設列 `research-team`，含 prompt 列、角色 brief 列、工具列和 modeled-teammates 子模組。prompt 列給所有成員掛載 `prompt/core.md`，並為每個 agent 追加其角色 brief；角色 brief 列仍透過 `skill` 工具提供 `research-role-lead` 與其餘八份說明，供手動重新載入。啟動的隊友繼承這個預設；spawn 工具會拒絕隊友作為呼叫者，因此只有 Lead 能建立隊友。
 - **各角色路由**：`plugin/modeled-teammates.js` 以 `AsyncLocalStorage` 包裝 `subagents.startActivation`，僅在 `spawn_teammate_with_model` 呼叫時注入 `agentOptions`。官方 Agent Teams 套件未被改動。 Cordis 對服務回傳可追蹤代理，因此包裝器改為檢查自身屬性描述符，而不比較方法身分。
 - **設定**：`settings/index.js` 載入／儲存配置 JSON 檔並提供 `GET/POST /api/dsh-research-team-settings`；`client/index.js` 透過 `plugins.row.config` 註冊 Plugins 頁面的配置編輯器。
 - **重新整理**：`plugin/settings-store.js` 持有記憶體快照，在每次讀取與 spawn 時解析作用中的配置，並在讀取失敗時保留上一次良好的快照。

@@ -11,7 +11,7 @@ dsh-research-team-preset/
 ├── AGENTS.md                 # Branch and merge rules for coding agents
 ├── CHANGELOG.md
 ├── LICENSE
-├── cordis.patch.yml          # Preset declaration: one preset row, prompt row, role-skill row, tool rows, settings row
+├── cordis.patch.yml          # Preset declaration: one preset row, prompt row, role-brief row, tool rows, settings row
 ├── package.json
 ├── prompt/
 │   ├── core.md               # Shared persona every member loads
@@ -19,8 +19,9 @@ dsh-research-team-preset/
 ├── plugin/
 │   ├── index.js              # research_project, research_workspace_init, research_scope_check, worklog protocol
 │   ├── modeled-teammates.js  # spawn_teammate_with_model, research_team_routes, permission handling
-│   ├── prompt.js             # Mounts prompt/core.md as the preset persona
-│   ├── roles.js              # Serves prompt/roles/*.md as built-in skills (research-role-<role>)
+│   ├── prompt.js             # Mounts prompt/core.md and the per-agent role brief section
+│   ├── role-context.js       # Maps spawned teammates to the role brief injected for them
+│   ├── roles.js              # Loads prompt/roles/*.md for injection and for the built-in skills
 │   ├── library.js            # research_zotero: Zotero local-API reads and writes
 │   ├── literature.js         # research_literature: project reading list and the panel route
 │   ├── settings-file.js
@@ -69,13 +70,14 @@ node --check plugin/library.js
 node --check plugin/literature.js
 node --check plugin/reminder.js
 node --check plugin/lead-gate.js
+node --check plugin/role-context.js
 node --check client/index.js
 npm test
 ```
 
-`npm test` runs the twenty test files: spawn routing, permission inheritance and automatic team mode, the Lead tool gate, write-envelope scope checks, worklog scaffolding, the JSON worklog store, architecture cards and the experiment lifecycle, the shared persona, the role-skill provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, settings-route mounting, and the plugin-page display metadata of both packages.
+`npm test` runs the twenty test files: spawn routing, permission inheritance and automatic team mode, the Lead tool gate, write-envelope scope checks, worklog scaffolding, the JSON worklog store, architecture cards and the experiment lifecycle, the shared persona and per-agent role injection, the role-brief provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, settings-route mounting, and the plugin-page display metadata of both packages.
 
-Parse `cordis.patch.yml` with the `yaml` package after stripping `!!js` tags, confirm the single `research-team` preset carries the prompt row, the role-skills row and the `research-modeled-teammates` row, then check `prompt/core.md` and every `prompt/roles/*.md` (`node tmp/val-prompt.cjs`). Keep the 12 READMEs structurally in sync (same `## ` and `### ` headings in each).
+Parse `cordis.patch.yml` with the `yaml` package after stripping `!!js` tags, confirm the single `research-team` preset carries the prompt row, the role-brief row and the `research-modeled-teammates` row, then check `prompt/core.md` and every `prompt/roles/*.md` (`node tmp/val-prompt.cjs`). Keep the 12 READMEs structurally in sync (same `## ` and `### ` headings in each).
 
 ## Verification checklist
 

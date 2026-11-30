@@ -1,10 +1,12 @@
 /**
- * Research-team role skills.
+ * Research-team role briefs.
  *
- * The preset has one system prompt (`prompt/core.md`) for every member. Each
- * role's own duties live here as a built-in skill, so a teammate loads only
- * the brief for its role, on demand, through the `skill` tool. The provider
- * reads the briefs at apply time and serves them from memory.
+ * The preset injects the brief for each agent's role into that agent's system
+ * prompt (see `role-context.js` and `prompt.js`). The same briefs are also
+ * served here as built-in skills, so a member can reload its brief manually
+ * and the catalog keeps working without the prompt row.
+ *
+ * The provider reads the briefs at apply time and serves them from memory.
  */
 
 import { readFileSync } from 'node:fs'
@@ -56,6 +58,11 @@ const BODIES = new Map(ROLES.map(role => [
   role,
   readFileSync(join(PROMPT_ROOT, 'roles', `${role}.md`), 'utf8').trim()
 ]))
+
+/** The injected text for a role. @param {string} role @returns {string | undefined} */
+export function roleBrief(role) {
+  return BODIES.get(role)
+}
 
 const provider = {
   name: PROVIDER_NAME,

@@ -311,7 +311,7 @@ $DSH_HOME/research-team-settings.json
 
 ## كيف يعمل
 
-- **Preset**: يعلن `cordis.patch.yml` صفّ إعداد واحدًا باسم `research-team`، يضم صفّ الموجّه وصفّ مهارات الأدوار وصفوف الأدوات ووحدة modeled-teammates. يثبّت صفّ الموجّه `prompt/core.md` لكل الأعضاء، ويقدّم صفّ مهارات الأدوار `research-role-lead` وثمانية ملخصات تخصصية عبر أداة `skill`. الزميل الذي يبدأ يرث هذا الإعداد؛ وأداة الإنشاء ترفض أن يستدعيها زميل، فلا ينشئ الزملاء إلا الـ Lead.
+- **Preset**: يعلن `cordis.patch.yml` صفّ إعداد واحدًا باسم `research-team`، يضم صفّ الموجّه وصفّ ملخّصات الأدوار وصفوف الأدوات ووحدة modeled-teammates. يثبّت صفّ الموجّه `prompt/core.md` لكل الأعضاء، ويضيف لكل وكيل ملخّص دوره؛ ويظلّ صفّ ملخّصات الأدوار يقدّم `research-role-lead` وثمانية ملخّصات تخصصية كمهارات مدمجة لإعادة التحميل يدويًا. الزميل الذي يبدأ يرث هذا الإعداد؛ وأداة الإنشاء ترفض أن يستدعيها زميل، فلا ينشئ الزملاء إلا الـ Lead.
 - **التوجيه لكل دور**: يغلّف `plugin/modeled-teammates.js` الدالة `subagents.startActivation` بـ `AsyncLocalStorage` ويحقن `agentOptions` عند نداء `spawn_teammate_with_model` فقط. وحزمة Agent Teams الرسمية لم تُمسّ. يعرض Cordis الخدمات كوسيط قابل للتتبع، لذا يتحقق الغلاف من واصف الخاصية الخاص به بدلاً من هوية الدالة.
 - **الإعدادات**: يحمّل `settings/index.js` ملف JSON لملفات التعريف ويحفظه ويقدّم `GET/POST /api/dsh-research-team-settings`؛ ويسجّل `client/index.js` محرّر ملفات التعريف في صفحة Plugins عبر `plugins.row.config`.
 - **التحديث**: يحتفظ `plugin/settings-store.js` بالنسخة في الذاكرة، ويحدّد ملف التعريف النشط عند كل قراءة وكل إنشاء (spawn)، ويُبقي آخر نسخة سليمة إذا فشلت القراءة.

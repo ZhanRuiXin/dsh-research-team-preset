@@ -309,7 +309,7 @@ $DSH_HOME/research-team-settings.json
 
 ## 仕組み
 
-- **プリセット**: `cordis.patch.yml` はプリセット行をひとつだけ宣言します（`research-team`）。prompt 行、役割 skill 行、ツール行、modeled-teammates モジュールを含みます。prompt 行が全員に `prompt/core.md` をマウントし、役割 skill 行が `skill` ツール経由で `research-role-lead` と八つの専門ブリーフを配信します。起動されたチームメイトはこのプリセットを継承し、spawn ツールはチームメイトからの呼び出しを拒否するため、チームメイトを作れるのは Lead だけです。
+- **プリセット**: `cordis.patch.yml` はプリセット行をひとつだけ宣言します（`research-team`）。prompt 行、役割 brief 行、ツール行、modeled-teammates モジュールを含みます。prompt 行が全員に `prompt/core.md` をマウントし、各エージェントにその役割の brief を追加します。役割 brief 行は `skill` ツール経由で `research-role-lead` と八つの専門 brief を組み込み skill として引き続き提供し、手動で再読み込みできます。起動されたチームメイトはこのプリセットを継承し、spawn ツールはチームメイトからの呼び出しを拒否するため、チームメイトを作れるのは Lead だけです。
 - **役割ごとのルーティング**: `plugin/modeled-teammates.js` が `subagents.startActivation` を `AsyncLocalStorage` でラップし、`spawn_teammate_with_model` の呼び出しに限って `agentOptions` を注入します。公式の Agent Teams パッケージには手を加えません。 Cordis はサービスをトレース可能なプロキシとして返すため、ラッパーはメソッドの同一性ではなく自身のプロパティ記述子を検証します。
 - **設定**: `settings/index.js` がプロファイルの JSON ファイルを読み書きし、`GET/POST /api/dsh-research-team-settings` を提供します。`client/index.js` は `plugins.row.config` を通じて Plugins ページのプロファイルエディターを登録します。
 - **更新**: `plugin/settings-store.js` がメモリ内スナップショットを保持し、読み取りと spawn のたびにアクティブなプロファイルを解決します。読み取りに失敗した場合は最後に正常だったスナップショットを保持します。

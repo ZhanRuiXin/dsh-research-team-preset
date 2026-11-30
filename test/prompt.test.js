@@ -21,7 +21,7 @@ test('the persona is the shared core with no role duties baked in', () => {
   assert.match(core, /## Experiment admission/)
   assert.match(core, /research-role-lead/)
   assert.match(core, /role brief is injected/)
-  assert.ok(core.length > 15000 && core.length < 30000, `core is ${core.length} chars`)
+  assert.ok(core.length > 15000 && core.length < 21000, `core is ${core.length} chars; the shared prompt budget is 21,000`)
   assert.doesNotMatch(core, /todo_write|TodoWrite|todo list/i)
 })
 

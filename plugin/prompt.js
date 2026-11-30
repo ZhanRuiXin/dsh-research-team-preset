@@ -13,7 +13,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isResearchRoot } from './preset-scope.js'
+import { isLeadRoot } from './lead-gate.js'
 import { roleOf } from './role-context.js'
 import { roleBrief } from './roles.js'
 
@@ -62,7 +62,7 @@ export function apply(ctx) {
     order: ctx.systemPrompt.getSectionOrder('DEPLOYMENT_PERSONA_SUFFIX') + 1,
     text: ({ agent } = {}) => {
       const recorded = roleOf(agent)
-      const role = recorded ?? (isResearchRoot(agent) ? 'lead' : undefined)
+      const role = recorded ?? (isLeadRoot(agent) ? 'lead' : undefined)
       return role === undefined ? '' : roleBrief(role) ?? ''
     },
     interpolate: false

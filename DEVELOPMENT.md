@@ -69,13 +69,13 @@ node --check plugin/roles.js
 node --check plugin/library.js
 node --check plugin/literature.js
 node --check plugin/reminder.js
-node --check plugin/preset-scope.js
+node --check plugin/lead-gate.js
 node --check plugin/role-context.js
 node --check client/index.js
 npm test
 ```
 
-`npm test` runs the nineteen test files: spawn routing, permission inheritance and automatic team mode, the preset scope that decides a research root and its Lead brief, write-envelope scope checks, worklog scaffolding, the JSON worklog store, architecture cards and the experiment lifecycle, the shared persona and per-agent role injection, the role-brief provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, settings-route mounting, and the plugin-page display metadata of both packages.
+`npm test` runs the twenty test files: spawn routing, permission inheritance and automatic team mode, the Lead tool gate, write-envelope scope checks, worklog scaffolding, the JSON worklog store, architecture cards and the experiment lifecycle, the shared persona and per-agent role injection, the role-brief provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, settings-route mounting, and the plugin-page display metadata of both packages.
 
 Parse `cordis.patch.yml` with the `yaml` package after stripping `!!js` tags, confirm the single `research-team` preset carries the prompt row, the role-brief row and the `research-modeled-teammates` row, then check `prompt/core.md` and every `prompt/roles/*.md` (`node tmp/val-prompt.cjs`). Keep the 12 READMEs structurally in sync (same `## ` and `### ` headings in each).
 

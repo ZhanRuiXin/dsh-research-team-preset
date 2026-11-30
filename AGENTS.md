@@ -16,12 +16,12 @@ node --check plugin/roles.js
 node --check plugin/library.js
 node --check plugin/literature.js
 node --check plugin/reminder.js
-node --check plugin/lead-gate.js
+node --check plugin/preset-scope.js
 node --check plugin/role-context.js
 node --check client/index.js
 node --check panel/index.js
 node --check panel/client.js
-node --test test/tool-render.test.js test/modeled-teammates.test.js test/scope-check.test.js test/workspace-init.test.js test/settings-route.test.js test/architecture.test.js test/worklog.test.js test/team-mode.test.js test/lead-gate.test.js test/prompt.test.js test/roles.test.js test/library.test.js test/tool-output.test.js test/literature.test.js test/panel-i18n.test.js test/panel-sections.test.js test/reminder.test.js test/zotero-open.test.js test/open-file.test.js test/plugin-metadata.test.js
+node --test test/tool-render.test.js test/modeled-teammates.test.js test/scope-check.test.js test/workspace-init.test.js test/settings-route.test.js test/architecture.test.js test/worklog.test.js test/team-mode.test.js test/preset-scope.test.js test/prompt.test.js test/roles.test.js test/library.test.js test/tool-output.test.js test/literature.test.js test/panel-i18n.test.js test/panel-sections.test.js test/reminder.test.js test/zotero-open.test.js test/open-file.test.js test/plugin-metadata.test.js
 ```
 
 - Parse `cordis.patch.yml` with the `yaml` package (strip `!!js` tags first), confirm the single `research-team` preset carries a prompt row, the role-brief row and the modeled-teammates row, and that no inline `persona` row remains. Run `node tmp/val-prompt.cjs` to check `prompt/core.md` and every role brief.

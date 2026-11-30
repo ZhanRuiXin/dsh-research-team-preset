@@ -51,15 +51,12 @@ import {
 } from './worklog.js'
 import { matchRoleName, modelForRole } from './settings-store.js'
 import {
-  installLeadGate,
-  isLeadRoot,
-  markLeadRoot,
-  releaseLeadTools,
+  isResearchRoot,
+  markResearchRoot,
   RESEARCH_PRESET_ID,
-  restrictLeadTools,
-  setLeadPresetReader,
-  unmarkLeadRoot
-} from './lead-gate.js'
+  setPresetReader,
+  unmarkResearchRoot
+} from './preset-scope.js'
 
 export const name = 'research-project'
 
@@ -113,7 +110,7 @@ Discipline:
 7. Record decisions with research_decision and architecture cards with research_architecture; the owning member records evidence with research_evidence, design fields with research_design, and literature/library writes. The tools render PLAN.md and docs/evidence.md, so those files are never edited by hand.
 8. Report at gates only: when a gate is reached or the user must act, report the item id, status and evidence. Do not narrate ledger bookkeeping between gates.
 9. Ask the user with ask_user_question when you need input, a login, or a decision, and record the wait on the item itself (status plus the question in its next field) instead of inventing a status elsewhere. If the answer does not arrive within the wait timeout, ask the advisor for an independent recommendation, record it with research_decision, and keep the work moving; the advisor's reply is advice, not the user's approval.
-10. The Lead has no file-writing or command-execution tools. write/edit/apply_patch, shells, terminal control and the write operations of the specialist tools are intentionally withheld; dispatch the step to the role that owns it and do not look for another write path. The Lead keeps read, the ledger, dispatch, integration and delivery. In the PTC tool form, run_code is the program wrapper for the tools the Lead may call, not a direct write or command tool; use it only for those tool bindings, never for process, filesystem, or child-process APIs.
+10. The Lead keeps goal clarification, the ledger, dispatch, integration, summaries and delivery, and hands every write, command and specialist record to the role that owns it. This is the preset's division of labour rather than a tool restriction: the Lead still sees the host tools, so choosing not to write is what keeps the team honest, and a step the Lead did itself is a delegation gap to repair. In the PTC tool form, run_code is the program wrapper for the tools the Lead may call; use it only for those tool bindings, never for process, filesystem, or child-process APIs.
 The worklog lives at the project root returned by research_project and is the record.`
 
 async function runGit(cwd, args) {
@@ -1732,12 +1729,6 @@ function renderInit(value) {
  */
 export async function ensureTeamMode(ctx, agent) {
   if (agent === undefined || agent === null) return false
-  // Even when the Teams service is absent, a research Lead must not keep the
-  // file/command tools it would use to do a teammate's work. A creation-mode
-  // root keeps its normal tools, and a session that switched away from the
-  // preset gets its tools back.
-  if (isLeadRoot(agent)) restrictLeadTools(agent)
-  else releaseLeadTools(agent)
   const teams = typeof ctx.get === 'function' ? ctx.get('agentTeams', false) : undefined
   if (teams === undefined || teams === null) return false
   if (typeof teams.isEnabled !== 'function' || typeof teams.setEnabled !== 'function') return false
@@ -1752,12 +1743,12 @@ export async function ensureTeamMode(ctx, agent) {
 
 export function apply(ctx) {
   // The session header keeps the preset a session was created with, so a
-  // session switched to another preset would still read as a research Lead.
+  // session switched to another preset would still read as a research root.
   // Ask the registry which preset generation the Agent is composed from (a
   // blank session can switch before its first turn and be recomposed without
   // changing the header), then the committed selection projection, and fall
   // back to the header only when the host has no registry.
-  setLeadPresetReader((agent) => {
+  setPresetReader((agent) => {
     const presets = typeof ctx.get === 'function' ? ctx.get('agentPresets', false) : undefined
     if (presets === undefined || presets === null) return undefined
     try {
@@ -1771,7 +1762,6 @@ export function apply(ctx) {
     }
     return undefined
   })
-  const disposeLeadGuard = installLeadGate(ctx)
   const disposeSection = ctx.systemPrompt.section({
     name: 'plugin:dsh-research-team-worklog',
     order: 180,
@@ -1784,17 +1774,16 @@ export function apply(ctx) {
   const enableTeamFor = (agent, force = false) => {
     if (agent === undefined || agent === null) return
     if (agent.session?.header?.origin === 'subagent') return
-    if (force !== true && isLeadRoot(agent) === false) return
-    markLeadRoot(agent)
-    restrictLeadTools(agent)
+    if (force !== true && isResearchRoot(agent) === false) return
+    markResearchRoot(agent)
     void ensureTeamMode(ctx, agent)
   }
 
   const disposeTeamModeCreated = typeof ctx.on === 'function'
     ? ctx.on('agent/created', ({ agent } = {}) => {
         // Only an actual research-preset root gets Team collaboration and the
-        // Lead gate; creation-mode sessions must keep their tools.
-        if (isLeadRoot(agent)) enableTeamFor(agent)
+        // Lead brief; creation-mode sessions get neither.
+        if (isResearchRoot(agent)) enableTeamFor(agent)
       }, { global: true })
     : () => {}
 
@@ -1810,7 +1799,7 @@ export function apply(ctx) {
           const agent = ctx.agents.get(sessionId)
           if (agent !== undefined) {
             if (agentPreset === RESEARCH_PRESET_ID) enableTeamFor(agent, true)
-            else unmarkLeadRoot(agent)
+            else unmarkResearchRoot(agent)
             return
           }
           if (left > 0) setTimeout(() => attempt(left - 1), 50)
@@ -2487,7 +2476,6 @@ export function apply(ctx) {
   })
 
   return () => {
-    disposeLeadGuard()
     disposeTeamMode()
     disposeDesign()
     disposeEvidence()

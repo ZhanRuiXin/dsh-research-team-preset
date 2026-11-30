@@ -21,6 +21,7 @@ test('the persona is the shared core with no role duties baked in', () => {
   assert.match(core, /## Experiment admission/)
   assert.match(core, /research-role-lead/)
   assert.match(core, /role brief is injected/)
+  assert.match(core, /candidate research ideas/)
   assert.ok(core.length > 15000 && core.length < 21000, `core is ${core.length} chars; the shared prompt budget is 21,000`)
   assert.doesNotMatch(core, /todo_write|TodoWrite|todo list/i)
 })
@@ -105,5 +106,12 @@ test('the role section injects the research Lead but not a creation-mode root', 
   const builder = { id: 'builder-1', session: { header: { origin: 'subagent' } } }
   rememberRole(builder, 'builder')
   assert.match(role.text({ agent: builder }), /^You are the builder/)
+
+  const advisor = { id: 'advisor-1', session: { header: { origin: 'subagent' } } }
+  rememberRole(advisor, 'advisor')
+  const advisorBrief = role.text({ agent: advisor })
+  assert.match(advisorBrief, /^You are the advisor/)
+  assert.match(advisorBrief, /## Generating ideas/)
+  assert.match(advisorBrief, /ranked portfolio/)
   clearRoles()
 })

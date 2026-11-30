@@ -174,3 +174,17 @@ test('a session switched away from the preset is not gated by its creation heade
   assert.equal(isLeadRoot(agent), false)
   assert.equal(leadToolDenial({ name: 'write', args: {}, agent }), undefined)
 })
+
+test('the composed preset is read before the selection projection', async () => {
+  const teams = makeTeams()
+  const handlers = new Map()
+  const { ctx, agent } = baseCtx(teams, handlers)
+  ctx.get = (name) => {
+    if (name === 'agentPresets') {
+      return { composedPreset: () => 'standard', presetForSession: () => 'research-team' }
+    }
+    return name === 'agentTeams' ? teams : undefined
+  }
+  applyPanel(ctx)
+  assert.equal(isLeadRoot(agent), false)
+})

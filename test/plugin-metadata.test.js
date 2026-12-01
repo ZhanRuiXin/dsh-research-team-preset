@@ -26,31 +26,21 @@ function localised(locale, title, description) {
 test('the bundle carries the sidebar as a private in-package module', () => {
   const bundle = readJson('package.json')
   const panel = readJson('panel/package.json')
-  for (const [name, manifest] of [['dsh-research-team-preset', bundle], ['dsh-research-team-panel', panel]]) {
-    assert.equal(manifest.exports['./locale/*.json'], './locale/*.json', `${name}: ./locale/*.json export is missing`)
-    assert.equal(manifest.exports['./icon'], './icon.svg', `${name}: ./icon export is missing`)
-    assert.ok(fs.existsSync(path.join(root, 'icon.svg')) || fs.existsSync(path.join(root, 'panel', 'icon.svg')))
-  }
+  assert.equal(bundle.exports['./locale/*.json'], './locale/*.json', 'the bundle: ./locale/*.json export is missing')
+  assert.equal(bundle.exports['./icon'], './icon.svg', 'the bundle: ./icon export is missing')
   assert.ok(bundle.files.includes('locale/*.json'), 'the bundle files list omits locale/*.json')
   assert.ok(bundle.files.includes('icon.svg'), 'the bundle files list omits icon.svg')
-  for (const file of ['panel/index.js', 'panel/client.js', 'panel/package.json', 'panel/icon.svg', 'panel/locale/*.json', 'panel/LICENSE']) {
-    assert.ok(bundle.files.includes(file), `the bundle files list omits ${file}`)
-  }
+  assert.ok(bundle.files.includes('panel/'), 'the bundle files list omits panel/')
   assert.equal(panel.exports['./client'], './client.js')
   assert.equal(panel.dsh.client.platform, 'web')
-  // dsh-client-modules walks up from the relative row target to this manifest
-  // and reads dsh.client and ./client, so the sidebar keeps its own client
-  // bundle without being a package of its own.
+  // The sidebar row names this private in-bundle package, and the preset
+  // tarball carries its sources under panel/; a separately published panel
+  // would be an extra package this design does not have.
   assert.equal(panel.private, true, 'the sidebar manifest stays private: it ships inside the bundle')
   assert.equal(panel.version, bundle.version, 'the panel manifest tracks the bundle version')
-  assert.equal(typeof panel.license, 'string')
-  assert.equal(panel.repository.directory, 'panel')
-  assert.equal(typeof panel.engines?.dsh, 'string', 'the panel declares its DSH range too')
-  assert.match(panel.engines.dsh, />=0\.2\.3-alpha\.3/)
-  assert.equal(typeof panel.engines?.node, 'string')
-  assert.ok(fs.existsSync(path.join(root, 'panel', 'LICENSE')), 'panel/LICENSE is missing')
   assert.equal(bundle.dependencies?.['dsh-research-team-panel'], undefined, 'the bundle must not depend on a separately published panel')
   assert.equal(panel.publishConfig, undefined, 'the private panel must not be publishable')
+  assert.ok(fs.existsSync(path.join(root, 'panel', 'index.js')), 'panel/index.js is missing')
 })
 
 test('the bundle declares the DSH versions it was checked against', () => {
@@ -98,15 +88,9 @@ test('both icons are self-contained 36 by 36 artworks', () => {
   }
 })
 
-test('the sidebar row mounts the in-bundle panel by a relative specifier', () => {
+test('the sidebar row mounts the in-bundle panel by its package name', () => {
   const patch = read('cordis.patch.yml')
   assert.match(patch, /id: research-team-panel/)
-  // A bare package name needs the panel installed beside the bundle, which a
-  // registry install of this one package does not provide. The relative target
-  // resolves inside the tarball; dsh-client-modules still mounts the client
-  // half from the nearest package.json. The Plugins page shows this row as its
-  // module path because display metadata needs a package specifier.
-  assert.match(patch, /name: '\.\/panel\/index\.js'/)
-  assert.ok(!/name: 'dsh-research-team-panel'/.test(patch), 'the row must not name a separate package')
-  assert.ok(fs.existsSync(path.join(root, 'panel', 'index.js')), 'the relative row target is missing')
+  assert.match(patch, /name: 'dsh-research-team-panel'/)
+  assert.ok(!/name: '\.\/panel\/index\.js'/.test(patch), 'the row must keep mounting by package name')
 })

@@ -180,15 +180,11 @@
     - id: research-team-settings
       name: 'dsh-research-team-preset'
 
-# Research sidebar module: a package directory inside this bundle, mounted by a
-# path relative to this patch so one npm install carries the sidebar too.
-# dsh-client-modules takes a relative row's module location as authoritative:
-# it walks up to panel/package.json, reads dsh.client, and still serves the
-# ./client half as module dsh-research-team-panel, so the sidebar keeps its own
-# client bundle, its own failure boundary and its own on/off row. The Plugins
-# page lists this row by the relative specifier because display metadata is
-# read only from a package specifier; that fallback is the price of shipping a
-# single package.
+# Research sidebar module. Its own package (panel/) so dsh-client-modules
+# composes a second client bundle, independent of the settings page: the
+# sidebar can be enabled or disabled on its own, and a failure in it cannot
+# take the settings form down with it. The row resolves through the package
+# directory next to this patch.
 - insert:
     - id: research-team-panel
-      name: './panel/index.js'
+      name: 'dsh-research-team-panel'

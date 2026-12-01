@@ -31,11 +31,11 @@ dsh-research-team-preset/
 ├── locale/                   # Plugin-page title and description (en, zh)
 ├── docs/                     # Translated READMEs and translation notes
 ├── icon.svg                  # 36×36 plugin-page artwork (also panel/icon.svg)
-├── panel/                    # Sidebar package (dsh-research-team-panel), published beside the bundle
+├── panel/                    # Sidebar package inside the bundle, mounted by ./panel/index.js
 │   ├── index.js              # Host half of the second client bundle
 │   ├── client.js             # 科研 tab: roster, architecture, work items, experiments, literature
 │   ├── locale/               # Plugin-page title and description for the row
-│   └── LICENSE               # The panel's own copy, shipped with the published package
+│   └── LICENSE               # The panel's licence copy, shipped inside the bundle
 └── test/
     ├── modeled-teammates.test.js
     ├── prompt.test.js
@@ -75,7 +75,7 @@ node --check client/index.js
 npm test
 ```
 
-`npm test` runs the twenty test files: spawn routing, permission inheritance and automatic team mode, the Lead tool gate, write-envelope scope checks, worklog scaffolding, the JSON worklog store, architecture cards and the experiment lifecycle, the shared persona and per-agent role injection, the role-brief provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, settings-route mounting, and the plugin-page display metadata of both packages.
+`npm test` runs the twenty test files: spawn routing, permission inheritance and automatic team mode, the Lead tool gate, write-envelope scope checks, worklog scaffolding, the JSON worklog store, architecture cards and the experiment lifecycle, the shared persona and per-agent role injection, the role-brief provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, settings-route mounting, and the bundle's plugin-page display metadata plus the sidebar's in-bundle mount.
 
 Parse `cordis.patch.yml` with the `yaml` package after stripping `!!js` tags, confirm the single `research-team` preset carries the prompt row, the role-brief row and the `research-modeled-teammates` row, then check `prompt/core.md` and every `prompt/roles/*.md` (`node tmp/val-prompt.cjs`). Keep the 12 READMEs structurally in sync (same `## ` and `### ` headings in each).
 
@@ -99,11 +99,8 @@ research_scope_check                     # envelope check on a card handoff
 
 ## Versioning
 
-Semantic versioning. The current release is **0.3.3**; see [CHANGELOG.md](CHANGELOG.md). Releases are tagged from `main` as `vX.Y.Z`.
+Semantic versioning. The current release is **0.3.4**; see [CHANGELOG.md](CHANGELOG.md). Releases are tagged from `main` as `vX.Y.Z`.
 
-Two packages are published in this order:
+One package is published: `dsh-research-team-preset`, whose tarball carries the sidebar sources under `panel/`. The sidebar row mounts them with the relative specifier `./panel/index.js`: `cordis-plugin-loader` resolves a relative row against the patch file's own directory, so the row always finds the copy that shipped with the bundle, and `dsh-client-modules` treats that module location as authoritative, walks up to `panel/package.json` and still composes the sidebar's `./client` half as its own client bundle. `panel/package.json` is therefore `private` and not published; `npm publish` at the repository root is the whole release.
 
-1. `dsh-research-team-panel` (the `panel/` directory), keeping the same version as the bundle; it declares its own `engines`, ships `LICENSE`, and the bundle tarball does not carry `panel/`: the exact dependency is what installs the panel.
-2. `dsh-research-team-preset`, whose `dependencies` pin that exact panel version so an npm install resolves the bundle's own copy of the sidebar row (bundle-row-package-selection). The pin entered the working tree with the 0.3.3 release and is raised together with both versions; a link install ignores it because the profile links the checkout itself.
-
-The Plugin page reads display metadata only from a package specifier: `locale/en.json` and `locale/zh.json` supply `meta.title` and `meta.description`, `./icon` supplies the artwork, and the patch rows must name their package (`dsh-research-team-preset`, `dsh-research-team-panel`) for those resources to resolve.
+The Plugin page reads display metadata only from a package specifier: `locale/en.json` and `locale/zh.json` supply `meta.title` and `meta.description`, `./icon` supplies the artwork, and the bundle's own row names `dsh-research-team-preset`. The sidebar's relative row has no package specifier to read, so it is listed under its module path without a title, description or icon; that is the accepted trade-off for shipping one package. Do not switch the row back to a bare `dsh-research-team-panel` name unless the panel is published again: a nested package is not resolvable from a registry install of the bundle.

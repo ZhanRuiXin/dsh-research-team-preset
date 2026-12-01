@@ -23,7 +23,7 @@ function localised(locale, title, description) {
   assert.ok(!title.endsWith('.'), `${locale}: meta.title is a label, not a sentence`)
 }
 
-test('both packages export the locale and icon resources the plugin page reads', () => {
+test('the bundle carries the sidebar as a private in-package module', () => {
   const bundle = readJson('package.json')
   const panel = readJson('panel/package.json')
   for (const [name, manifest] of [['dsh-research-team-preset', bundle], ['dsh-research-team-panel', panel]]) {
@@ -33,25 +33,24 @@ test('both packages export the locale and icon resources the plugin page reads',
   }
   assert.ok(bundle.files.includes('locale/*.json'), 'the bundle files list omits locale/*.json')
   assert.ok(bundle.files.includes('icon.svg'), 'the bundle files list omits icon.svg')
-  assert.ok(!bundle.files.includes('panel/'), 'the bundle must not ship the separately published panel sources')
+  for (const file of ['panel/index.js', 'panel/client.js', 'panel/package.json', 'panel/icon.svg', 'panel/locale/*.json', 'panel/LICENSE']) {
+    assert.ok(bundle.files.includes(file), `the bundle files list omits ${file}`)
+  }
   assert.equal(panel.exports['./client'], './client.js')
   assert.equal(panel.dsh.client.platform, 'web')
-  // The sidebar row names this package, so the Plugin page can resolve its
-  // locale and icon; a `private` package cannot be published for an npm
-  // install to pick up, and a version drift breaks the exact dependency.
-  assert.equal(panel.private, undefined, 'panel/package.json must stay publishable')
-  assert.equal(panel.version, bundle.version, 'the panel package tracks the bundle version')
+  // dsh-client-modules walks up from the relative row target to this manifest
+  // and reads dsh.client and ./client, so the sidebar keeps its own client
+  // bundle without being a package of its own.
+  assert.equal(panel.private, true, 'the sidebar manifest stays private: it ships inside the bundle')
+  assert.equal(panel.version, bundle.version, 'the panel manifest tracks the bundle version')
   assert.equal(typeof panel.license, 'string')
   assert.equal(panel.repository.directory, 'panel')
   assert.equal(typeof panel.engines?.dsh, 'string', 'the panel declares its DSH range too')
   assert.match(panel.engines.dsh, />=0\.2\.3-alpha\.3/)
   assert.equal(typeof panel.engines?.node, 'string')
-  assert.ok(panel.files.includes('LICENSE'), 'the published panel carries its licence file')
   assert.ok(fs.existsSync(path.join(root, 'panel', 'LICENSE')), 'panel/LICENSE is missing')
-  // A release pins the companion package so an npm install resolves its own
-  // copy instead of the profile's; an unpinned range could drift.
-  const declared = (bundle.dependencies ?? {})['dsh-research-team-panel']
-  if (declared !== undefined) assert.equal(declared, panel.version, 'the pinned panel dependency matches the panel version')
+  assert.equal(bundle.dependencies?.['dsh-research-team-panel'], undefined, 'the bundle must not depend on a separately published panel')
+  assert.equal(panel.publishConfig, undefined, 'the private panel must not be publishable')
 })
 
 test('the bundle declares the DSH versions it was checked against', () => {
@@ -99,11 +98,15 @@ test('both icons are self-contained 36 by 36 artworks', () => {
   }
 })
 
-test('the sidebar row names the panel package so its title and icon resolve', () => {
+test('the sidebar row mounts the in-bundle panel by a relative specifier', () => {
   const patch = read('cordis.patch.yml')
   assert.match(patch, /id: research-team-panel/)
-  // Display metadata is read only from a package specifier; a relative path
-  // row would fall back to titling itself with its module path.
-  assert.match(patch, /name: 'dsh-research-team-panel'/)
-  assert.ok(!/name: '\.\/panel\/index\.js'/.test(patch), 'a path row loses the locale title and icon')
+  // A bare package name needs the panel installed beside the bundle, which a
+  // registry install of this one package does not provide. The relative target
+  // resolves inside the tarball; dsh-client-modules still mounts the client
+  // half from the nearest package.json. The Plugins page shows this row as its
+  // module path because display metadata needs a package specifier.
+  assert.match(patch, /name: '\.\/panel\/index\.js'/)
+  assert.ok(!/name: 'dsh-research-team-panel'/.test(patch), 'the row must not name a separate package')
+  assert.ok(fs.existsSync(path.join(root, 'panel', 'index.js')), 'the relative row target is missing')
 })

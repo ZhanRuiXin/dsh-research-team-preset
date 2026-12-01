@@ -26,8 +26,8 @@ node --test test/tool-render.test.js test/modeled-teammates.test.js test/scope-c
 
 - Parse `cordis.patch.yml` with the `yaml` package (strip `!!js` tags first), confirm the single `research-team` preset carries a prompt row, the role-brief row and the modeled-teammates row, and that no inline `persona` row remains. Run `node tmp/val-prompt.cjs` to check `prompt/core.md` and every role brief.
 - Keep the 12 READMEs structurally in sync: 23 `## ` and 13 `### ` headings in each.
-- `npm pack --dry-run` ships only the files whitelist (no `test/`, no `tmp/`, no `panel/`: the sidebar is published separately).
-- Display metadata lives in `locale/en.json` and `locale/zh.json` for both packages, exported as `./locale/*.json` and `./icon`, and the icon stays a self-contained 36×36 SVG. Resolve those resources from the active profile with `createRequire` the way `readPluginMeta` does, then check the Plugin page when it is reachable; `plugin_manager list_bundles` no longer exposes `meta.title`/`meta.description` in DSH 0.2.3, so it cannot verify this alone.
+- `npm pack --dry-run` ships only the files whitelist (no `test/`, no `tmp/`) and includes the sidebar sources under `panel/`; the sidebar is part of the bundle, not a separate package.
+- Display metadata lives in `locale/en.json` and `locale/zh.json` for the bundle, exported as `./locale/*.json` and `./icon`, and the icon stays a self-contained 36×36 SVG; the patch must keep the sidebar row on the relative `./panel/index.js` target, which is mounted but listed by module path (a path row has no package metadata). Resolve the bundle resources from the active profile with `createRequire` the way `readPluginMeta` does, then check the Plugin page when it is reachable; `plugin_manager list_bundles` no longer exposes `meta.title`/`meta.description` in DSH 0.2.3, so it cannot verify this alone.
 - Grep the shipped docs and persona for banned wording: `venue`, `submission`, `publishable`, `CCF`, `camera-ready`, `prestigious`.
 
 This repository is a local DSH bundle with no build step; see `DEVELOPMENT.md` for the development loop and the check list.

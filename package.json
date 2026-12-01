@@ -1,6 +1,6 @@
 {
   "name": "dsh-research-team-preset",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "license": "MIT",
   "type": "module",
   "description": "A DSH agent preset that turns one session into a small, coordinated research team; 科研团队模式，覆盖文献、数据、设计、实现、实验、复核与论文产出的端到端科研协作。",
@@ -62,6 +62,12 @@
     "prompt/",
     "settings/",
     "client/",
+    "panel/index.js",
+    "panel/client.js",
+    "panel/package.json",
+    "panel/icon.svg",
+    "panel/locale/*.json",
+    "panel/LICENSE",
     "docs/",
     "locale/*.json",
     "README.md",
@@ -70,9 +76,6 @@
     "LICENSE",
     "icon.svg"
   ],
-  "dependencies": {
-    "dsh-research-team-panel": "0.3.3"
-  },
   "engines": {
     "node": ">=22",
     "dsh": ">=0.2.3-alpha.3 <0.3.0"

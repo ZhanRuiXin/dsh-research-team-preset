@@ -1,8 +1,15 @@
 # Changelog
 
-All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset` with its sidebar package `dsh-research-team-panel`; the current release is 0.3.3.
+All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as one package, `dsh-research-team-preset`, which carries the sidebar sources in `panel/`; the current release is 0.3.4.
 
-## 0.3.3 — 2026-12-01
+## 0.3.4 — 2026-12-01
+
+- Restore the single-package layout: the preset tarball carries `panel/` again, `package.json` has no `dsh-research-team-panel` dependency, and the sidebar row mounts the in-bundle package with the relative specifier `./panel/index.js`. A relative row still gets its own client bundle: `dsh-client-modules` resolves the row's module location to `panel/package.json`, reads `dsh.client` and serves `./client`, so the sidebar keeps its own on/off row and its own failure boundary. The row is listed on the Plugins page under that module path because display metadata is read only from a package specifier; the previous bare-name row could not resolve in a registry install unless the profile linked the panel separately.
+- Withdraw `dsh-research-team-panel@0.3.3` from npm: it was never tagged or released, no `v0.3.3` tag exists, and 0.3.4 is the first release of this line.
+
+## 0.3.3 — 2026-12-01 (withdrawn)
+
+Published to npm but never tagged: 0.3.4 restored the single-package layout. The two bullets below that describe the split record that withdrawn build.
 
 - Let the reviewer run a fresh final review without turning it into another gate: at a final or high-stakes item it may start one scoped, fresh-context `subagent` with a self-contained packet, the child returns an advisory PASS/FAIL, and the reviewer still records the verdict. If delegation is unavailable or the session is already at its depth limit, the reviewer reviews the item itself; the child is one-shot and never enters the team roster. All twelve READMEs now describe this final-review path and its depth fallback.
 - Give the advisor an idea-generation role: when the Lead asks for an innovation brief, it returns a small ranked portfolio of distinct, testable ideas with the gap, novelty, minimal falsification experiment, main risk and rough cost; the Lead chooses and records one, and the designer still owns the formal protocol. Advisor review keeps its proceed / revise / stop verdict, and an ideation brief is answered with the portfolio instead.

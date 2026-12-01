@@ -1,6 +1,7 @@
 {
   "name": "dsh-research-team-panel",
-  "version": "0.3.3",
+  "version": "0.3.4",
+  "private": true,
   "description": "The Research sidebar for the Research Team preset: live team, architecture cards that quote into the composer, work items, experiments and literature.",
   "type": "module",
   "main": "./index.js",
@@ -32,8 +33,5 @@
     "type": "git",
     "url": "git+https://github.com/ZhanRuiXin/dsh-research-team-preset.git",
     "directory": "panel"
-  },
-  "publishConfig": {
-    "access": "public"
   }
 }

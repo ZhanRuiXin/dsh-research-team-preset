@@ -4,7 +4,7 @@
 
 **एक DSH एजेंट प्रीसेट जो एक सत्र को एक छोटी, समन्वित शोध टीम में बदलता है।**
 
-**संस्करण 0.3.2** · **अद्यतन 2026-11-28**
+**संस्करण 0.3.3** · **अद्यतन 2026-12-01**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <strong>हिन्दी</strong></p>
 
@@ -55,7 +55,7 @@ Lead के उत्तर वैज्ञानिक संचार हो�
 
 | क्षमता | प्रदाता | नोट्स |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | `0.2.2-rc.3` के विरुद्ध विकसित; अन्य रिलीज़ काम कर सकते हैं, परंतु गारंटी नहीं है |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | `0.2.3-alpha.3` के विरुद्ध विकसित; अन्य रिलीज़ काम कर सकते हैं, परंतु गारंटी नहीं है |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | `send_message`, `wait_agent`, `interrupt_agent` और Team सेवाएँ देता है; यह preset अपना काम वर्कलॉग में लिखता है, टीम टास्क में नहीं |
 | PTC runtime | [`@deepseek-ai/dsh-agent-tool-presentation`](https://github.com/deepseek-ai/deepseek-harness) और [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | DSH बेस का हिस्सा; `run_code` सक्षम करता है |
 
@@ -73,20 +73,20 @@ Lead के उत्तर वैज्ञानिक संचार हो�
 ### DSH प्लगइन पृष्ठ से इंस्टॉल करें
 
 2. **सेटिंग्स → प्लगइन** खोलें और **जोड़ें** पर क्लिक करें।
-3. इंस्टॉल स्रोत चिपकाएँ: npm पैकेज के लिए `dsh-research-team-preset@0.3.2`, स्रोत पिन करने के लिए `github:ZhanRuiXin/dsh-research-team-preset#v0.3.2`, या स्थानीय चेकआउट के लिए `link:/absolute/path/to/dsh-research-team-preset`।
+3. इंस्टॉल स्रोत चिपकाएँ: npm पैकेज के लिए `dsh-research-team-preset@0.3.3`, स्रोत पिन करने के लिए `github:ZhanRuiXin/dsh-research-team-preset#v0.3.3`, या स्थानीय चेकआउट के लिए `link:/absolute/path/to/dsh-research-team-preset`।
 4. **DSH को पुनः आरंभ करें।** प्रीसेट पंक्तियाँ और बंडल का क्लाइंट भाग स्टार्टअप पर लोड होते हैं।
 5. **उसी प्रोफ़ाइल में बंडल सक्षम होने की पुष्टि करें**, फिर **नया सत्र खोलें** और मोड चयनकर्ता में **Research Team Mode** चुनें।
 
 ### कमांड लाइन से इंस्टॉल करें
 
 ```text
-dsh plugin add dsh-research-team-preset@0.3.2
+dsh plugin add dsh-research-team-preset@0.3.3
 ```
 
 रजिस्ट्री के बजाय स्रोत पिन करने के लिए:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.2
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.3
 ```
 
 > यह मोड प्रोफ़ाइल-स्तरीय बंडल है: एक प्रोफ़ाइल में इंस्टॉल करने से वह दूसरे में सक्षम नहीं होता। प्रत्येक प्रोफ़ाइल के लिए इंस्टॉल और पूर्वापेक्षाएँ दोहराएँ।
@@ -146,11 +146,13 @@ Lead प्रयोग का डिज़ाइन नहीं लिखत�
 
 builder डिज़ाइन लागू करता है, runner उसे निष्पादित करता है, और reviewer प्रस्ताव गेट पर जाँचता है कि डिज़ाइन प्रश्न का उत्तर दे सकता है और परिणाम गेट पर कि निष्पादन उससे मेल खाता था। advisor प्रस्ताव गेट पर स्वतंत्र वैज्ञानिक दृष्टि देता है। Lead पुष्टि करता है कि डिज़ाइन दस्तावेज़ मौजूद है और researcher तथा data के इनपुट तैयार हैं, फिर चरण को स्वीकार या वापस करता है। कार्यान्वयन-प्रधान काम में builder डिज़ाइन का मसौदा तैयार करता है और advisor उसे एक बार समीक्षा करता है।
 
+अंतिम या उच्च-जोखिम गेट पर, reviewer एक ताज़ा संदर्भ, केवल-पढ़ने योग्य, एक-बार का सीमित subagent एक स्वतंत्र दूसरे पुनरावलोकन के रूप में शुरू कर सकता है। subagent को एक आत्म-निहित समीक्षा पैकेट मिलता है; उसका PASS/FAIL सलाहकारी है, और reviewer अंतिम निर्णय दर्ज करता है। यह teammate नहीं है, टीम पैनल में नहीं दिखता, और जब `subagent` या प्रत्यायोजन गहराई उपलब्ध न हो तो reviewer अपने स्वयं के पुनरावलोकन पर लौट जाता है।
+
 ## लेखन सीमा
 
-हर भूमिका केवल अपनी सीमा के भीतर लिखती है। advisor और reviewer कुछ नहीं लिखते; researcher के पास `literature/`, `notes/` और `docs/evidence` है; data के पास `data/`, `manifests/`, `scripts/` में डाउनलोड स्क्रिप्ट और `reports/` है; designer के पास `docs/design/` है; builder के पास `src/`, `configs/` और `tests/` है; runner के पास `runs/`, `logs/` और `checkpoints/` है; writer के पास `paper/` और `figures/` है; Lead पर कोई प्रतिबंध नहीं। पढ़ना, खोजना और कार्ड पर टिप्पणी सबके लिए खुली है।
+हर भूमिका केवल अपनी सीमा के भीतर लिखती है। advisor और reviewer कुछ नहीं लिखते; researcher के पास `literature/`, `notes/` और `docs/evidence` है; data के पास `data/`, `manifests/`, `scripts/` में डाउनलोड स्क्रिप्ट और `reports/` है; designer के पास `docs/design/` है; builder के पास `src/`, `configs/` और `tests/` है; runner के पास `runs/`, `logs/` और `checkpoints/` है; writer के पास `paper/` और `figures/` है; Lead के पास फ़ाइल या कमांड उपकरण नहीं हैं और वह अपना एकीकरण कार्य वर्कलॉग में दर्ज करता है। पढ़ना, खोजना और कार्ड पर टिप्पणी सबके लिए खुली है।
 
-सीमा वरीयता नहीं, अनुबंध है: दूसरी भूमिका का बदलाव उसके मालिक को बताया जाता है, गलत सदस्य उसे लिखता नहीं। advisor और reviewer केवल-पढ़ने के रूप में शुरू होते हैं, इसलिए समीक्षा बताती है कि क्या बदलना है, स्वयं नहीं बदलती; जिस साथी को वास्तव में अपनी सीमा से बाहर लिखना हो, उसे काम शुरू होने से पहले Lead से स्पष्ट छूट मिलती है, जो कार्ड पर दर्ज होती है। हर अन्य भूमिका Lead की sandbox अनुमति विरासत में लेती है, इसलिए कोई साथी Lead से अधिक प्रतिबंधित नहीं होता, जब तक उसकी भूमिका ऐसा न कहे।
+सीमा वरीयता नहीं, अनुबंध है: दूसरी भूमिका का बदलाव उसके मालिक को बताया जाता है, गलत सदस्य उसे लिखता नहीं। advisor और reviewer केवल-पढ़ने के रूप में शुरू होते हैं, इसलिए समीक्षा बताती है कि क्या बदलना है, स्वयं नहीं बदलती; जिस साथी को वास्तव में अपनी सीमा से बाहर लिखना हो, उसे काम शुरू होने से पहले Lead से स्पष्ट छूट मिलती है, जो कार्ड पर दर्ज होती है। हर अन्य भूमिका Lead की sandbox अनुमति विरासत में लेती है; उपकरण द्वार अपवाद है: विशेषज्ञ भूमिकाएँ वे फ़ाइल और कमांड उपकरण रखती हैं जो Lead से हटाए गए हैं, क्योंकि विशेषज्ञ कार्य वही करती हैं।
 
 कार्ड के in_review में जाने से पहले मालिक या Lead भूमिका और बदले गए पथ (या base और head कमिट) के साथ `research_scope_check` चलाता है। उल्लंघन को बदलाव को उसकी भूमिका के पास ले जाकर या Lead की स्वीकृत छूट दर्ज करके ठीक किया जाता है, कार्ड के बीच में सीमा बढ़ाकर कभी नहीं। परियोजना `AGENTS.md` या कार्ड पर सीमा को संकीर्ण या विस्तृत कर सकती है; उस चरण के लिए कार्ड मान्य है, ताकि बाद का सत्र वही नियम पढ़े।
 
@@ -313,7 +315,7 @@ $DSH_HOME/research-team-settings.json
 
 ## यह कैसे काम करता है
 
-- **Preset**: `cordis.patch.yml` एक ही preset पंक्ति, `research-team`, घोषित करता है, जिसमें prompt पंक्ति, भूमिका-skill पंक्ति, tool पंक्तियाँ और modeled-teammates मॉड्यूल हैं। prompt पंक्ति सभी के लिए `prompt/core.md` माउंट करती है; भूमिका-skill पंक्ति `skill` टूल से `research-role-lead` और आठ विशेषज्ञ ब्रीफ़ देती है। शुरू किया गया साथी यही preset विरासत में लेता है; spawn टूल साथी को कॉलर के रूप में अस्वीकार करता है, इसलिए केवल Lead साथी बनाता है।
+- **Preset**: `cordis.patch.yml` एक ही preset पंक्ति, `research-team`, घोषित करता है, जिसमें prompt पंक्ति, भूमिका-brief पंक्ति, tool पंक्तियाँ और modeled-teammates मॉड्यूल हैं। prompt पंक्ति सभी के लिए `prompt/core.md` माउंट करती है और हर एजेंट के लिए उसकी भूमिका का brief जोड़ती है; भूमिका-brief पंक्ति अभी भी `skill` टूल से `research-role-lead` और आठ विशेषज्ञ ब्रीफ़ अंतर्निहित skill के रूप में देती है, ताकि उन्हें मैन्युअल रूप से फिर से लोड किया जा सके। शुरू किया गया साथी यही preset विरासत में लेता है; spawn टूल साथी को कॉलर के रूप में अस्वीकार करता है, इसलिए केवल Lead साथी बनाता है।
 - **Per-role routing**: `plugin/modeled-teammates.js` `subagents.startActivation` को `AsyncLocalStorage` के साथ लपेटता है और `agentOptions` केवल `spawn_teammate_with_model` कॉल के लिए इंजेक्ट करता है। आधिकारिक Agent Teams पैकेज अछूता रहता है। Cordis सेवाओं को ट्रेस करने योग्य प्रॉक्सी के रूप में देता है, इसलिए रैपर विधि की पहचान के बजाय अपने स्वयं के प्रॉपर्टी डिस्क्रिप्टर की जाँच करता है।
 - **Settings**: `settings/index.js` प्रोफ़ाइल JSON फ़ाइल लोड/सेव करता है और `GET/POST /api/dsh-research-team-settings` सर्व करता है; `client/index.js` `plugins.row.config` के माध्यम से Plugins-पृष्ठ का प्रोफ़ाइल एडिटर पंजीकृत करता है।
 - **Refresh**: `plugin/settings-store.js` इन-मेमोरी स्नैपशॉट रखता है, प्रत्येक पढ़ने और spawn पर सक्रिय प्रोफ़ाइल हल करता है, और यदि पढ़ना विफल हो तो अंतिम अच्छा स्नैपशॉट बनाए रखता है।

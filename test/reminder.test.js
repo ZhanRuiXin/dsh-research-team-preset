@@ -39,9 +39,17 @@ test('the reminder lists open items, live cards and unfinished runs', () => {
   assert.match(text, /blocked-run .*waiting on data/)
   assert.match(text, /Method overview/)
   assert.match(text, /run-a running/)
-  assert.doesNotMatch(text, /Old thing/)
+  assert.match(text, /Recently completed \(1\): finished \(Old thing\)/)
   assert.doesNotMatch(text, /Retired/)
   assert.doesNotMatch(text, /run-b/)
+})
+
+test('the reminder marks a step as inside its parent', () => {
+  const root = project()
+  upsertItem(root, { id: 't-parent', title: 'Parent gate', status: 'in_progress', owner: 'lead', kind: 'gated' })
+  upsertItem(root, { id: 's-step', title: 'Read the draft', status: 'todo', owner: 'researcher', kind: 'internal', parent: 't-parent' })
+  const text = buildReminder(root)
+  assert.match(text, /s-step Read the draft \(todo, researcher\) \(step of t-parent\)/)
 })
 
 test('the reminder names unowned and Lead-owned items as delegation gaps', () => {
@@ -77,6 +85,24 @@ test('the context resolves the project from the assembling agent', () => {
   const text = entries[0].text({ agent: { session: { header: { cwd: root } } } })
   assert.match(text, /Enough/)
   assert.equal(entries[0].text({}), '')
+})
+
+test('the context follows the Host working directory and the 0.2.3 session shape', () => {
+  const original = project()
+  writePlan(original, { objective: 'Old project' })
+  const moved = project()
+  writePlan(moved, { objective: 'Moved project' })
+  const entries = []
+  const ctx = {
+    get: (name) => (name === 'workingDirectory' ? { get: () => moved } : undefined),
+    inject: (names, register) => register({ systemPrompt: { context: (entry) => entries.push(entry) } })
+  }
+  apply(ctx)
+  // DSH 0.2.3 passes `session`; the header keeps the original project while
+  // the working-directory projection follows the Host's move.
+  const text = entries[0].text({ session: { header: { cwd: original } } })
+  assert.match(text, /Moved project/)
+  assert.doesNotMatch(text, /Old project/)
 })
 
 test('advisor mode names the blocked items that need the advisor', () => {

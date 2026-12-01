@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Research team",
+    "description": "A coordinated research team in one session: start with the 科研团队模式 preset, and the Lead routes work to eight roles (advisor, researcher, designer, builder, runner, reviewer, writer, data) while keeping the project worklog under .research/. The 科研 tab in the right sidebar shows the live team, architecture cards, work items and experiments; configure each role's model and reasoning effort on this bundle's row on the Plugins page. Extra model requests: every teammate and subagent runs its own turn on that route, capped at eight members plus one subagent layer. Local data: it reads and writes .research/ under the session's working directory and reads the local Zotero library, writing only after you approve. Turning the bundle off removes the preset, the 科研 tab and the research_* tools; files already under .research/ stay."
+  }
+}

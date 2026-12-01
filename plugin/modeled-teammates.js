@@ -25,7 +25,8 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import fs from 'node:fs'
 import path from 'node:path'
 import { ROLE_NAMES, matchRoleName, modelForRole } from './settings-store.js'
-import { ROLES, roleSkill } from './roles.js'
+import { ROLES } from './roles.js'
+import { rememberRole } from './role-context.js'
 
 /** The eight roles a teammate may play; the root agent is the Lead. */
 const TEAMMATE_ROLES = ROLES.filter((role) => role !== 'lead')
@@ -471,7 +472,7 @@ export function apply(ctx, config = {}) {
   const disposeTool = ctx.tools.register({
     name: 'spawn_teammate_with_model',
     description:
-      'Create one durable teammate on the route configured for its role in the Plugins page. The team is limited to the eight standard roles (advisor, researcher, data, designer, builder, runner, reviewer, writer); the teammate name is its role, so a custom name is refused (Omit model to use that configured default; this is not the same as spawn_teammate). Pass model {provider, model, reasoningEffort} to override. If the role has no configured route, the teammate inherits the Lead route and the result says so in diagnostics. The teammate runs the same preset and system prompt as the Lead and loads its role brief from the built-in `research-role-<role>` skill named in the task message. The advisor and reviewer roles spawn read-only; every other role inherits the Lead sandbox mode. Pass permission to override. Only the Lead can call this tool.',
+      'Create one durable teammate on the route configured for its role in the Plugins page. The team is limited to the eight standard roles (advisor, researcher, data, designer, builder, runner, reviewer, writer); the teammate name is its role, so a custom name is refused (Omit model to use that configured default; this is not the same as spawn_teammate). Pass model {provider, model, reasoningEffort} to override. If the role has no configured route, the teammate inherits the Lead route and the result says so in diagnostics. The teammate runs the same preset as the Lead, and its role brief is injected into that child session\'s system prompt automatically; the task message carries only the work, not the brief. The advisor and reviewer roles spawn read-only; every other role inherits the Lead sandbox mode. Pass permission to override. Only the Lead can call this tool.',
     parameters: {
       type: 'object',
       properties: {
@@ -498,7 +499,7 @@ export function apply(ctx, config = {}) {
         role: {
           type: 'string',
           enum: ['advisor', 'researcher', 'data', 'designer', 'builder', 'runner', 'reviewer', 'writer'],
-          description: 'Role this teammate plays, one of the eight standard roles. The task message names the built-in skill it must load (research-role-<role>). Omit it only when name already is the role; any other name is refused.'
+          description: 'Role this teammate plays, one of the eight standard roles. The child session receives this role\'s brief in its system prompt; the task message carries only the work. Omit it only when name already is the role; any other name is refused.'
         }
       },
       required: ['description', 'prompt'],
@@ -538,11 +539,10 @@ export function apply(ctx, config = {}) {
       if (slug !== role) {
         throw new Error(`the teammate's name must be the role it plays; use name: "${role}" (or omit name and pass role: "${role}"), not "${args.name}".`)
       }
-      // The teammate runs the same preset and the same system prompt as the
-      // Lead. Role duties are a built-in skill, so the task message only names
-      // the skill to load instead of carrying a 3-10 KB brief.
-      const roleLine = `\n\nStart by loading the \`${roleSkill(role)}\` skill with the \`skill\` tool; it holds the duties of this role.`
-      const promptText = `${args.prompt}${roleLine}`
+      // The teammate runs the same preset as the Lead. The prompt row reads
+      // this role mapping and injects the brief for the child, so the task
+      // message carries only the work instead of asking the model to load a
+      // skill.
       const explicit = args.model === undefined ? undefined : readModel(args)
       const resolved = explicit === undefined
         ? resolveConfiguredRoute(role)
@@ -555,7 +555,7 @@ export function apply(ctx, config = {}) {
           provider,
           label: args.description,
           ...(slug === undefined ? {} : { name: slug }),
-          prompt: [{ type: 'text', text: promptText }],
+          prompt: [{ type: 'text', text: args.prompt }],
           parent: agent,
           signal,
           delivery: 'parent'
@@ -566,6 +566,7 @@ export function apply(ctx, config = {}) {
       const sessionId = started !== null && typeof started === 'object'
         ? (typeof started.childId === 'string' ? started.childId : typeof started.id === 'string' ? started.id : undefined)
         : undefined
+      if (sessionId !== undefined) rememberRole(sessionId, role)
       const memberName = started !== null && typeof started === 'object' && typeof started.name === 'string'
         ? started.name
         : slug ?? args.name
@@ -573,6 +574,7 @@ export function apply(ctx, config = {}) {
       if (sessionId !== undefined) {
         try { live = ctx.agents.get(sessionId) } catch { live = undefined }
       }
+      if (live !== undefined) rememberRole(live, role)
       const member = {
         id: sessionId,
         name: memberName,

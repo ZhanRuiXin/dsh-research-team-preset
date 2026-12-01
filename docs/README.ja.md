@@ -4,7 +4,7 @@
 
 **1 つのセッションを、小規模で連携の取れた研究チームに変える DSH エージェントプリセット。**
 
-**バージョン 0.3.2** · **更新 2026-11-28**
+**バージョン 0.3.3** · **更新 2026-12-01**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <strong>日本語</strong> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -55,7 +55,7 @@ Lead の返答は科学的なコミュニケーションであり、ステータ
 
 | 機能 | Provider | 備考 |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | `0.2.2-rc.3` を基準に開発。他のリリースでも動作する可能性はありますが保証はありません |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | `0.2.3-alpha.3` を基準に開発。他のリリースでも動作する可能性はありますが保証はありません |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | `send_message`、`wait_agent`、`interrupt_agent` と Team サービスを提供。本プリセットは作業をワークログに記録し、チームタスクには記録しません |
 | PTC ランタイム | [`@deepseek-ai/dsh-agent-tool-presentation`](https://github.com/deepseek-ai/deepseek-harness) と [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | DSH ベースの一部。`run_code` を有効化 |
 
@@ -73,20 +73,20 @@ Lead の返答は科学的なコミュニケーションであり、ステータ
 ### DSH のプラグインページからインストール
 
 2. **設定 → プラグイン** を開き、**追加** をクリックします。
-3. インストール元を貼り付けます: npm パッケージは `dsh-research-team-preset@0.3.2`、ソースを固定する場合は `github:ZhanRuiXin/dsh-research-team-preset#v0.3.2`、ローカルチェックアウトは `link:/absolute/path/to/dsh-research-team-preset`。
+3. インストール元を貼り付けます: npm パッケージは `dsh-research-team-preset@0.3.3`、ソースを固定する場合は `github:ZhanRuiXin/dsh-research-team-preset#v0.3.3`、ローカルチェックアウトは `link:/absolute/path/to/dsh-research-team-preset`。
 4. **DSH を再起動します。** プリセット行とバンドルのクライアント側は起動時に読み込まれます。
 5. **同じプロファイルでバンドルが有効になっていることを確認**し、**新しいセッションを開いて** モード選択で **Research Team Mode** を選びます。
 
 ### コマンドラインからインストール
 
 ```text
-dsh plugin add dsh-research-team-preset@0.3.2
+dsh plugin add dsh-research-team-preset@0.3.3
 ```
 
 レジストリではなくソースを固定する場合:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.2
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.3
 ```
 
 > このモードはプロファイル単位のバンドルです。あるプロファイルにインストールしても別のプロファイルでは有効になりません。プロファイルごとにインストールと前提条件を繰り返してください。
@@ -146,11 +146,13 @@ Lead は実験設計を書きません。設計が中心となる作業では、
 
 builder がその設計を実装し、runner がそれを実行し、reviewer は提案ゲートでその設計が問いに答えられるかを、結果ゲートで実行が設計と一致したかを確認します。advisor は提案ゲートで独立した科学的見解を示します。Lead は設計ドキュメントが存在し、researcher と data の入力が揃っていることを確認してから、そのステップを承認または差し戻します。実装主導の作業では、builder が設計を起草し、advisor が一度レビューします。
 
+最終ゲートまたは高リスクのゲートでは、reviewer は独立した第二の確認として、新しいコンテキストを持つ読み取り専用の一度限りのスコープ付き subagent を起動できます。subagent は自己完結したレビューパケットを受け取り、その PASS/FAIL は助言であり、verdict は reviewer が記録します。これは teammate ではなく、チームパネルにも表示されません。`subagent` または委譲の深さが利用できない場合、reviewer は自身のレビューに戻ります。
+
 ## 書き込み範囲
 
-各ロールは自分の書き込み範囲の中だけに書く。advisor と reviewer は何も書かない。researcher は `literature/`、`notes/`、`docs/evidence` を、data は `data/`、`manifests/`、`scripts/` 配下のダウンロードスクリプトと `reports/` を、designer は `docs/design/` を、builder は `src/`、`configs/`、`tests/` を、runner は `runs/`、`logs/`、`checkpoints/` を、writer は `paper/`、`figures/` を持つ。Lead は制限なし。読み取り、検索、カードへのコメントは全員に開かれている。
+各ロールは自分の書き込み範囲の中だけに書く。advisor と reviewer は何も書かない。researcher は `literature/`、`notes/`、`docs/evidence` を、data は `data/`、`manifests/`、`scripts/` 配下のダウンロードスクリプトと `reports/` を、designer は `docs/design/` を、builder は `src/`、`configs/`、`tests/` を、runner は `runs/`、`logs/`、`checkpoints/` を、writer は `paper/`、`figures/` を持つ。Lead にはファイルやコマンドのツールがなく、統合作業はワークログに記録します。読み取り、検索、カードへのコメントは全員に開かれている。
 
-範囲は嗜好ではなく契約である。他ロールに属する変更は、誤ったメンバーが書くのではなく、その所有者に報告する。advisor と reviewer は読み取り専用で起動するため、レビューは何を変えるべきかを報告し、自分では変えない。範囲外への書き込みが本当に必要なチームメイトは、作業開始前に Lead の明示的な例外を得て、カードに記録する。 他のすべてのロールは Lead の sandbox 権限を継承するため、そのロールが要求しない限り、チームメイトが Lead より強く制限されることはない。
+範囲は嗜好ではなく契約である。他ロールに属する変更は、誤ったメンバーが書くのではなく、その所有者に報告する。advisor と reviewer は読み取り専用で起動するため、レビューは何を変えるべきかを報告し、自分では変えない。範囲外への書き込みが本当に必要なチームメイトは、作業開始前に Lead の明示的な例外を得て、カードに記録する。 他のすべてのロールは Lead の sandbox 権限を継承する。ただしツールのゲートは例外で、専門ロールは Lead から取り除かれたファイルやコマンドのツールを保持する（専門作業を担うため）。
 
 カードを in_review に移す前に、所有者または Lead がロールと変更パス（または base と head のコミット）を指定して `research_scope_check` を実行する。違反は、変更を所有ロールへ移すか、Lead が承認した例外を記録することで解消し、カード進行中に範囲を広げない。プロジェクトは `AGENTS.md` やカードで範囲を狭めたり広げたりでき、そのステップではカードが優先され、後のセッションも同じ規則を読む。
 
@@ -309,7 +311,7 @@ $DSH_HOME/research-team-settings.json
 
 ## 仕組み
 
-- **プリセット**: `cordis.patch.yml` はプリセット行をひとつだけ宣言します（`research-team`）。prompt 行、役割 skill 行、ツール行、modeled-teammates モジュールを含みます。prompt 行が全員に `prompt/core.md` をマウントし、役割 skill 行が `skill` ツール経由で `research-role-lead` と八つの専門ブリーフを配信します。起動されたチームメイトはこのプリセットを継承し、spawn ツールはチームメイトからの呼び出しを拒否するため、チームメイトを作れるのは Lead だけです。
+- **プリセット**: `cordis.patch.yml` はプリセット行をひとつだけ宣言します（`research-team`）。prompt 行、役割 brief 行、ツール行、modeled-teammates モジュールを含みます。prompt 行が全員に `prompt/core.md` をマウントし、各エージェントにその役割の brief を追加します。役割 brief 行は `skill` ツール経由で `research-role-lead` と八つの専門 brief を組み込み skill として引き続き提供し、手動で再読み込みできます。起動されたチームメイトはこのプリセットを継承し、spawn ツールはチームメイトからの呼び出しを拒否するため、チームメイトを作れるのは Lead だけです。
 - **役割ごとのルーティング**: `plugin/modeled-teammates.js` が `subagents.startActivation` を `AsyncLocalStorage` でラップし、`spawn_teammate_with_model` の呼び出しに限って `agentOptions` を注入します。公式の Agent Teams パッケージには手を加えません。 Cordis はサービスをトレース可能なプロキシとして返すため、ラッパーはメソッドの同一性ではなく自身のプロパティ記述子を検証します。
 - **設定**: `settings/index.js` がプロファイルの JSON ファイルを読み書きし、`GET/POST /api/dsh-research-team-settings` を提供します。`client/index.js` は `plugins.row.config` を通じて Plugins ページのプロファイルエディターを登録します。
 - **更新**: `plugin/settings-store.js` がメモリ内スナップショットを保持し、読み取りと spawn のたびにアクティブなプロファイルを解決します。読み取りに失敗した場合は最後に正常だったスナップショットを保持します。

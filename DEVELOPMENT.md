@@ -11,7 +11,7 @@ dsh-research-team-preset/
 ├── AGENTS.md                 # Branch and merge rules for coding agents
 ├── CHANGELOG.md
 ├── LICENSE
-├── cordis.patch.yml          # Preset declaration: one preset row, prompt row, role-skill row, tool rows, settings row
+├── cordis.patch.yml          # Preset declaration: one preset row, prompt row, role-brief row, tool rows, settings row
 ├── package.json
 ├── prompt/
 │   ├── core.md               # Shared persona every member loads
@@ -19,15 +19,23 @@ dsh-research-team-preset/
 ├── plugin/
 │   ├── index.js              # research_project, research_workspace_init, research_scope_check, worklog protocol
 │   ├── modeled-teammates.js  # spawn_teammate_with_model, research_team_routes, permission handling
-│   ├── prompt.js             # Mounts prompt/core.md as the preset persona
-│   ├── roles.js              # Serves prompt/roles/*.md as built-in skills (research-role-<role>)
+│   ├── prompt.js             # Mounts prompt/core.md and the per-agent role brief section
+│   ├── role-context.js       # Maps spawned teammates to the role brief injected for them
+│   ├── roles.js              # Loads prompt/roles/*.md for injection and for the built-in skills
 │   ├── library.js            # research_zotero: Zotero local-API reads and writes
 │   ├── literature.js         # research_literature: project reading list and the panel route
 │   ├── settings-file.js
 │   └── settings-store.js
 ├── settings/index.js         # Settings API (GET/POST /api/dsh-research-team-settings)
 ├── client/index.js           # Plugins-page profile editor (prebuilt module)
+├── locale/                   # Plugin-page title and description (en, zh)
 ├── docs/                     # Translated READMEs and translation notes
+├── icon.svg                  # 36×36 plugin-page artwork (also panel/icon.svg)
+├── panel/                    # Sidebar package (dsh-research-team-panel), published beside the bundle
+│   ├── index.js              # Host half of the second client bundle
+│   ├── client.js             # 科研 tab: roster, architecture, work items, experiments, literature
+│   ├── locale/               # Plugin-page title and description for the row
+│   └── LICENSE               # The panel's own copy, shipped with the published package
 └── test/
     ├── modeled-teammates.test.js
     ├── prompt.test.js
@@ -35,6 +43,7 @@ dsh-research-team-preset/
     ├── literature.test.js
     ├── reminder.test.js
     ├── scope-check.test.js
+    ├── plugin-metadata.test.js
     └── workspace-init.test.js
 ```
 
@@ -60,13 +69,19 @@ node --check plugin/roles.js
 node --check plugin/library.js
 node --check plugin/literature.js
 node --check plugin/reminder.js
+node --check plugin/lead-gate.js
+node --check plugin/role-context.js
 node --check client/index.js
 npm test
 ```
 
-`npm test` runs the seventeen test files: spawn routing, permission inheritance and automatic team mode, write-envelope scope checks, worklog scaffolding, the JSON worklog store, architecture cards and the experiment lifecycle, the shared persona, the role-skill provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, and settings-route mounting.
+`npm test` runs the twenty test files: spawn routing, permission inheritance and automatic team mode, the Lead tool gate, write-envelope scope checks, worklog scaffolding, the JSON worklog store, architecture cards and the experiment lifecycle, the shared persona and per-agent role injection, the role-brief provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, settings-route mounting, and the plugin-page display metadata of both packages.
 
-Parse `cordis.patch.yml` with the `yaml` package after stripping `!!js` tags, confirm the single `research-team` preset carries the prompt row, the role-skills row and the `research-modeled-teammates` row, then check `prompt/core.md` and every `prompt/roles/*.md` (`node tmp/val-prompt.cjs`). Keep the 12 READMEs structurally in sync (same `## ` and `### ` headings in each).
+Parse `cordis.patch.yml` with the `yaml` package after stripping `!!js` tags, confirm the single `research-team` preset carries the prompt row, the role-brief row and the `research-modeled-teammates` row, then check `prompt/core.md` and every `prompt/roles/*.md` (`node tmp/val-prompt.cjs`). Keep the 12 READMEs structurally in sync (same `## ` and `### ` headings in each).
+
+`prompt/core.md` is the whole team's system prompt, so it has a budget: about 20,000 characters, enforced by `test/prompt.test.js`. Every member pays for it on every turn; when a section grows, cut elsewhere in the same edit, and leave role duties in `prompt/roles/*.md` rather than in the shared core.
+
+The reviewer's fresh final review is one scoped `subagent`. It needs `subagents.maxDepth >= 2` (the desktop profile sets 2); when the host keeps the default 1, the `subagent` call is refused at the depth limit and the reviewer falls back to its own review.
 
 ## Verification checklist
 
@@ -84,4 +99,11 @@ research_scope_check                     # envelope check on a card handoff
 
 ## Versioning
 
-Semantic versioning. The current release is **0.3.2**; see [CHANGELOG.md](CHANGELOG.md). Releases are tagged from `main` as `vX.Y.Z` and published to npm as `dsh-research-team-preset`.
+Semantic versioning. The current release is **0.3.3**; see [CHANGELOG.md](CHANGELOG.md). Releases are tagged from `main` as `vX.Y.Z`.
+
+Two packages are published in this order:
+
+1. `dsh-research-team-panel` (the `panel/` directory), keeping the same version as the bundle; it declares its own `engines`, ships `LICENSE`, and the bundle tarball does not carry `panel/`: the exact dependency is what installs the panel.
+2. `dsh-research-team-preset`, whose `dependencies` pin that exact panel version so an npm install resolves the bundle's own copy of the sidebar row (bundle-row-package-selection). The pin entered the working tree with the 0.3.3 release and is raised together with both versions; a link install ignores it because the profile links the checkout itself.
+
+The Plugin page reads display metadata only from a package specifier: `locale/en.json` and `locale/zh.json` supply `meta.title` and `meta.description`, `./icon` supplies the artwork, and the patch rows must name their package (`dsh-research-team-preset`, `dsh-research-team-panel`) for those resources to resolve.

@@ -251,6 +251,8 @@ test('teamRoster reports the Lead and continuable children with their work item'
         { id: 's-builder', path: 'builder', label: 'implementation', mode: 'continuable' },
         { id: 's-legacy-0', mode: 'continuable' },
         { id: 's-custom', path: 'elha-r-advisor', label: 'custom teammate', mode: 'continuable' },
+        { id: 's-scout', path: 'data-scout', label: 'temporary data scout', mode: 'continuable' },
+        { id: 's-unrecorded', path: 'data', label: 'unrecorded data child', mode: 'continuable' },
         { id: 's-nested', path: 'builder/checker', label: 'nested probe', mode: 'continuable' },
         { id: 's-mnemom', path: 'mnemom-run-v1-1150abcdef', label: 'mnemom run', mode: 'continuable' },
         { id: 's-broken', kind: 'diagnostic', reason: 'corrupt', mode: 'continuable' },
@@ -272,7 +274,11 @@ test('teamRoster reports the Lead and continuable children with their work item'
   ]
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'research-team-roster-'))
   fs.mkdirSync(path.join(root, '.research', 'team'), { recursive: true })
-  fs.writeFileSync(path.join(root, '.research', 'team', 'members.jsonl'), `${JSON.stringify({ id: 's-custom', name: 'elha-r-advisor' })}\n`)
+  fs.writeFileSync(
+    path.join(root, '.research', 'team', 'members.jsonl'),
+    `${JSON.stringify({ id: 's-builder', name: 'builder', role: 'builder' })}\n`
+      + `${JSON.stringify({ id: 's-custom', name: 'elha-r-advisor' })}\n`
+  )
   const roster = await teamRoster(ctx, 's-1', items, root)
   assert.equal(roster.length, 5)
   assert.equal(roster[0].name, 'lead')
@@ -300,10 +306,53 @@ test('teamRoster reports the Lead and continuable children with their work item'
   assert.equal(roster[4].name, 'researcher')
   assert.equal(roster[4].legacy, true)
   assert.equal(roster[4].description, 'Literature search')
+  assert.equal(roster.some((row) => row.name === 'data-scout'), false)
+  assert.equal(roster.some((row) => row.name === 'data'), true, 'the recorded legacy data member stays')
+  assert.equal(roster.some((row) => row.id === 's-unrecorded'), false)
   assert.equal(roster.some((row) => row.name.includes('mnemom')), false)
   assert.equal(roster.some((row) => row.name.includes('/')), false)
   assert.equal((await teamRoster(ctx, 'missing', items)).length, 0)
   assert.equal((await teamRoster({}, 's-1', items)).length, 0)
+})
+
+test('teamRoster reads the project members file and the legacy log once', async () => {
+  let observations = 0
+  const ctx = {
+    agents: {
+      get: (id) => (id === 's-cached-team' ? { id: 's-cached-team', status: 'running' } : undefined)
+    },
+    subagents: {
+      rootOf: () => ({ id: 's-cached-team' }),
+      listDescendants: async () => ([
+        { id: 's-tracked', path: 'custom-agent', label: 'custom teammate', mode: 'continuable' },
+        { id: 's-legacy-old', mode: 'continuable' }
+      ])
+    },
+    sessionQuery: {
+      observeSession: async () => {
+        observations += 1
+        return {
+          events: [
+            { type: 'team/member', data: { member: { id: 's-legacy-old', name: 'legacy-name', description: 'old teammate', phase: 'active' } } }
+          ]
+        }
+      }
+    }
+  }
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'research-team-roster-cache-'))
+  fs.mkdirSync(path.join(root, '.research', 'team'), { recursive: true })
+  fs.writeFileSync(
+    path.join(root, '.research', 'team', 'members.jsonl'),
+    `${JSON.stringify({ id: 's-tracked', name: 'custom-agent', role: 'designer' })}\n`
+  )
+  const first = await teamRoster(ctx, 's-cached-team', [], root)
+  // The tracked id has no standard role in its path, so only members.jsonl
+  // (read from `projectRoot`, not the root Agent) admits it to the roster.
+  assert.equal(first.some((row) => row.id === 's-tracked'), true)
+  assert.equal(observations, 1)
+  const second = await teamRoster(ctx, 's-cached-team', [], root)
+  assert.deepEqual(second, first)
+  assert.equal(observations, 1)
 })
 
 test('experiments move through the lifecycle through the tool functions', () => {

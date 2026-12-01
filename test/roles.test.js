@@ -1,5 +1,6 @@
 /**
- * The nine role briefs are built-in skills: one provider serves
+ * The nine role briefs are injected into agent prompts by the prompt row and
+ * are also served as built-in skills: one provider serves
  * `research-role-<role>`, the catalog description says when to load it, and the
  * body is the brief the model gets back from the `skill` tool.
  */

@@ -411,7 +411,7 @@ export function upsertItem(root, input = {}) {
   if (enteringBlocked && readWorklogSettings(root).blockedMode === 'advisor') {
     return {
       error:
-        'blocked decisions go to the advisor in this project: give the Lead the question with its options and the evidence that separates them (if you are the Lead, consult the advisor yourself), record the answer with research_decision, then set the item to the agreed next step (in_progress with next, or canceled) instead of blocked'
+        'blocked decisions go to the advisor in this project: give the Lead the question with its options and the evidence that separates them (if you are the Lead, consult the advisor yourself), record the answer with research_decision, then record the agreed next step and leave the item in todo for its owner to claim (or cancel it) instead of blocked'
     }
   }
   const history = previous !== undefined && Array.isArray(previous.history) ? [...previous.history] : []
@@ -471,10 +471,29 @@ export function claimItem(root, input = {}) {
   if (owner === '') return { error: 'owner is required' }
   const previous = readItem(root, id)
   if (previous === undefined) return { error: `no work item "${id}"; create it with op=update first` }
-  if (previous.owner !== '' && previous.owner !== owner && previous.status !== 'todo') {
-    return { error: `"${id}" is owned by ${previous.owner} (${previous.status}); do not take it over — report it to the Lead, who reassigns it` }
+  if (previous.owner !== '' && previous.owner !== owner) {
+    return { error: `"${id}" is owned by ${previous.owner} (${previous.status}); only its owner may claim it` }
   }
-  return upsertItem(root, { ...previous, id, owner, status: 'in_progress' })
+  // The root agent is the Lead. It may claim integration work of its own, but
+  // never a specialist item: dispatch it to the owning role instead. Without
+  // this check the old todo exception let the Lead pass owner=<role>, move the
+  // item to in_progress, and do the work itself.
+  if (input.actor === 'lead' && owner !== 'lead') {
+    return { error: `the Lead may only claim an item it owns (owner=lead); "${id}" belongs to ${owner} work — dispatch it to ${owner} instead` }
+  }
+  const claimed = upsertItem(root, { ...previous, id, owner, status: 'in_progress' })
+  if (claimed.error !== undefined || claimed.item === undefined) return claimed
+  // A step can be the first part of a gated item to start.  If its parent is
+  // still todo, a panel showing a running step under a not-started gate is a
+  // contradictory state; start the parent too, without changing its owner.
+  const parentId = claimed.item.parent
+  if (parentId !== '') {
+    const parent = readItem(root, parentId)
+    if (parent !== undefined && parent.status === 'todo') {
+      upsertItem(root, { ...parent, status: 'in_progress', by: owner })
+    }
+  }
+  return claimed
 }
 
 export function gateItem(root, input = {}) {

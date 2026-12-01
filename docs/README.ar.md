@@ -4,7 +4,7 @@
 
 **إعداد وكيل في DSH يحوّل جلسة واحدة إلى فريق بحث صغير ومنسّق.**
 
-**الإصدار 0.3.2** · **آخر تحديث 2026-11-28**
+**الإصدار 0.3.3** · **آخر تحديث 2026-12-01**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <strong>العربية</strong> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -57,7 +57,7 @@
 
 | القدرة | المزوّد | ملاحظات |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | طُوِّر على `0.2.2-rc.3`؛ قد تعمل إصدارات أخرى، لكن ذلك غير مضمون |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | طُوِّر على `0.2.3-alpha.3`؛ قد تعمل إصدارات أخرى، لكن ذلك غير مضمون |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | يوفر `subagent` و`send_message` و`wait_agent` و`interrupt_agent` وخدمات Team؛ ويسجل هذا الإعداد العمل في سجل العمل لا في مهام الفريق |
 | بيئة PTC | [`@deepseek-ai/dsh-agent-tool-presentation`](https://github.com/deepseek-ai/deepseek-harness) و[`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | جزء من أساس DSH؛ يتيح `run_code` |
 
@@ -75,20 +75,20 @@
 ### التثبيت من صفحة الإضافات في DSH
 
 2. افتح **الإعدادات ← الإضافات** واضغط **إضافة**.
-3. الصق مصدر التثبيت: `dsh-research-team-preset@0.3.2` لحزمة npm، أو `github:ZhanRuiXin/dsh-research-team-preset#v0.3.2` لتثبيت المصدر، أو `link:/absolute/path/to/dsh-research-team-preset` لنسخة محلية.
+3. الصق مصدر التثبيت: `dsh-research-team-preset@0.3.3` لحزمة npm، أو `github:ZhanRuiXin/dsh-research-team-preset#v0.3.3` لتثبيت المصدر، أو `link:/absolute/path/to/dsh-research-team-preset` لنسخة محلية.
 4. **أعد تشغيل DSH.** تُحمَّل أسطر الإعداد المسبق والجزء العميلي من الحزمة عند البدء.
 5. **تحقق من تفعيل الحزمة** في ملف التعريف نفسه، ثم **افتح جلسة جديدة** واختر **Research Team Mode** في محدِّد الوضع.
 
 ### التثبيت من سطر الأوامر
 
 ```text
-dsh plugin add dsh-research-team-preset@0.3.2
+dsh plugin add dsh-research-team-preset@0.3.3
 ```
 
 لتثبيت المصدر بدلاً من السجل:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.2
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.3
 ```
 
 > الوضع هو حزمة على مستوى ملف التعريف: تثبيته في ملف تعريف لا يفعّله في ملف آخر. أعد التثبيت والمتطلبات المسبقة لكل ملف تعريف.
@@ -148,11 +148,13 @@ Lead: summarize -> user acceptance (research_worklog op=update, by="user")
 
 ينفّذ builder التصميم، ويشغّله runner، ويتحقق reviewer عند بوابة المقترح من أن التصميم قادر على الإجابة عن السؤال، وعند بوابة النتائج من أن التنفيذ طابقه. ويقدّم advisor قراءة علمية مستقلة عند بوابة المقترح. ويؤكد الـ Lead وجود مستند التصميم وأن مدخلات researcher وdata جاهزة، ثم يقبل الخطوة أو يعيدها. وفي الأعمال التي تقودها التنفيذ، يصوغ builder التصميم ويراجعه advisor مرة واحدة.
 
+عند بوابة نهائية أو عالية المخاطر، يمكن لـ reviewer تشغيل subagent محدود النطاق، لمرة واحدة، للقراءة فقط، وبسياق نظيف، كمراجعة ثانية مستقلة. يتلقى subagent حزمة مراجعة مكتفية بذاتها؛ ويكون PASS/FAIL الخاص به استشارياً، ويسجّل reviewer الحكم. وهو ليس teammate، ولا يظهر في لوحة الفريق، ويعود reviewer إلى مراجعته الخاصة عندما لا يتوفر `subagent` أو عمق التفويض.
+
 ## نطاق الكتابة
 
-يكتب كل دور داخل نطاقه فقط. لا يكتب advisor وreviewer شيئًا؛ يملك researcher المسارات `literature/` و`notes/` و`docs/evidence`؛ ويملك data المسارات `data/` و`manifests/` وسكربتات التنزيل ضمن `scripts/` و`reports/`؛ ويملك designer المسار `docs/design/`؛ ويملك builder المسارات `src/` و`configs/` و`tests/`؛ ويملك runner المسارات `runs/` و`logs/` و`checkpoints/`؛ ويملك writer المسارين `paper/` و`figures/`؛ ولا قيود على Lead. تبقى القراءة والبحث والتعليق على البطاقات متاحة للجميع.
+يكتب كل دور داخل نطاقه فقط. لا يكتب advisor وreviewer شيئًا؛ يملك researcher المسارات `literature/` و`notes/` و`docs/evidence`؛ ويملك data المسارات `data/` و`manifests/` وسكربتات التنزيل ضمن `scripts/` و`reports/`؛ ويملك designer المسار `docs/design/`؛ ويملك builder المسارات `src/` و`configs/` و`tests/`؛ ويملك runner المسارات `runs/` و`logs/` و`checkpoints/`؛ ويملك writer المسارين `paper/` و`figures/`؛ ولا يملك Lead أدوات للملفات أو الأوامر، ويسجّل عمله التكاملي عبر سجل العمل. تبقى القراءة والبحث والتعليق على البطاقات متاحة للجميع.
 
-النطاق عقد لا تفضيل: التغيير الذي يخص دورًا آخر يُبلَّغ لمالكه بدل أن يكتبه العضو الخطأ. يبدأ advisor وreviewer للقراءة فقط، لذا تبلغ المراجعة بما يجب تغييره بدل تغييره بنفسها؛ وأي زميل يحتاج فعلًا إلى الكتابة خارج نطاقه يحصل على استثناء صريح من Lead يُسجَّل على البطاقة قبل بدء العمل. كل دور آخر يرث صلاحية sandbox الخاصة بـ Lead، لذا لا يكون أي زميل أكثر تقييدًا من Lead إلا إذا اقتضى دوره ذلك.
+النطاق عقد لا تفضيل: التغيير الذي يخص دورًا آخر يُبلَّغ لمالكه بدل أن يكتبه العضو الخطأ. يبدأ advisor وreviewer للقراءة فقط، لذا تبلغ المراجعة بما يجب تغييره بدل تغييره بنفسها؛ وأي زميل يحتاج فعلًا إلى الكتابة خارج نطاقه يحصل على استثناء صريح من Lead يُسجَّل على البطاقة قبل بدء العمل. كل دور آخر يرث صلاحية sandbox الخاصة بـ Lead؛ لكن بوابة الأدوات استثناء: تحتفظ الأدوار المتخصصة بأدوات الملفات والأوامر التي تُسحب من Lead لأنها تؤدي العمل المتخصص.
 
 قبل انتقال البطاقة إلى in_review، يشغّل المالك أو Lead أداة `research_scope_check` بالدور ومع المسارات المتغيرة أو كوميتَي base وhead. يُصلَح الانتهاك بنقل التغيير إلى دوره أو بتسجيل الاستثناء الذي وافق عليه Lead، لا بتوسيع النطاق في منتصف البطاقة. يمكن للمشروع تضييق النطاق أو توسيعه في `AGENTS.md` أو على البطاقة، وللبطاقة الأولوية في تلك الخطوة كي يقرأ الجلسة اللاحقة القاعدة نفسها.
 
@@ -311,7 +313,7 @@ $DSH_HOME/research-team-settings.json
 
 ## كيف يعمل
 
-- **Preset**: يعلن `cordis.patch.yml` صفّ إعداد واحدًا باسم `research-team`، يضم صفّ الموجّه وصفّ مهارات الأدوار وصفوف الأدوات ووحدة modeled-teammates. يثبّت صفّ الموجّه `prompt/core.md` لكل الأعضاء، ويقدّم صفّ مهارات الأدوار `research-role-lead` وثمانية ملخصات تخصصية عبر أداة `skill`. الزميل الذي يبدأ يرث هذا الإعداد؛ وأداة الإنشاء ترفض أن يستدعيها زميل، فلا ينشئ الزملاء إلا الـ Lead.
+- **Preset**: يعلن `cordis.patch.yml` صفّ إعداد واحدًا باسم `research-team`، يضم صفّ الموجّه وصفّ ملخّصات الأدوار وصفوف الأدوات ووحدة modeled-teammates. يثبّت صفّ الموجّه `prompt/core.md` لكل الأعضاء، ويضيف لكل وكيل ملخّص دوره؛ ويظلّ صفّ ملخّصات الأدوار يقدّم `research-role-lead` وثمانية ملخّصات تخصصية كمهارات مدمجة لإعادة التحميل يدويًا. الزميل الذي يبدأ يرث هذا الإعداد؛ وأداة الإنشاء ترفض أن يستدعيها زميل، فلا ينشئ الزملاء إلا الـ Lead.
 - **التوجيه لكل دور**: يغلّف `plugin/modeled-teammates.js` الدالة `subagents.startActivation` بـ `AsyncLocalStorage` ويحقن `agentOptions` عند نداء `spawn_teammate_with_model` فقط. وحزمة Agent Teams الرسمية لم تُمسّ. يعرض Cordis الخدمات كوسيط قابل للتتبع، لذا يتحقق الغلاف من واصف الخاصية الخاص به بدلاً من هوية الدالة.
 - **الإعدادات**: يحمّل `settings/index.js` ملف JSON لملفات التعريف ويحفظه ويقدّم `GET/POST /api/dsh-research-team-settings`؛ ويسجّل `client/index.js` محرّر ملفات التعريف في صفحة Plugins عبر `plugins.row.config`.
 - **التحديث**: يحتفظ `plugin/settings-store.js` بالنسخة في الذاكرة، ويحدّد ملف التعريف النشط عند كل قراءة وكل إنشاء (spawn)، ويُبقي آخر نسخة سليمة إذا فشلت القراءة.

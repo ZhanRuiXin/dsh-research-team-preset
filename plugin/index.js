@@ -49,7 +49,17 @@ import {
   writePlan,
   writeWorklogSettings
 } from './worklog.js'
-import { matchRoleName, modelForRole } from './settings-store.js'
+import { modelForRole } from './settings-store.js'
+import {
+  installLeadGate,
+  isLeadRoot,
+  markLeadRoot,
+  releaseLeadTools,
+  RESEARCH_PRESET_ID,
+  restrictLeadTools,
+  setLeadPresetReader,
+  unmarkLeadRoot
+} from './lead-gate.js'
 
 export const name = 'research-project'
 
@@ -59,6 +69,15 @@ const execFileAsync = promisify(execFile)
 
 const NL = String.fromCharCode(10)
 const TEAM_MEMBER_EVENT = 'team/member'
+const CACHE_LIMIT = 32
+const MEMBERS_CACHE_LIMIT = 64
+// The legacy team log only exists on sessions recorded before teammates became
+// subagents. Re-reading it on every five-second panel refresh repeats a full
+// session-log scan for a value that cannot change; keep the first observation.
+const legacyTeamCache = new Map()
+// members.jsonl is small but read on the same refresh; reuse the parsed rows
+// until the file changes.
+const teamMembersCache = new Map()
 
 const PLAN_TEMPLATE = (objective) => `# PLAN
 
@@ -83,7 +102,7 @@ __pycache__/
 
 /** The coordination ledger: worklog files are the record (see `## Coordination ledger`). */
 const WORKLOG_PROTOCOL_EN = `The team records its work in the project worklog. Its machine state is JSON under .research/worklog/: plan.json (objective, milestones, next) and one items/<id>.json per work item (id, title, owner, status, kind, next, blocked, evidence, checklist). worklog/PLAN.md, worklog/INDEX.md and worklog/<id>.md are generated views of that state; read and write the ledger with research_worklog, never by editing the views.
-An item enters in_review only when every step that names it as parent is done or canceled; else the move is refused with the open steps. Status moves follow one table: todo -> in_progress -> in_review -> done; blocked and canceled are side states. blocked needs its reason, canceled may carry one, a gate needs at least one evidence entry or a noted checklist item, and every move is kept in the item history.
+An internal step names the gated item it serves as parent; claiming the step also starts its still-todo parent, and an item enters in_review only when every step that names it as parent is done or canceled; else the move is refused with the open steps. Status moves follow one table: todo -> in_progress -> in_review -> done; blocked and canceled are side states. blocked needs its reason, canceled may carry one, a gate needs at least one evidence entry or a noted checklist item, and every move is kept in the item history.
 Discipline:
 1. Read before acting: call research_state (or research_worklog op=list) before starting, then read the one item you are taking. Do not scan every file in the worklog.
 2. Claim before working: call research_worklog op=claim with your role. If another owner holds the item, stop and report; never take it over.
@@ -91,9 +110,10 @@ Discipline:
 4. Handoff: before moving an item to in_review, run research_scope_check on the changed paths, then record the checklist items with evidence, the execution summary (changed files, self-checks, risks), the base..head commit range when the project uses git, and the next action with research_worklog op=gate.
 5. Review: the reviewer independently re-checks the item and records a PASS/FAIL verdict with evidence through research_worklog op=update; the Lead decides reopen or rework.
 6. Acceptance belongs to the user: never mark an item done. done means the user accepted it (op=update with by="user" after they do); blocked means the work cannot continue; canceled means it will not.
-7. Record decisions with research_decision, evidence with research_evidence, and design fields with research_design; the tools render PLAN.md and docs/evidence.md, so those files are never edited by hand.
+7. Record decisions with research_decision and architecture cards with research_architecture; the owning member records evidence with research_evidence, design fields with research_design, and literature/library writes. The tools render PLAN.md and docs/evidence.md, so those files are never edited by hand.
 8. Report at gates only: when a gate is reached or the user must act, report the item id, status and evidence. Do not narrate ledger bookkeeping between gates.
 9. Ask the user with ask_user_question when you need input, a login, or a decision, and record the wait on the item itself (status plus the question in its next field) instead of inventing a status elsewhere. If the answer does not arrive within the wait timeout, ask the advisor for an independent recommendation, record it with research_decision, and keep the work moving; the advisor's reply is advice, not the user's approval.
+10. The Lead has no file-writing or command-execution tools. write/edit/apply_patch, shells, terminal control and the write operations of the specialist tools are intentionally withheld; dispatch the step to the role that owns it and do not look for another write path. The Lead keeps read, the ledger, dispatch, integration and delivery. In the PTC tool form, run_code is the program wrapper for the tools the Lead may call, not a direct write or command tool; use it only for those tool bindings, never for process, filesystem, or child-process APIs.
 The worklog lives at the project root returned by research_project and is the record.`
 
 async function runGit(cwd, args) {
@@ -1438,7 +1458,8 @@ function renderWorklog(value) {
     ''
   ]
   for (const item of items) {
-    lines.push(`- ${item.id} · ${item.status} · ${item.owner || 'unowned'} · ${item.title}`)
+    const step = typeof item.parent === 'string' && item.parent !== '' ? ` (step of ${item.parent})` : ''
+    lines.push(`- ${item.id} · ${item.status} · ${item.owner || 'unowned'} · ${item.title}${step}`)
     if (item.next) lines.push(`    next: ${item.next}`)
   }
   if (Array.isArray(value?.notes)) for (const note of value.notes) lines.push(`note: ${note}`)
@@ -1490,12 +1511,23 @@ function renderDesign(value) {
   }]
 }
 
-function renderState(value) {
+export function renderState(value) {
   if (value !== null && typeof value === 'object' && typeof value.error === 'string') {
     return [{ type: 'text', text: value.error }]
   }
+  const runs = Array.isArray(value?.runs) ? value.runs : []
+  const finished = runs.filter((run) => ['completed', 'stopped', 'failed'].includes(run?.state)).slice(0, 3)
   const lines = [renderWorklog(value.worklog)[0]?.text ?? '']
-  lines.push('', `Runs: ${(value.runs ?? []).length}, designs: ${(value.designs ?? []).length}, architecture cards: ${(value.architectures ?? []).length}`)
+  lines.push('', `Runs: ${runs.length}${finished.length > 0 ? ` (${finished.length} finished)` : ''}, designs: ${(value.designs ?? []).length}, architecture cards: ${(value.architectures ?? []).length}`)
+  if (finished.length > 0) {
+    lines.push('Finished experiments (newest first):')
+    for (const run of finished) {
+      const detail = typeof run.evidence === 'string' && run.evidence !== ''
+        ? run.evidence
+        : typeof run.reason === 'string' ? run.reason : ''
+      lines.push(`- ${run.name} · ${run.state}${detail !== '' ? ` · ${detail.slice(0, 160)}` : ''}`)
+    }
+  }
   return [{ type: 'text', text: lines.join(NL) }]
 }
 
@@ -1532,10 +1564,19 @@ function rosterRow(ctx, id, name, role, items, routeRole = '') {
 
 /** Read the teammates this preset recorded under a project. */
 export function readTeamMembers(root) {
+  if (typeof root !== 'string' || root === '') return new Map()
+  const file = path.join(root, '.research', 'team', 'members.jsonl')
+  let stat
+  try {
+    stat = fs.statSync(file)
+  } catch {
+    teamMembersCache.delete(root)
+    return new Map()
+  }
+  const cached = teamMembersCache.get(root)
+  if (cached !== undefined && cached.size === stat.size && cached.mtimeMs === stat.mtimeMs) return cached.members
   const members = new Map()
   try {
-    const file = path.join(String(root), '.research', 'team', 'members.jsonl')
-    if (fs.existsSync(file) === false) return members
     for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/u)) {
       if (line.trim() === '') continue
       try {
@@ -1548,6 +1589,11 @@ export function readTeamMembers(root) {
       } catch {}
     }
   } catch {}
+  if (teamMembersCache.size >= MEMBERS_CACHE_LIMIT) {
+    const oldest = teamMembersCache.keys().next().value
+    if (oldest !== undefined) teamMembersCache.delete(oldest)
+  }
+  teamMembersCache.set(root, { size: stat.size, mtimeMs: stat.mtimeMs, members })
   return members
 }
 
@@ -1562,8 +1608,25 @@ export async function legacyTeamMembers(ctx, sessionId) {
   const query = ctx?.sessionQuery
   if (query === undefined || query === null || typeof query.observeSession !== 'function') return new Map()
   if (typeof sessionId !== 'string' || sessionId === '') return new Map()
-  let observation
-  try { observation = await query.observeSession(sessionId) } catch { return new Map() }
+  const cached = legacyTeamCache.get(sessionId)
+  if (cached !== undefined) return cached
+  const pending = readLegacyTeamMembers(query, sessionId)
+  if (legacyTeamCache.size >= CACHE_LIMIT) {
+    const oldest = legacyTeamCache.keys().next().value
+    if (oldest !== undefined) legacyTeamCache.delete(oldest)
+  }
+  legacyTeamCache.set(sessionId, pending)
+  try {
+    return await pending
+  } catch {
+    // A failed observation must not pin an empty roster on this session.
+    legacyTeamCache.delete(sessionId)
+    return new Map()
+  }
+}
+
+async function readLegacyTeamMembers(query, sessionId) {
+  const observation = await query.observeSession(sessionId)
   const members = new Map()
   try {
     for (const event of Array.isArray(observation?.events) ? observation.events : []) {
@@ -1589,24 +1652,28 @@ export async function legacyTeamMembers(ctx, sessionId) {
 
 /**
  * Read the live team from the subagent tree. Since DSH 0.2.2 a teammate is a
- * continuable child of the Lead, so the roster is the Lead plus every
- * continuable descendant; the team service no longer stores members itself.
+ * continuable child of the Lead, but only the children this preset recorded
+ * (or the old session's team/member log) are members; arbitrary subagents,
+ * including temporary ones, stay out.
  */
-export async function teamRoster(ctx, sessionId, items, root) {
+export async function teamRoster(ctx, sessionId, items, projectRoot) {
   try {
     const agent = typeof sessionId === 'string' && sessionId.length > 0 ? ctx?.agents?.get?.(sessionId) : undefined
     if (agent === undefined || agent === null) return []
     const service = ctx?.subagents
     if (service === undefined || typeof service.rootOf !== 'function' || typeof service.listDescendants !== 'function') return []
-    const root = service.rootOf(agent)
-    if (root === undefined || root === null || typeof root.id !== 'string') return []
+    const rootAgent = service.rootOf(agent)
+    if (rootAgent === undefined || rootAgent === null || typeof rootAgent.id !== 'string') return []
     const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
       ? AbortSignal.timeout(4000)
       : undefined
-    const entries = await service.listDescendants(root.id, signal)
+    const entries = await service.listDescendants(rootAgent.id, signal)
     const legacy = await legacyTeamMembers(ctx, sessionId)
-    const tracked = readTeamMembers(root)
-    const lead = rosterRow(ctx, root.id, 'lead', 'lead', items)
+    // `projectRoot` is the project directory the route resolved. Keep it apart
+    // from the root Agent: the previous shadowing read `members.jsonl` from
+    // `[object Object]` and silently dropped every tracked teammate.
+    const tracked = typeof projectRoot === 'string' && projectRoot !== '' ? readTeamMembers(projectRoot) : new Map()
+    const lead = rosterRow(ctx, rootAgent.id, 'lead', 'lead', items)
     lead.description = 'root agent'
     const rows = [lead]
     const seen = new Set([lead.id])
@@ -1618,11 +1685,13 @@ export async function teamRoster(ctx, sessionId, items, root) {
       const historical = legacy.get(entry.id)
       const path = typeof entry.path === 'string' && entry.path !== '' ? entry.path : ''
       const name = historical !== undefined ? historical.name : path !== '' ? path : shortSessionId(entry.id)
-      // A teammate is a direct, named child of the Lead. Children that only
-      // descend further, and subagents other plugins create, are not team
-      // members: keep the recorded spawns and role-named children.
+      // A teammate is a direct child of the Lead that this preset recorded.
+      // A name is not membership evidence: a temporary subagent can be named
+      // after a role word ("data-scout"), and children other plugins create
+      // are not this team's members. Keep only recorded spawns and the
+      // historical team/member entries below.
       const direct = path !== '' && path.includes('/') === false
-      const usable = historical !== undefined || (direct && (tracked.has(entry.id) || matchRoleName(name) !== undefined))
+      const usable = historical !== undefined || (direct && tracked.has(entry.id))
       if (usable === false) continue
       const record = tracked.get(entry.id)
       const routeRole = typeof record?.role === 'string' ? record.role : ''
@@ -1630,7 +1699,7 @@ export async function teamRoster(ctx, sessionId, items, root) {
       row.description = historical !== undefined && historical.description !== ''
         ? historical.description
         : typeof entry.label === 'string' ? entry.label : ''
-      if (historical !== undefined) { row.legacy = true; legacy.delete(entry.id) }
+      if (historical !== undefined) row.legacy = true
       rows.push(row)
     }
     for (const [id, member] of legacy) {
@@ -1669,9 +1738,6 @@ function renderInit(value) {
   return [{ type: 'text', text: lines.join(NL) }]
 }
 
-/** Preset id this bundle declares, used to scope automatic Team mode. */
-const RESEARCH_PRESET_ID = 'research-team'
-
 /**
  * Turn on Team collaboration for a root session. Teammates are continuable
  * subagent children, but the host exposes the team tools and guidance only
@@ -1681,6 +1747,12 @@ const RESEARCH_PRESET_ID = 'research-team'
  */
 export async function ensureTeamMode(ctx, agent) {
   if (agent === undefined || agent === null) return false
+  // Even when the Teams service is absent, a research Lead must not keep the
+  // file/command tools it would use to do a teammate's work. A creation-mode
+  // root keeps its normal tools, and a session that switched away from the
+  // preset gets its tools back.
+  if (isLeadRoot(agent)) restrictLeadTools(agent)
+  else releaseLeadTools(agent)
   const teams = typeof ctx.get === 'function' ? ctx.get('agentTeams', false) : undefined
   if (teams === undefined || teams === null) return false
   if (typeof teams.isEnabled !== 'function' || typeof teams.setEnabled !== 'function') return false
@@ -1694,6 +1766,27 @@ export async function ensureTeamMode(ctx, agent) {
 }
 
 export function apply(ctx) {
+  // The session header keeps the preset a session was created with, so a
+  // session switched to another preset would still read as a research Lead.
+  // Ask the registry which preset generation the Agent is composed from (a
+  // blank session can switch before its first turn and be recomposed without
+  // changing the header), then the committed selection projection, and fall
+  // back to the header only when the host has no registry.
+  setLeadPresetReader((agent) => {
+    const presets = typeof ctx.get === 'function' ? ctx.get('agentPresets', false) : undefined
+    if (presets === undefined || presets === null) return undefined
+    try {
+      if (typeof presets.composedPreset === 'function') {
+        const composed = presets.composedPreset(agent.ctx)
+        if (typeof composed === 'string') return composed
+      }
+      if (typeof presets.presetForSession === 'function') return presets.presetForSession(agent.session) ?? null
+    } catch {
+      return undefined
+    }
+    return undefined
+  })
+  const disposeLeadGuard = installLeadGate(ctx)
   const disposeSection = ctx.systemPrompt.section({
     name: 'plugin:dsh-research-team-worklog',
     order: 180,
@@ -1703,32 +1796,36 @@ export function apply(ctx) {
   // The host shows the team tools only while the root session's Team selection
   // is on. Turn it on when a Research Team session starts, so creating a
   // teammate never depends on a manual toggle, and again before every spawn.
-  const enableTeamFor = (agent) => {
+  const enableTeamFor = (agent, force = false) => {
     if (agent === undefined || agent === null) return
     if (agent.session?.header?.origin === 'subagent') return
+    if (force !== true && isLeadRoot(agent) === false) return
+    markLeadRoot(agent)
+    restrictLeadTools(agent)
     void ensureTeamMode(ctx, agent)
   }
 
   const disposeTeamModeCreated = typeof ctx.on === 'function'
     ? ctx.on('agent/created', ({ agent } = {}) => {
-        // Every opened session in this profile gets Team collaboration on,
-        // including old workspaces whose session header still names the preset
-        // they were created with. Subagents inherit their root's selection.
-        enableTeamFor(agent)
+        // Only an actual research-preset root gets Team collaboration and the
+        // Lead gate; creation-mode sessions must keep their tools.
+        if (isLeadRoot(agent)) enableTeamFor(agent)
       }, { global: true })
     : () => {}
 
   // A session can start under another preset and select this one a moment
   // later; the header keeps the creation-time preset, so the selection event is
-  // the authority here. Retry briefly because the agent may not be registered
-  // yet when the event fires.
+  // the authority here. Mark on research-team and release on any other preset.
+  // Retry briefly because the agent may not be registered yet when the event
+  // fires.
   const disposeTeamModeSelected = typeof ctx.on === 'function'
     ? ctx.on('agent-preset/selected', (sessionId, agentPreset) => {
-        if (agentPreset !== RESEARCH_PRESET_ID || typeof ctx.agents?.get !== 'function') return
+        if (typeof ctx.agents?.get !== 'function') return
         const attempt = (left) => {
           const agent = ctx.agents.get(sessionId)
           if (agent !== undefined) {
-            enableTeamFor(agent)
+            if (agentPreset === RESEARCH_PRESET_ID) enableTeamFor(agent, true)
+            else unmarkLeadRoot(agent)
             return
           }
           if (left > 0) setTimeout(() => attempt(left - 1), 50)
@@ -2191,7 +2288,7 @@ export function apply(ctx) {
   const disposeWorklog = ctx.tools.register({
     name: 'research_worklog',
     description:
-      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json and one items/<id>.json per item); worklog/PLAN.md, worklog/INDEX.md and worklog/<id>.md are generated views that this tool rewrites, so do not hand-edit them. ops: init (create the store, importing a legacy markdown worklog once), list, get, update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar), claim (take an item as owner and set in_progress; refuses to take over another owner), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next). Status is one of todo, in_progress, in_review, blocked, done, canceled; an internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. Pass parent with the id of the gated item an internal step serves; the panel shows that step inside the item. The project decision mode (op=decision-mode) either leaves blockers to the user (human) or sends every new blocker to the advisor (advisor): in advisor mode a move into blocked is refused, so message the advisor with the question and its options, record the answer with research_decision, and set the agreed next step instead.',
+      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json and one items/<id>.json per item); worklog/PLAN.md, worklog/INDEX.md and worklog/<id>.md are generated views that this tool rewrites, so do not hand-edit them. ops: init (create the store, importing a legacy markdown worklog once), list, get, update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar), claim (take an item as owner and set in_progress; only the owner named on the item may claim it, and the Lead can claim only owner=lead items; claiming a step also starts its still-todo parent), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. Pass parent with the id of the gated item an internal step serves; the panel shows that step inside the item. The project decision mode (op=decision-mode) either leaves blockers to the user (human) or sends every new blocker to the advisor (advisor): in advisor mode a move into blocked is refused, so message the advisor with the question and its options, record the answer with research_decision, and set the agreed next step instead.',
     parameters: {
       type: 'object',
       properties: {
@@ -2262,18 +2359,29 @@ export function apply(ctx) {
         if (args.blockedMode === 'human' || args.blockedMode === 'advisor') {
           const next = writeWorklogSettings(root, { blockedMode: args.blockedMode })
           return next.blockedMode === 'advisor'
-            ? { mode: 'advisor', message: 'Blockers now go to the advisor: message the advisor with the question and its options, record the answer with research_decision, then set the item to the agreed next step (in_progress with next, or canceled).' }
+            ? { mode: 'advisor', message: 'Blockers now go to the advisor: message the advisor with the question and its options, record the answer with research_decision, then record the agreed next step and leave the item in todo for its owner (or cancel it).' }
             : { mode: 'human', message: "Blockers are the user's call: set the item to blocked and write what it is waiting for." }
         }
         return { mode: readWorklogSettings(root).blockedMode }
       }
-      if (op === 'claim') return claimItem(root, { id: args.id, owner: args.owner })
+      if (op === 'claim') {
+        const worker = exec?.agent?.session?.header?.origin === 'subagent'
+        return claimItem(root, { id: args.id, owner: args.owner, actor: worker ? 'member' : 'lead' })
+      }
       if (op === 'gate') {
         const result = gateItem(root, args)
         if (result.error === undefined) renderViews(root)
         return result
       }
       if (op === 'update') {
+        // Claim is the single entry into in_progress: it records the owner and
+        // keeps the Lead from advancing a member's item without dispatching it.
+        if (args.status === 'in_progress') {
+          const previous = readItem(root, args.id)
+          if (previous === undefined || previous.status !== 'in_progress') {
+            return { error: 'in_progress is entered only by op=claim with the item owner; use claim, or leave the item in todo for its owner' }
+          }
+        }
         const result = upsertItem(root, args)
         return result
       }
@@ -2394,6 +2502,7 @@ export function apply(ctx) {
   })
 
   return () => {
+    disposeLeadGuard()
     disposeTeamMode()
     disposeDesign()
     disposeEvidence()

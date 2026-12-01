@@ -6,9 +6,9 @@
 # team's only record.
 #
 # One preset: `research-team`. The Lead and every teammate it spawns run
-# the same preset and the same system prompt (`prompt/core.md`); each one
-# loads its own duties as a built-in skill (`research-role-<role>`), so the
-# prompt prefix is identical across the team and the cache is reused.
+# the same preset and the shared prompt core (`prompt/core.md`); `plugin/prompt.js`
+# appends the brief for the agent's own role as a separate section, so the
+# shared prefix stays identical across the team and the cache is reused.
 - insert:
     - id: preset-research-team
       name: '@deepseek-ai/dsh-agent-preset'
@@ -18,13 +18,13 @@
         description: 面向端到端科研项目，覆盖文献调研、数据获取、方案与主张的顾问评估、实现、实验、复核与论文产出，适合多人分工、证据可追溯、成果统一验收的研究工作。
         order: 5
         plugins:
-          # Preset persona: the shared core only (`prompt/core.md`). The
-          # role duties live in the built-in skills below, so this system
-          # prompt is identical for the Lead and every teammate.
+          # Preset persona: the shared core (`prompt/core.md`). This row also
+          # appends the role brief recorded for the current agent, so the Lead
+          # and each teammate receive their own brief without loading a skill.
           - id: research-team-prompt
             name: 'dsh-research-team-preset/prompt'
-          # Role briefs as built-in skills. The spawn tool names the one a
-          # teammate must load; the Lead loads `research-role-lead`.
+          # Role briefs also as built-in skills, for a manual reload. The
+          # prompt row above injects them automatically for each agent.
           - id: research-team-roles
             name: 'dsh-research-team-preset/roles'
           - id: agent-instructions
@@ -71,7 +71,7 @@
 
                     Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
 
-                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. The plan itself belongs in exit_plan_mode, and implementation begins only after approval.
 
                     Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
 
@@ -183,8 +183,13 @@
 # Research sidebar module. Its own package (panel/) so dsh-client-modules
 # composes a second client bundle, independent of the settings page: the
 # sidebar can be enabled or disabled on its own, and a failure in it cannot
-# take the settings form down with it. The row resolves through the package
-# directory next to this patch.
+# take the settings form down with it. The row keeps the package name, because
+# display metadata (locale title, description, icon) is read only from a
+# package specifier: a relative path row would title itself with its module
+# path. The panel is therefore published beside this bundle and declared as an
+# exact dependency, which is also what lets an npm install resolve its own
+# copy (bundle-row-package-selection); a link install resolves the copy linked
+# into the profile.
 - insert:
     - id: research-team-panel
       name: 'dsh-research-team-panel'

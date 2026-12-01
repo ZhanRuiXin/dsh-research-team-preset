@@ -4,7 +4,7 @@
 
 **一個把單一工作階段變成小型、協同研究團隊的 DSH agent preset。**
 
-**版本 0.3.2** · **更新 2026-11-28**
+**版本 0.3.3** · **更新 2026-12-01**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <strong>繁體中文</strong> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -55,7 +55,7 @@ Lead 的回覆是科學性溝通，而不是狀態播報：先給結論或結果
 
 | 能力 | 提供者 | 備註 |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | 以 `0.2.2-rc.3` 為開發基準；其他版本可能可用但不保證 |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | 以 `0.2.3-alpha.3` 為開發基準；其他版本可能可用但不保證 |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | 在子智慧體樹內共用任務 DAG 與變更等待；隊友是可繼續的子智慧體，本預設把工作記錄在自己的工作日誌裡；本 preset 把工作記錄在工作日誌，而不是團隊任務 |
 | PTC runtime | [`@deepseek-ai/dsh-agent-tool-presentation`](https://github.com/deepseek-ai/deepseek-harness) 與 [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | 屬於 DSH 基礎的一部分；啟用 `run_code` |
 
@@ -73,20 +73,20 @@ Lead 的回覆是科學性溝通，而不是狀態播報：先給結論或結果
 ### 從 DSH 外掛頁面安裝
 
 2. 開啟 **設定 → 外掛**，點擊 **新增**。
-3. 貼上安裝來源：npm 套件用 `dsh-research-team-preset@0.3.2`；固定原始碼用 `github:ZhanRuiXin/dsh-research-team-preset#v0.3.2`；本機 checkout 用 `link:/absolute/path/to/dsh-research-team-preset`。
+3. 貼上安裝來源：npm 套件用 `dsh-research-team-preset@0.3.3`；固定原始碼用 `github:ZhanRuiXin/dsh-research-team-preset#v0.3.3`；本機 checkout 用 `link:/absolute/path/to/dsh-research-team-preset`。
 4. **重新啟動 DSH。** preset 列與 bundle 的用戶端部分在啟動時載入。
 5. **確認 bundle 在同一個 profile 中已啟用**，然後**開啟新工作階段**，在模式選擇器中選擇 **Research Team Mode**。
 
 ### 從命令列安裝
 
 ```text
-dsh plugin add dsh-research-team-preset@0.3.2
+dsh plugin add dsh-research-team-preset@0.3.3
 ```
 
 若要固定原始碼而不是從 registry 安裝：
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.2
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.3
 ```
 
 > 此模式是 profile 層級的 bundle：在一個 profile 中安裝不會在另一個 profile 中啟用。每個 profile 都要重複安裝與前置步驟。
@@ -148,11 +148,13 @@ Lead 不撰寫實驗設計。對於以設計為主的工作，designer 在專案
 
 builder 實作該設計，runner 執行該設計，reviewer 在提案關卡檢查該設計能否回答所提出的問題，並在結果關卡檢查執行是否與設計一致。advisor 在提案關卡給出獨立的科學判斷。Lead 確認設計文件存在，且 researcher 與 data 的輸入已就位，然後接納或退回該步驟。對於以實作為主的工作，由 builder 起草設計，advisor 審閱一次。
 
+在最終關卡或高風險關卡，reviewer 可以啟動一個乾淨上下文、唯讀、一次性的限定範圍 subagent，作為獨立的第二遍複核。該 subagent 會收到一份自包含的 review packet；它的 PASS/FAIL 只是建議，最終 verdict 仍由 reviewer 記錄。它不是 teammate，不會出現在團隊面板；當 `subagent` 或委派深度不可用時，reviewer 回退到自己的複核。
+
 ## 寫入範圍
 
-每個角色只在自己的寫入範圍內寫檔案：advisor 和 reviewer 不寫任何檔案；researcher 擁有 `literature/`、`notes/` 和 `docs/evidence`；data 擁有 `data/`、`manifests/`、`scripts/` 下的下載腳本和 `reports/`；designer 擁有 `docs/design/`；builder 擁有 `src/`、`configs/` 和 `tests/`；runner 擁有 `runs/`、`logs/` 和 `checkpoints/`；writer 擁有 `paper/` 和 `figures/`；Lead 不受限制。讀取、檢索和卡片評論對所有人開放。
+每個角色只在自己的寫入範圍內寫檔案：advisor 和 reviewer 不寫任何檔案；researcher 擁有 `literature/`、`notes/` 和 `docs/evidence`；data 擁有 `data/`、`manifests/`、`scripts/` 下的下載腳本和 `reports/`；designer 擁有 `docs/design/`；builder 擁有 `src/`、`configs/` 和 `tests/`；runner 擁有 `runs/`、`logs/` 和 `checkpoints/`；writer 擁有 `paper/` 和 `figures/`；Lead 沒有檔案和命令工具，自己的整合工作透過工作紀錄記錄。讀取、檢索和卡片評論對所有人開放。
 
-寫入範圍是契約而不是偏好：屬於其他角色的變更要回報給該擁有者，而不是由錯誤的成員直接寫。advisor 和 reviewer 以唯讀方式啟動，所以評審只回報需要改什麼，而不去改；確實需要越界寫入的隊友，必須在開工前拿到 Lead 的明確豁免，並記錄在卡片上。 其他所有角色繼承 Lead 的 sandbox 權限，因此除非角色要求，隊友永遠不會比 Lead 受到更強限制。
+寫入範圍是契約而不是偏好：屬於其他角色的變更要回報給該擁有者，而不是由錯誤的成員直接寫。advisor 和 reviewer 以唯讀方式啟動，所以評審只回報需要改什麼，而不去改；確實需要越界寫入的隊友，必須在開工前拿到 Lead 的明確豁免，並記錄在卡片上。 其他所有角色繼承 Lead 的 sandbox 權限；但工具門禁是例外：專業角色保留 Lead 被收回的檔案和命令工具，因為具體工作由他們完成。
 
 卡片進入 in_review 之前，由擁有者或 Lead 用角色名加上變更路徑（或 base 與 head 提交）執行 `research_scope_check`。越界要嘛把變更交給所屬角色，要嘛記錄 Lead 批准的豁免，絕不在卡片進行中放寬範圍。專案可以在 `AGENTS.md` 或卡片上收窄或擴展某個範圍，該步驟以卡片為準，後續工作階段讀到同一條規則。
 
@@ -314,7 +316,7 @@ $DSH_HOME/research-team-settings.json
 
 ## 運作原理
 
-- **預設**：`cordis.patch.yml` 只宣告一個預設列 `research-team`，含 prompt 列、角色 skill 列、工具列和 modeled-teammates 子模組。prompt 列給所有成員掛載 `prompt/core.md`；角色 skill 列透過 `skill` 工具提供 `research-role-lead` 與其餘八份說明。啟動的隊友繼承這個預設；spawn 工具會拒絕隊友作為呼叫者，因此只有 Lead 能建立隊友。
+- **預設**：`cordis.patch.yml` 只宣告一個預設列 `research-team`，含 prompt 列、角色 brief 列、工具列和 modeled-teammates 子模組。prompt 列給所有成員掛載 `prompt/core.md`，並為每個 agent 追加其角色 brief；角色 brief 列仍透過 `skill` 工具提供 `research-role-lead` 與其餘八份說明，供手動重新載入。啟動的隊友繼承這個預設；spawn 工具會拒絕隊友作為呼叫者，因此只有 Lead 能建立隊友。
 - **各角色路由**：`plugin/modeled-teammates.js` 以 `AsyncLocalStorage` 包裝 `subagents.startActivation`，僅在 `spawn_teammate_with_model` 呼叫時注入 `agentOptions`。官方 Agent Teams 套件未被改動。 Cordis 對服務回傳可追蹤代理，因此包裝器改為檢查自身屬性描述符，而不比較方法身分。
 - **設定**：`settings/index.js` 載入／儲存配置 JSON 檔並提供 `GET/POST /api/dsh-research-team-settings`；`client/index.js` 透過 `plugins.row.config` 註冊 Plugins 頁面的配置編輯器。
 - **重新整理**：`plugin/settings-store.js` 持有記憶體快照，在每次讀取與 spawn 時解析作用中的配置，並在讀取失敗時保留上一次良好的快照。

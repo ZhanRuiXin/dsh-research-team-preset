@@ -4,7 +4,7 @@
 
 **Ein DSH-Agent-Preset, das eine Sitzung in ein kleines, koordiniertes Forschungsteam verwandelt.**
 
-**Version 0.3.2** · **Aktualisiert 2026-11-28**
+**Version 0.3.3** · **Aktualisiert 2026-12-01**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <strong>Deutsch</strong> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -55,7 +55,7 @@ Ein negatives Ergebnis früherer Arbeit beschränkt die Methode, die Daten und d
 
 | Funktion | Provider | Hinweise |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | Entwickelt gegen `0.2.2-rc.3`; andere Releases können funktionieren, sind aber nicht garantiert |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | Entwickelt gegen `0.2.3-alpha.3`; andere Releases können funktionieren, sind aber nicht garantiert |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | Stellt `send_message`, `wait_agent`, `interrupt_agent` und die Team-Services bereit; das Preset fuehrt seine Arbeit im Worklog, nicht in Team-Tasks |
 | PTC-Laufzeit | [`@deepseek-ai/dsh-agent-tool-presentation`](https://github.com/deepseek-ai/deepseek-harness) und [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | Teil der DSH-Basis; aktiviert `run_code` |
 
@@ -73,20 +73,20 @@ Dieses Preset wird als DSH-Bundle ausgeliefert und ist auf npm als `dsh-research
 ### Installation über die DSH-Plugins-Seite
 
 2. Öffnen Sie **Einstellungen → Plugins** und klicken Sie auf **Hinzufügen**.
-3. Fügen Sie die Installationsquelle ein: `dsh-research-team-preset@0.3.2` für das npm-Paket, `github:ZhanRuiXin/dsh-research-team-preset#v0.3.2` um die Quelle zu pinnen, oder `link:/absolute/path/to/dsh-research-team-preset` für einen lokalen Checkout.
+3. Fügen Sie die Installationsquelle ein: `dsh-research-team-preset@0.3.3` für das npm-Paket, `github:ZhanRuiXin/dsh-research-team-preset#v0.3.3` um die Quelle zu pinnen, oder `link:/absolute/path/to/dsh-research-team-preset` für einen lokalen Checkout.
 4. **Starten Sie DSH neu.** Preset-Zeilen und die Client-Hälfte des Bundles werden beim Start geladen.
 5. **Prüfen Sie, dass das Bundle im selben Profil aktiviert ist**, öffnen Sie dann **eine neue Sitzung** und wählen Sie **Research Team Mode** in der Modusauswahl.
 
 ### Installation über die Kommandozeile
 
 ```text
-dsh plugin add dsh-research-team-preset@0.3.2
+dsh plugin add dsh-research-team-preset@0.3.3
 ```
 
 Um stattdessen die Quelle zu pinnen statt den Registrierungsserver:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.2
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.3
 ```
 
 > Der Modus ist ein profilweites Bundle: Die Installation in einem Profil aktiviert ihn nicht in einem anderen. Wiederholen Sie Installation und Voraussetzungen für jedes Profil.
@@ -146,11 +146,13 @@ Der Lead verfasst das Experiment-Design nicht. Bei designlastiger Arbeit verantw
 
 Der Builder setzt das Design um, der Runner führt es aus, und der Reviewer prüft am Proposal-Gate, ob das Design die Frage beantworten kann, und am Results-Gate, ob die Ausführung dazu passt. Der Advisor gibt am Proposal-Gate eine unabhängige wissenschaftliche Einschätzung ab. Der Lead bestätigt, dass das Design-Dokument vorliegt und die Zulieferungen von Researcher und Data vorhanden sind, und nimmt den Schritt dann an oder gibt ihn zurück. Bei implementierungsgetriebener Arbeit entwirft der Builder das Design und der Advisor prüft es einmal.
 
+An einem abschließenden oder risikoreichen Gate kann der Reviewer einen frischen, schreibgeschützten, einmaligen, begrenzten Subagenten als unabhängige zweite Prüfung starten. Der Subagent erhält ein in sich geschlossenes Review-Paket; sein PASS/FAIL ist beratend, und der Reviewer zeichnet das Urteil. Er ist kein Teammate, erscheint nicht im Team-Panel, und der Reviewer fällt auf seine eigene Prüfung zurück, wenn `subagent` oder die Delegationstiefe nicht verfügbar ist.
+
 ## Schreibbereich
 
-Jede Rolle schreibt nur innerhalb ihres eigenen Bereichs. Advisor und Reviewer schreiben nichts; Researcher besitzt `literature/`, `notes/` und `docs/evidence`; Data besitzt `data/`, `manifests/`, Download-Skripte unter `scripts/` und `reports/`; Designer besitzt `docs/design/`; Builder besitzt `src/`, `configs/` und `tests/`; Runner besitzt `runs/`, `logs/` und `checkpoints/`; Writer besitzt `paper/` und `figures/`; der Lead ist unbeschränkt. Lesen, Suchen und Kartenkommentare bleiben allen offen.
+Jede Rolle schreibt nur innerhalb ihres eigenen Bereichs. Advisor und Reviewer schreiben nichts; Researcher besitzt `literature/`, `notes/` und `docs/evidence`; Data besitzt `data/`, `manifests/`, Download-Skripte unter `scripts/` und `reports/`; Designer besitzt `docs/design/`; Builder besitzt `src/`, `configs/` und `tests/`; Runner besitzt `runs/`, `logs/` und `checkpoints/`; Writer besitzt `paper/` und `figures/`; der Lead hat keine Datei- oder Befehlswerkzeuge und verbucht seine Integrationsarbeit im Worklog. Lesen, Suchen und Kartenkommentare bleiben allen offen.
 
-Der Bereich ist ein Vertrag, keine Vorliebe: Eine Änderung, die einer anderen Rolle gehört, wird an deren Owner gemeldet statt vom falschen Mitglied geschrieben. Advisor und Reviewer werden schreibgeschützt gestartet, sodass ein Review meldet, was sich ändern muss, statt es selbst zu ändern; ein Teammate, das wirklich außerhalb seines Bereichs schreiben muss, erhält vor Arbeitsbeginn eine ausdrückliche Ausnahme vom Lead, die auf der Karte festgehalten wird. Jede andere Rolle erbt die Sandbox-Berechtigung des Leads; ein Teammate ist also nie stärker eingeschränkt als der Lead, es sei denn, seine Rolle verlangt es.
+Der Bereich ist ein Vertrag, keine Vorliebe: Eine Änderung, die einer anderen Rolle gehört, wird an deren Owner gemeldet statt vom falschen Mitglied geschrieben. Advisor und Reviewer werden schreibgeschützt gestartet, sodass ein Review meldet, was sich ändern muss, statt es selbst zu ändern; ein Teammate, das wirklich außerhalb seines Bereichs schreiben muss, erhält vor Arbeitsbeginn eine ausdrückliche Ausnahme vom Lead, die auf der Karte festgehalten wird. Jede andere Rolle erbt die Sandbox-Berechtigung des Leads; die Werkzeugsperre ist die Ausnahme: Die Fachrollen behalten die Datei- und Befehlswerkzeuge, die dem Lead entzogen sind, weil sie die Facharbeit leisten.
 
 Bevor eine Karte nach in_review wandert, führt der Owner oder der Lead `research_scope_check` mit der Rolle und entweder den geänderten Pfaden oder den Base- und Head-Commits aus. Ein Verstoß wird behoben, indem die Änderung an die zuständige Rolle wandert oder die vom Lead genehmigte Ausnahme festgehalten wird — nie durch Aufweichen des Bereichs mitten in der Karte. Ein Projekt kann einen Bereich in `AGENTS.md` oder auf der Karte enger oder weiter fassen; für diesen Schritt gilt die Karte, damit eine spätere Sitzung dieselbe Regel liest.
 
@@ -311,7 +313,7 @@ $DSH_HOME/research-team-settings.json
 
 ## Funktionsweise
 
-- **Preset**: `cordis.patch.yml` deklariert eine Preset-Zeile, `research-team`, mit Prompt-Zeile, Rollen-Skill-Zeile, Tool-Zeilen und dem modeled-teammates-Modul. Die Prompt-Zeile mountet `prompt/core.md` für alle; die Rollen-Skill-Zeile liefert `research-role-lead` und die acht Fach-Briefs über das `skill`-Tool. Gestartete Teamkollegen erben dieses Preset; das Spawn-Tool lehnt Teamkollegen als Aufrufer ab, sodass nur der Lead Teamkollegen anlegt.
+- **Preset**: `cordis.patch.yml` deklariert eine Preset-Zeile, `research-team`, mit Prompt-Zeile, Rollen-Brief-Zeile, Tool-Zeilen und dem modeled-teammates-Modul. Die Prompt-Zeile mountet `prompt/core.md` für alle und hängt jedem Agenten den Brief seiner Rolle an; die Rollen-Brief-Zeile liefert `research-role-lead` und die acht Fach-Briefs weiterhin als integrierte Skills zum manuellen Nachladen. Gestartete Teamkollegen erben dieses Preset; das Spawn-Tool lehnt Teamkollegen als Aufrufer ab, sodass nur der Lead Teamkollegen anlegt.
 - **Rollenbasiertes Routing**: `plugin/modeled-teammates.js` umschließt `subagents.startActivation` mit `AsyncLocalStorage` und injiziert `agentOptions` nur für einen Aufruf von `spawn_teammate_with_model`. Das offizielle Agent-Teams-Paket bleibt unverändert. Cordis liefert Dienste als nachverfolgbaren Proxy; der Wrapper prüft daher seinen eigenen Property-Deskriptor statt der Methodenidentität.
 - **Einstellungen**: `settings/index.js` lädt und speichert die Profil-JSON-Datei und bedient `GET/POST /api/dsh-research-team-settings`; `client/index.js` registriert den Profil-Editor der Plugins-Seite über `plugins.row.config`.
 - **Aktualisierung**: `plugin/settings-store.js` hält den In-Memory-Snapshot, löst bei jedem Lesezugriff und jedem Spawn das aktive Profil auf und behält den letzten guten Snapshot, falls ein Lesevorgang fehlschlägt.

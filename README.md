@@ -4,7 +4,7 @@
 
 **A DSH agent preset that turns one session into a small, coordinated research team.**
 
-**Version 0.3.2** · **Updated 2026-11-28**
+**Version 0.3.3** · **Updated 2026-12-01**
 
 <p align="center"><strong>English</strong> · <a href="docs/README.zh-CN.md">简体中文</a> · <a href="docs/README.zh-TW.md">繁體中文</a> · <a href="docs/README.ja.md">日本語</a> · <a href="docs/README.ko.md">한국어</a> · <a href="docs/README.de.md">Deutsch</a> · <a href="docs/README.fr.md">Français</a> · <a href="docs/README.es.md">Español</a> · <a href="docs/README.pt-BR.md">Português (Brasil)</a> · <a href="docs/README.ru.md">Русский</a> · <a href="docs/README.ar.md">العربية</a> · <a href="docs/README.hi.md">हिन्दी</a></p>
 
@@ -16,7 +16,7 @@ Research Team Mode is a DSH agent preset for running end-to-end research as a te
 
 The mode is built for research that spans days or weeks, needs traceable evidence, and benefits from clear role boundaries. It is not a one-shot Q&A mode: the Lead creates only the roles a task actually needs.
 
-The preset has one system prompt for the whole team. `prompt/core.md` holds the shared discipline and is mounted by `plugin/prompt.js`; each role's own duties are a built-in skill under `prompt/roles/`, registered by `plugin/roles.js` as `research-role-<role>`. The Lead loads `research-role-lead`, and a teammate loads the one its task message names, so every member runs the same preset with the same cacheable system prefix while carrying only the rules it needs.
+The preset has one shared core for the whole team. `prompt/core.md` holds the shared discipline and is mounted by `plugin/prompt.js`; the same row appends the brief for each agent's own role from `prompt/roles/`, so the Lead gets the Lead brief, and a teammate gets the brief recorded by `spawn_teammate_with_model`. The briefs remain available as `research-role-<role>` skills through `plugin/roles.js` for a manual reload. Every member runs the same preset with the same cacheable shared prefix while carrying only the rules it needs.
 
 ## At a glance
 
@@ -60,7 +60,7 @@ Research Team Mode is a **profile-level DSH bundle**. The bundle does not instal
 
 | Capability | Provider | Notes |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | Developed against `0.2.2-rc.3`; other releases may work but are not guaranteed |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | Developed against `0.2.3-alpha.3`; other releases may work but are not guaranteed |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | Shares the task DAG and change waits across a subagent tree; teammates are continuable subagent children, and the preset records work in its own worklog. Every session opened in the profile gets Team collaboration enabled, including older workspaces, so the 智能体团队协作 toggle does not have to be set by hand. |
 | PTC runtime | [`@deepseek-ai/dsh-agent-tool-presentation`](https://github.com/deepseek-ai/deepseek-harness) and [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | Part of the DSH base; enables `run_code` |
 
@@ -79,20 +79,20 @@ This preset ships as a DSH bundle and is published on npm as `dsh-research-team-
 
 1. **Enable the required bundles** in the target profile: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). The optional integrations above can be added now or later.
 2. Open **Settings → Plugins** and click **Add**.
-3. Paste the install spec: `dsh-research-team-preset@0.3.2` for the npm package, `github:ZhanRuiXin/dsh-research-team-preset#v0.3.2` to pin the source, or `link:/absolute/path/to/dsh-research-team-preset` for a local checkout.
+3. Paste the install spec: `dsh-research-team-preset@0.3.3` for the npm package, `github:ZhanRuiXin/dsh-research-team-preset#v0.3.3` to pin the source, or `link:/absolute/path/to/dsh-research-team-preset` for a local checkout.
 4. **Restart DSH.** Preset rows and the client half of the bundle load at startup.
 5. **Check the bundle is enabled** in the same profile, then **open a new session** and select **Research Team Mode** in the mode selector.
 
 ### Install from the CLI
 
 ```text
-dsh plugin add dsh-research-team-preset@0.3.2
+dsh plugin add dsh-research-team-preset@0.3.3
 ```
 
 To pin the source instead of the registry:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.2
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.3
 ```
 
 > The mode is a profile-level bundle: installing it in one profile does not enable it in another. Repeat the install and prerequisite steps per profile.
@@ -121,7 +121,7 @@ Lead: summarize -> a gated item goes to user acceptance (done, set by the user);
 
 | Role | Responsibility |
 | --- | --- |
-| `advisor` | Independent assessment of direction, framing, central claims, evidence sufficiency, and paper strategy. Constructive by default: what holds, the few issues that threaten the result, the smallest repair or a concrete alternative for each, then proceed / revise / stop. Advisory only, not a gate |
+| `advisor` | Independent assessment of direction, framing, central claims, evidence sufficiency, and paper strategy, plus a ranked portfolio of candidate ideas and innovation framings when the Lead asks for one. Review is constructive by default: what holds, the few issues that threaten the result, the smallest repair or a concrete alternative for each, then proceed / revise / stop. Advisory only, not a gate |
 | `researcher` | Literature search, acquisition, close reading, evidence extraction, and a claim → source → location evidence table. Searches the shared Zotero library first, imports the formal full paper with its PDF when a needed work is missing, dedupes by DOI/title, and shares `zotero://` refs with the team |
 | `data` | External dataset and model-weight acquisition, including source availability and license/access status, download tooling with resume and rate-limit handling, integrity checks against publisher hashes, unpacking, the manifest contract, a small validated sample, and the disk ledger; does not write training code or change the evaluation protocol |
 | `designer` | Owns the experiment design document: questions and hypotheses, protocol and controls, baselines, ablations, metrics and statistical plan, compute budget, and design change control while runs are in flight; does not write production code or run experiments |
@@ -144,17 +144,21 @@ The advisor is a scientific co-thinker, not a gatekeeper. It first names what ho
 
 The Lead prepares every consultation instead of forwarding the conversation. It translates what the user asked into the decision the advisor must answer, with the claim or plan at issue, the current evidence and its scope, the options on the table, the constraints, and what the user needs from the answer; a vague or overloaded question is sharpened first, and the user's raw message and the team's internal history are not passed along. The advisor is consulted once per decision point, not to confirm what the Lead can already defend or to summarize the Lead's own work, and the reply reaches the user as the scientific conclusion and the decision it leaves open, not as forwarded text.
 
+When the task needs an innovation point, the Lead sends a separate ideation brief naming the gap, the evidence and its scope, the constraints and the budget. The advisor answers with a small ranked portfolio of distinct, testable ideas, each carrying its novelty relative to the closest prior work, the minimal experiment that would falsify it, the main confound or risk, and a rough cost. The Lead chooses which idea to record with `research_decision`; the designer still owns the formal protocol, and a review keeps the proceed / revise / stop format.
+
 ## Design ownership
 
 The Lead does not author the experiment design. For design-heavy work the designer owns a design document in the project workspace (`docs/design/<name>.md` or the project's existing design location): the question and hypotheses, protocol and controls, baselines, ablations, metrics and statistical plan, compute budget, and a change log for design changes made while runs are in flight.
 
 The builder implements the design, the runner executes it, and the reviewer checks at the proposal gate that the design can answer the question and at the results gate that execution matched it. The advisor gives an independent scientific read at the proposal gate. The Lead confirms that the design document exists and that the researcher and data inputs are in place, then admits or returns the step. For implementation-led work the builder drafts the design and the advisor reviews it once.
 
+At a final or high-stakes gate, the reviewer may start one fresh, read-only, one-shot scoped subagent as an independent second pass. The subagent receives a self-contained review packet; its PASS/FAIL is advisory, and the reviewer records the verdict. It is not a teammate, does not appear in the team panel, and the reviewer falls back to its own review when `subagent` or delegation depth is unavailable.
+
 ## Write envelope
 
-Each role writes only inside its own envelope. The advisor and the reviewer write nothing; the researcher owns `literature/`, `notes/`, and `docs/evidence`; data owns `data/`, `manifests/`, download scripts under `scripts/`, and `reports/`; the designer owns `docs/design/`; the builder owns `src/`, `configs/`, and `tests/`; the runner owns `runs/`, `logs/`, and `checkpoints/`; the writer owns `paper/` and `figures/`; the Lead is unrestricted. Reading, searching, and the annotation note on an architecture card stay open to everyone.
+Each role writes only inside its own envelope. The advisor and the reviewer write nothing; the researcher owns `literature/`, `notes/`, and `docs/evidence`; data owns `data/`, `manifests/`, download scripts under `scripts/`, and `reports/`; the designer owns `docs/design/`; the builder owns `src/`, `configs/`, and `tests/`; the runner owns `runs/`, `logs/`, and `checkpoints/`; the writer owns `paper/` and `figures/`; the Lead has no file or command tools and records its integration work through the ledger. Reading, searching, and the annotation note on an architecture card stay open to everyone.
 
-The envelope is a contract rather than a preference: a change that belongs to another role is reported to that owner instead of written by the wrong member. The advisor and the reviewer are spawned read-only, so a review reports what must change instead of changing it; any teammate that genuinely needs to write outside its envelope gets an explicit exception from the Lead, recorded on the card before the work starts. Every other role inherits the Lead's sandbox permission, so a teammate is never more restricted than the Lead unless its role requires it.
+The envelope is a contract rather than a preference: a change that belongs to another role is reported to that owner instead of written by the wrong member. The advisor and the reviewer are spawned read-only, so a review reports what must change instead of changing it; any teammate that genuinely needs to write outside its envelope gets an explicit exception from the Lead, recorded on the card before the work starts. Every other role inherits the Lead's sandbox permission; the tool gate is the exception: teammates keep the file and command tools the Lead is denied because they do the specialist work.
 
 Before a work item moves to in_review, the owning member or the Lead runs `research_scope_check` with the role and either the changed paths or the base and head commits. A violation is fixed by moving the change to its owning role, or by recording the exception the Lead approved; never by widening the envelope mid-card. A project can narrow or extend an envelope in `AGENTS.md` or on the card, and the card wins for that step so a later session reads the same rule.
 
@@ -307,7 +311,7 @@ $DSH_HOME/research-team-settings.json
 | Setting | Location | Notes |
 | --- | --- | --- |
 | Preset id | `cordis.patch.yml` | `research-team`; use it when a session should run this preset. Teammates inherit it, so it is the only preset you pick |
-| Prompt | `prompt/` | English shared core mounted as the preset persona by `plugin/prompt.js`; the role briefs ship as built-in skills through `plugin/roles.js` |
+| Prompt | `prompt/` | English shared core mounted as the preset persona by `plugin/prompt.js`, plus the per-agent role section injected from `prompt/roles/`; `plugin/roles.js` also serves the briefs as built-in skills for a manual reload |
 | `research-modeled-teammates.enabled` | `cordis.patch.yml` | Set `false` to remove `spawn_teammate_with_model` and its service wrapper |
 | `freshProvider` / `forkProvider` | `cordis.patch.yml` | Subagent providers used by the modeled spawn tool; defaults `spawn` / `fork` |
 | `research-team-settings` row | `cordis.patch.yml` | Top-level host row; keep the package-root name |
@@ -316,7 +320,7 @@ $DSH_HOME/research-team-settings.json
 
 ## How it works
 
-- **Preset**: `cordis.patch.yml` declares one preset row, `research-team`, with the prompt row, the role-skill row, the tool rows, the modeled-teammates submodule, and the top-level settings row. The prompt row mounts `prompt/core.md` for every member; the role-skill row serves `research-role-lead` and the eight specialist briefs, which the model loads with the `skill` tool. The preset also mounts `@deepseek-ai/dsh-tool-subagent-control` and `@deepseek-ai/dsh-tool-agent-team`: the profile supplies the subagent and agent-team services, not the tool packages, so `list_agents`, `send_message`, `wait_agent`, `interrupt_agent` and `team_task_*` only exist when the preset declares them. A spawned teammate inherits this preset instead of mounting a second one, and the spawn tool refuses a teammate caller so only the Lead can create teammates.
+- **Preset**: `cordis.patch.yml` declares one preset row, `research-team`, with the prompt row, the role-brief row, the tool rows, the modeled-teammates submodule, and the top-level settings row. The prompt row mounts `prompt/core.md` for every member and appends the brief for each agent's own role; the role-brief row still serves `research-role-lead` and the eight specialist briefs as built-in skills for a manual reload. The preset also mounts `@deepseek-ai/dsh-tool-subagent-control` and `@deepseek-ai/dsh-tool-agent-team`: the profile supplies the subagent and agent-team services, not the tool packages, so `list_agents`, `send_message`, `wait_agent`, `interrupt_agent` and `team_task_*` only exist when the preset declares them. A spawned teammate inherits this preset instead of mounting a second one, and the spawn tool refuses a teammate caller so only the Lead can create teammates.
 - **Coordination ledger**: `plugin/index.js` registers an English ledger section (`plugin:dsh-research-team-worklog`) at the preset scope and provides `research_project` to resolve the current project root.
 - **Per-role routing**: `plugin/modeled-teammates.js` wraps `subagents.startActivation` with `AsyncLocalStorage` and injects `agentOptions` only for a `spawn_teammate_with_model` call. It resolves the route from `plugin/settings-file.js` (the settings JSON, read at spawn time) and falls back to the in-process store, so a preset submodule never depends on the top-level settings row having filled that store first. The official Agent Teams package is untouched. Cordis returns a traceable proxy for services, so the wrapper verifies its own property descriptor instead of method identity.
 - **Settings**: `settings/index.js` loads/saves the profile JSON file and serves `GET/POST /api/dsh-research-team-settings`; `client/index.js` registers the Plugins-page profile editor through `plugins.row.config`.

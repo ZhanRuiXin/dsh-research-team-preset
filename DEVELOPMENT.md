@@ -99,11 +99,11 @@ research_scope_check                     # envelope check on a card handoff
 
 ## Versioning
 
-Semantic versioning. The current release is **0.3.2**; see [CHANGELOG.md](CHANGELOG.md). Releases are tagged from `main` as `vX.Y.Z`.
+Semantic versioning. The current release is **0.3.3**; see [CHANGELOG.md](CHANGELOG.md). Releases are tagged from `main` as `vX.Y.Z`.
 
 Two packages are published in this order:
 
-1. `dsh-research-team-panel` (the `panel/` directory), keeping the same version as the bundle; it declares its own `engines`, ships `LICENSE`, and the bundle tarball does not carry `panel/`: the release-time exact dependency is what installs the panel.
-2. `dsh-research-team-preset`, whose `dependencies` pin that exact panel version so an npm install resolves the bundle's own copy of the sidebar row (bundle-row-package-selection). A link install needs no pin to work, which is why the dependency is added at release time rather than kept in the working tree.
+1. `dsh-research-team-panel` (the `panel/` directory), keeping the same version as the bundle; it declares its own `engines`, ships `LICENSE`, and the bundle tarball does not carry `panel/`: the exact dependency is what installs the panel.
+2. `dsh-research-team-preset`, whose `dependencies` pin that exact panel version so an npm install resolves the bundle's own copy of the sidebar row (bundle-row-package-selection). The pin entered the working tree with the 0.3.3 release and is raised together with both versions; a link install ignores it because the profile links the checkout itself.
 
 The Plugin page reads display metadata only from a package specifier: `locale/en.json` and `locale/zh.json` supply `meta.title` and `meta.description`, `./icon` supplies the artwork, and the patch rows must name their package (`dsh-research-team-preset`, `dsh-research-team-panel`) for those resources to resolve.

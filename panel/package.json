@@ -1,6 +1,6 @@
 {
   "name": "dsh-research-team-panel",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "The Research sidebar for the Research Team preset: live team, architecture cards that quote into the composer, work items, experiments and literature.",
   "type": "module",
   "main": "./index.js",

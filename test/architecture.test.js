@@ -541,6 +541,48 @@ test('saving a card stores the arranged coordinates', () => {
   assert.ok(stored.canvas.width >= 320 && stored.canvas.height >= 200)
 })
 
+test('saving a card stores the routed edge points', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'research-team-edges-'))
+  const saved = saveArchitectureCard(root, {
+    id: 'routed',
+    title: 'Routed',
+    nodes: [
+      { id: 'a', label: 'Load' },
+      { id: 'b', label: 'Model' },
+      { id: 'c', label: 'Evaluate' }
+    ],
+    edges: [
+      { from: 'a', to: 'b', label: 'feeds' },
+      { from: 'b', to: 'c', label: 'reports' }
+    ]
+  })
+  assert.equal(saved.error, undefined)
+  const stored = readArchitectureCard(root, 'routed')
+  assert.equal(stored.edges.length, 2)
+  for (const edge of stored.edges) {
+    assert.ok(Array.isArray(edge.points), `edge ${edge.from}->${edge.to} has no points`)
+    assert.ok(edge.points.length >= 2)
+    assert.equal(typeof edge.points[0].x, 'number')
+    assert.equal(typeof edge.points[0].y, 'number')
+  }
+  assert.equal(stored.edges[0].label, 'feeds')
+})
+
+test('a long chain spreads across the panel instead of a tall strip', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'research-team-direction-'))
+  const nodes = Array.from({ length: 7 }, (_, index) => ({ id: `n${index}`, label: `Step ${index + 1}` }))
+  const saved = saveArchitectureCard(root, {
+    id: 'chain',
+    title: 'Chain',
+    nodes,
+    edges: nodes.slice(1).map((node, index) => ({ from: `n${index}`, to: node.id }))
+  })
+  assert.equal(saved.error, undefined)
+  assert.ok(saved.canvas.width > saved.canvas.height, 'a long chain should use the wide panel')
+  const xs = saved.nodes.map((node) => node.x)
+  assert.ok(xs.every((x, index) => index === 0 || x >= xs[index - 1]))
+})
+
 test('the panel mirrors the server box metrics', () => {
   const source = fs.readFileSync(new URL('../panel/client.js', import.meta.url), 'utf8')
   const number = (name) => Number(new RegExp(`const ${name} = (\\d+)`).exec(source)[1])

@@ -24,6 +24,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
+import dagre from '@dagrejs/dagre'
 
 import {
   appendDecision,
@@ -352,7 +353,13 @@ export function normalizeArchitectureCard(input, previous) {
   for (const raw of Array.isArray(input.edges) ? input.edges : []) {
     if (raw === null || typeof raw !== 'object' || !seen.has(raw.from) || !seen.has(raw.to)) continue
     if (raw.from === raw.to) continue
-    edges.push({ from: String(raw.from), to: String(raw.to), label: shortText(raw.label, 60) })
+    const points = Array.isArray(raw.points)
+      ? raw.points
+        .filter((point) => point !== null && typeof point === 'object')
+        .slice(0, 64)
+        .map((point) => ({ x: clampNumber(point.x, 0, 4000, 0), y: clampNumber(point.y, 0, 4000, 0) }))
+      : []
+    edges.push({ from: String(raw.from), to: String(raw.to), label: shortText(raw.label, 60), points })
   }
   const notes = []
   const rawNotes = Array.isArray(input.notes) ? input.notes : Array.isArray(previous?.notes) ? previous.notes : []
@@ -486,7 +493,11 @@ export function architectureNodeBox(node) {
   const label = String(node?.label ?? '')
   const w = Math.min(ARCH_NODE_TEXT.maxW, Math.max(ARCH_NODE_TEXT.minW, Math.ceil(measureLabelWidth(label) + ARCH_NODE_TEXT.padX * 2)))
   const lines = wrapNodeLabel(label)
-  return { w, h: Math.max(ARCH_NODE_TEXT.minH, lines.length * ARCH_NODE_TEXT.lineH + 20), lines }
+  /* The panel draws the first two title lines and reserves a footer line for
+     the kind and description. Keeping the box arithmetic here means the
+     stored coordinates stay valid for the renderer. */
+  const visible = Math.min(2, lines.length)
+  return { w, h: Math.max(ARCH_NODE_TEXT.minH, visible * ARCH_NODE_TEXT.lineH + 32), lines }
 }
 
 /** Boxes sized from their labels, before any position is chosen. */
@@ -504,6 +515,31 @@ function segmentCrosses(a, b) {
   const d3 = cross(b.p1, b.p2, a.p1)
   const d4 = cross(b.p1, b.p2, a.p2)
   return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
+}
+
+/** Liang-Barsky: does the segment a-b touch the box? */
+function segmentTouchesBox(a, b, box) {
+  let low = 0
+  let high = 1
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const p = [-dx, dx, -dy, dy]
+  const q = [a.x - box.x, box.x + box.w - a.x, a.y - box.y, box.y + box.h - a.y]
+  for (let i = 0; i < 4; i += 1) {
+    if (p[i] === 0) {
+      if (q[i] < 0) return false
+      continue
+    }
+    const ratio = q[i] / p[i]
+    if (p[i] < 0) {
+      if (ratio > high) return false
+      if (ratio > low) low = ratio
+    } else {
+      if (ratio < low) return false
+      if (ratio < high) high = ratio
+    }
+  }
+  return high > low
 }
 
 /**
@@ -575,160 +611,117 @@ export function checkArchitectureCard(card) {
       }
     }
   }
+  for (const edge of laid.edges) {
+    const points = Array.isArray(edge.points) ? edge.points : []
+    for (const box of boxes) {
+      if (box.id === edge.from || box.id === edge.to) continue
+      const hit = points.some((point, index) => index > 0 && segmentTouchesBox(points[index - 1], point, box))
+      if (!hit) continue
+      issues.push({
+        code: 'edge-node',
+        nodes: [edge.from, edge.to, box.id],
+        message: `edge "${edge.from}"->"${edge.to}" passes through node "${box.id}"; reorder the boxes or drop the edge.`
+      })
+      break
+    }
+  }
   return { ok: issues.length === 0, canvas, nodes: boxes.length, edges: edges.length, issues }
 }
 
-/**
- * Order nodes inside each column so edges cross as little as possible: four
- * alternating sweeps rank a node by the average position of its parents
- * (forward pass) or its children (backward pass), keeping the card's own order
- * as the tie-break.
- */
-function columnOrder(columns, edges, ids) {
-  const parents = new Map(ids.map((id) => [id, []]))
-  const children = new Map(ids.map((id) => [id, []]))
-  for (const edge of edges) {
-    parents.get(edge.to).push(edge.from)
-    children.get(edge.from).push(edge.to)
-  }
-  const keys = [...columns.keys()].sort((a, b) => a - b)
-  const indexIn = new Map()
-  for (const key of keys) columns.get(key).forEach((box, index) => indexIn.set(box.id, index))
-  const centre = (id, neighbours) => {
-    const list = neighbours.get(id) ?? []
-    if (list.length === 0) return indexIn.get(id) ?? 0
-    let sum = 0
-    for (const other of list) sum += indexIn.get(other) ?? 0
-    return sum / list.length
-  }
-  for (let pass = 0; pass < 4; pass += 1) {
-    const forward = pass % 2 === 0
-    const sequence = forward ? keys : [...keys].reverse()
-    const neighbours = forward ? parents : children
-    for (const key of sequence) {
-      const column = columns.get(key)
-      column.sort((a, b) => (centre(a.id, neighbours) - centre(b.id, neighbours)) || (indexIn.get(a.id) - indexIn.get(b.id)))
-      column.forEach((box, index) => indexIn.set(box.id, index))
-    }
-  }
-}
-
-function placeVertical(columns, keys, gapY, pad) {
-  const gapX = 34
-  const rows = keys.map((key) => columns.get(key))
-  const rowWidths = rows.map((row) => row.reduce((total, box) => total + box.w, 0) + gapX * Math.max(0, row.length - 1))
-  const maxWidth = Math.max(0, ...rowWidths)
-  const rowHeights = rows.map((row) => Math.max(0, ...row.map((box) => box.h)))
-  const totalHeight = rowHeights.reduce((total, height) => total + height, 0) + gapY * Math.max(0, rows.length - 1)
-  const placed = new Map()
-  const moved = []
-  let y = pad
-  rows.forEach((row, index) => {
-    let x = pad + Math.max(0, (maxWidth - rowWidths[index]) / 2)
-    for (const box of row) {
-      if (box.x !== x || box.y !== y) moved.push(box.id)
-      placed.set(box.id, { x: Math.round(x), y: Math.round(y) })
-      x += box.w + gapX
-    }
-    y += rowHeights[index] + gapY
+function buildDagreLayout(boxes, edges, rankdir) {
+  const graph = new dagre.graphlib.Graph({ multigraph: true })
+  graph.setGraph({
+    rankdir,
+    nodesep: 28,
+    ranksep: 56,
+    edgesep: 20,
+    marginx: 24,
+    marginy: 24,
+    acyclicer: 'greedy',
+    ranker: 'network-simplex'
   })
+  graph.setDefaultEdgeLabel(() => ({}))
+  for (const box of boxes) graph.setNode(box.id, { width: box.w, height: box.h })
+  const records = edges.map((edge, index) => {
+    const name = `edge-${index}`
+    graph.setEdge(edge.from, edge.to, {}, name)
+    return { edge, name }
+  })
+  dagre.layout(graph)
+  const placed = new Map()
+  for (const box of boxes) {
+    const node = graph.node(box.id)
+    placed.set(box.id, node === undefined
+      ? { x: 0, y: 0 }
+      : { x: Math.round(node.x - box.w / 2), y: Math.round(node.y - box.h / 2) })
+  }
+  const routed = records.map(({ edge, name }) => {
+    const route = graph.edge({ v: edge.from, w: edge.to, name })
+    const points = Array.isArray(route?.points)
+      ? route.points.map((point) => ({ x: Math.round(point.x), y: Math.round(point.y) }))
+      : []
+    return { ...edge, points }
+  })
+  const info = graph.graph() || {}
+  const right = Math.max(0, ...boxes.map((box) => (placed.get(box.id)?.x ?? 0) + box.w))
+  const bottom = Math.max(0, ...boxes.map((box) => (placed.get(box.id)?.y ?? 0) + box.h))
   return {
     placed,
-    moved,
+    edges: routed,
     canvas: {
-      width: Math.min(4000, Math.max(320, Math.round(maxWidth + pad * 2))),
-      height: Math.min(4000, Math.max(200, Math.round(totalHeight + pad * 2)))
-    }
-  }
-}
-
-function placeHorizontal(columns, keys, gapY, pad) {
-  const gapX = 56
-  const widths = keys.map((key) => Math.max(0, ...columns.get(key).map((box) => box.w)))
-  const heights = keys.map((key) => columns.get(key).reduce((total, box) => total + box.h, 0) + gapY * Math.max(0, columns.get(key).length - 1))
-  const tallest = Math.max(0, ...heights)
-  const placed = new Map()
-  const moved = []
-  let x = pad
-  keys.forEach((key, index) => {
-    const column = columns.get(key)
-    let y = pad + Math.max(0, (tallest - heights[index]) / 2)
-    for (const box of column) {
-      if (box.x !== x || box.y !== y) moved.push(box.id)
-      placed.set(box.id, { x: Math.round(x), y: Math.round(y) })
-      y += box.h + gapY
-    }
-    x += widths[index] + gapX
-  })
-  return {
-    placed,
-    moved,
-    canvas: {
-      width: Math.min(4000, Math.max(320, Math.round(x - gapX + pad))),
-      height: Math.min(4000, Math.max(200, Math.round(tallest + pad * 2)))
+      width: Math.min(4000, Math.max(320, Math.ceil(Math.max(Number(info.width) || 0, right + 24)))),
+      height: Math.min(4000, Math.max(200, Math.ceil(Math.max(Number(info.height) || 0, bottom + 24))))
     }
   }
 }
 
 /**
- * Lay the card out as a flow whose boxes are exactly the ones the panel draws:
- * one column or row per longest-path level, ordered by the average position of
- * the nodes it connects, and the direction (left-to-right or top-to-bottom)
- * that best fits the narrow sidebar wins. The panel draws the stored
- * coordinates unchanged, so running this after adding or renaming nodes is what
- * keeps a card legible.
+ * Lay the card out as a left-to-right or top-to-bottom flow. Dagre reserves
+ * ranks and routes long edges through dummy nodes; both directions are tried
+ * and the one that keeps the nodes largest in the panel wins. The panel draws
+ * the stored coordinates and edge points unchanged, so running this after
+ * adding or renaming nodes is what keeps a card legible.
  */
 export function layoutArchitectureCard(card) {
   const boxes = measuredBoxes(card)
-  const ids = boxes.map((box) => box.id)
-  const known = new Set(ids)
-  const edges = (Array.isArray(card?.edges) ? card.edges : []).filter((edge) => known.has(edge.from) && known.has(edge.to))
-  const level = new Map(ids.map((id) => [id, 0]))
-  for (let pass = 0; pass <= ids.length; pass += 1) {
-    let changed = false
-    for (const edge of edges) {
-      const want = (level.get(edge.from) ?? 0) + 1
-      if (want > (level.get(edge.to) ?? 0) && want < ids.length) {
-        level.set(edge.to, want)
-        changed = true
-      }
-    }
-    if (!changed) break
+  const ids = new Set(boxes.map((box) => box.id))
+  const edges = (Array.isArray(card?.edges) ? card.edges : []).filter((edge) => (
+    edge.from !== edge.to && ids.has(edge.from) && ids.has(edge.to)
+  ))
+  const candidates = [
+    { direction: 'LR', layout: buildDagreLayout(boxes, edges, 'LR') },
+    { direction: 'TB', layout: buildDagreLayout(boxes, edges, 'TB') }
+  ]
+  /* The panel is wider than it is tall. Rank direction should maximise the
+     scale the nodes reach once React Flow fits the canvas, not merely make the
+     canvas close to some abstract aspect ratio: a tall chain becomes unreadably
+     small in a short panel. */
+  const viewport = { width: 520, height: 320 }
+  const target = viewport.width / viewport.height
+  const score = (candidate) => {
+    const scale = Math.min(
+      viewport.width / candidate.layout.canvas.width,
+      viewport.height / candidate.layout.canvas.height
+    )
+    return scale - 0.01 * Math.abs(Math.log((candidate.layout.canvas.width / candidate.layout.canvas.height) / target))
   }
-  const parentsOf = new Map(ids.map((id) => [id, []]))
-  const childrenOf = new Map(ids.map((id) => [id, []]))
-  for (const edge of edges) {
-    parentsOf.get(edge.to).push(edge.from)
-    childrenOf.get(edge.from).push(edge.to)
+  const best = score(candidates[0]) >= score(candidates[1]) ? candidates[0] : candidates[1]
+  const original = new Map((Array.isArray(card?.nodes) ? card.nodes : []).map((node) => [
+    String(node.id),
+    { x: finiteOr(node.x, 0), y: finiteOr(node.y, 0) }
+  ]))
+  const moved = []
+  for (const box of boxes) {
+    const point = best.layout.placed.get(box.id) ?? { x: 0, y: 0 }
+    const before = original.get(box.id) ?? { x: 0, y: 0 }
+    if (before.x !== point.x || before.y !== point.y) moved.push(box.id)
   }
-  /* A side input with no parents sits next to the level it feeds, not at the far
-     left, so its edge does not cut across the whole diagram. */
-  for (const id of ids) {
-    if ((parentsOf.get(id) ?? []).length > 0) continue
-    const children = childrenOf.get(id) ?? []
-    if (children.length === 0) continue
-    const nearest = Math.min(...children.map((child) => level.get(child) ?? 0))
-    if (nearest > 0 && (level.get(id) ?? 0) < nearest - 1) level.set(id, nearest - 1)
-  }
-  const columns = new Map()
-  boxes.forEach((box, index) => {
-    const key = level.get(box.id) ?? 0
-    if (!columns.has(key)) columns.set(key, [])
-    columns.get(key).push({ ...box, index })
-  })
-  const keys = [...columns.keys()].sort((a, b) => a - b)
-  columnOrder(columns, edges, ids)
-  const gapY = 28
-  const pad = 24
-  const candidates = [placeHorizontal(columns, keys, gapY, pad), placeVertical(columns, keys, gapY, pad)]
-  const target = 1.15
-  const score = (candidate) => Math.abs(Math.log((candidate.canvas.width / candidate.canvas.height) / target))
-  const best = score(candidates[0]) <= score(candidates[1]) ? candidates[0] : candidates[1]
   const nodes = boxes.map((box) => {
-    const next = best.placed.get(box.id) ?? { x: box.x, y: box.y }
-    return { ...(card.nodes.find((node) => node.id === box.id) ?? box), x: next.x, y: next.y }
+    const source = (Array.isArray(card?.nodes) ? card.nodes : []).find((node) => String(node.id) === box.id) ?? box
+    const point = best.layout.placed.get(box.id) ?? { x: 0, y: 0 }
+    return { ...source, x: point.x, y: point.y, w: box.w, h: box.h }
   })
-  return { nodes, canvas: best.canvas, moved: best.moved }
+  return { nodes, canvas: best.layout.canvas, moved, edges: best.layout.edges, direction: best.direction }
 }
 
 /** Re-lay the card and return the coordinates the panel draws. */
@@ -777,10 +770,10 @@ export function saveArchitectureCard(root, input, expectedVersion) {
   const normalized = normalizeArchitectureCard({ ...input, id }, previous)
   if (normalized.error !== undefined) return normalized
   const laid = layoutArchitectureCard(normalized)
-  const placed = new Map(laid.nodes.map((node) => [node.id, node]))
   const next = {
     ...normalized,
-    nodes: normalized.nodes.map((node) => ({ ...node, x: Number(placed.get(node.id)?.x) || 0, y: Number(placed.get(node.id)?.y) || 0 })),
+    nodes: laid.nodes,
+    edges: laid.edges,
     canvas: laid.canvas
   }
   const dir = architectureDir(root)

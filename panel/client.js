@@ -455,11 +455,13 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
       return lines.length === 0 ? [''] : lines
     }
 
-    /* Width follows the label, height the wrapped lines; same rule as the server. */
+    /* Width follows the label, height the two title lines plus the footer row;
+       same rule as the server's architectureNodeBox. */
     function sizeNode(node) {
       const label = String(node.label ?? '')
       const w = Math.min(NODE_MAX_W, Math.max(NODE_MIN_W, Math.ceil(nodeWidthOf(label) + NODE_PAD_X * 2)))
       const lines = wrapNodeLabel(label)
+      const visible = Math.min(2, lines.length)
       return {
         id: node.id,
         label: node.label,
@@ -467,7 +469,7 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
         x: Number(node.x) || 0,
         y: Number(node.y) || 0,
         w,
-        h: Math.max(NODE_MIN_H, lines.length * NODE_LINE_H + 20),
+        h: Math.max(NODE_MIN_H, visible * NODE_LINE_H + 32),
         lines,
         fontSize: NODE_FONT
       }
@@ -706,9 +708,16 @@ function statusLabel(status) {
 .rtp-seed{width:7px;height:7px;border-radius:2px;background:var(--dsw-alias-border-l3)}
 .rtp-seed.on{background:var(--dsw-alias-brand-primary)}
 .rtp-canvas{position:relative;margin-top:8px;border:.5px solid var(--dsw-alias-border-l2);border-radius:10px;overflow:hidden;background:var(--dsw-alias-bg-layer-1)}
-.rtp-canvas svg{display:block;width:100%;height:320px;touch-action:none;cursor:crosshair}
+.rtp-canvas-flow{height:320px;padding:0}
+.rtp-flow-state{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;height:320px;padding:0 20px;text-align:center}
+.rtp-flow-state-title{font-size:13.5px;font-weight:600;color:var(--dsw-alias-label-secondary)}
+.rtp-flow-state-text{max-width:100%;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
 .rtp-canvas,.rtp-canvas *{user-select:none;-webkit-user-select:none}
-.rtp-canvas.rtp-panning svg{cursor:grabbing}
+.rtp-archdetail{display:flex;flex-direction:column;gap:4px;margin-top:7px}
+.rtp-archdetail-row{display:flex;align-items:baseline;gap:6px;min-width:0;padding:5px 8px;border-radius:7px;background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l1);font-size:12.5px}
+.rtp-archdetail-name{flex:0 0 auto;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550;color:var(--dsw-alias-label-primary)}
+.rtp-archdetail-kind{flex:0 0 auto;padding:0 5px;border-radius:4px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);color:var(--dsw-alias-brand-primary);font-size:10.5px}
+.rtp-archdetail-desc{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary)}
 .rtp-tools{position:absolute;top:8px;right:8px;display:flex;gap:2px;padding:2px;border-radius:7px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent);border:.5px solid var(--dsw-alias-border-l2);backdrop-filter:blur(6px)}
 .rtp-tools button{width:27px;height:27px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:16px;line-height:1;cursor:pointer}
 .rtp-tools button:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
@@ -894,7 +903,7 @@ function statusLabel(status) {
       return { x: x0, y: y0, w, h: hgt }
     }
 
-    function ArchitectureCanvas(props) {
+    function LegacyArchitectureCanvas(props) {
       const card = props.card
       const selected = props.selected
       const svgRef = React.useRef(null)
@@ -1154,6 +1163,72 @@ function statusLabel(status) {
           h('button', { key: 'in', type: 'button', title: t('放大'), onClick: () => zoomTo((auto.w / box.w) * 1.15) }, '+')
         ])
       ])
+    }
+
+    /* React Flow is the only drawing dependency and is not needed until the
+       user opens a card, so it lives in a package-local lazy chunk. The chunk
+       is committed because this repository has no build step. */
+    let archFlowPromise = null
+
+    function loadArchFlow() {
+      if (archFlowPromise !== null) return archFlowPromise
+      const load = typeof require?.async === 'function'
+        ? require.async('./client.archflow.js')
+        : Promise.reject(new Error('当前客户端不支持懒加载图形组件'))
+      archFlowPromise = load.then((module) => {
+        const Flow = module?.ArchitectureFlow || module?.default
+        if (typeof Flow !== 'function') throw new Error('图形组件没有导出 ArchitectureFlow')
+        return Flow
+      }).catch((error) => {
+        archFlowPromise = null
+        throw error
+      })
+      return archFlowPromise
+    }
+
+    function ArchitectureCanvas(props) {
+      const [Flow, setFlow] = React.useState(null)
+      const [error, setError] = React.useState('')
+      React.useEffect(() => {
+        let cancelled = false
+        loadArchFlow()
+          .then((component) => {
+            if (!cancelled) setFlow(() => component)
+          })
+          .catch((failure) => {
+            if (!cancelled) setError(String(failure?.message || failure))
+          })
+        return () => { cancelled = true }
+      }, [])
+      const nodes = (Array.isArray(props.card.nodes) ? props.card.nodes : []).map((node) => {
+        const sized = sizeNode(node)
+        return { ...sized, description: String(node.description ?? '') }
+      })
+      if (error !== '') {
+        return h('div', { className: 'rtp-canvas rtp-flow-state' }, [
+          h('div', { key: 'title', className: 'rtp-flow-state-title' }, t('架构图组件加载失败')),
+          h('div', { key: 'body', className: 'rtp-flow-state-text' }, error)
+        ])
+      }
+      if (Flow === null) {
+        return h('div', { className: 'rtp-canvas rtp-flow-state' }, [
+          h('div', { key: 'title', className: 'rtp-flow-state-title' }, t('正在加载图形组件')),
+          h('div', { key: 'body', className: 'rtp-flow-state-text' }, t('画布会在组件就绪后出现'))
+        ])
+      }
+      return h('div', { className: 'rtp-canvas rtp-canvas-flow' }, h(Flow, {
+        key: `${props.card.id}:${Number(props.card.version) || 0}`,
+        card: props.card,
+        nodes,
+        selected: props.selected || [],
+        onToggle: props.onToggle,
+        onNodeHover: props.onNodeHover,
+        onNodeHoverEnd: props.onNodeHoverEnd,
+        onMarquee: props.onMarquee,
+        onClear: props.onClear,
+        kindLabel: (kind) => t(KIND_LABELS[kind] || kind || '模块'),
+        accent: (kind) => KIND_ACCENTS[kind] || KIND_ACCENTS.module
+      }))
     }
 
     let pluginCtx = null
@@ -1774,6 +1849,10 @@ function statusLabel(status) {
             ].filter(Boolean))
           })))
 
+      const detailNodes = selectedNodes
+        .map((id) => (card?.nodes || []).find((node) => node.id === id))
+        .filter((node) => node !== undefined)
+        .slice(0, 3)
       const archSection = h(Section, {
         key: 'arch',
         title: t('架构'),
@@ -1804,6 +1883,12 @@ function statusLabel(status) {
                 onMarquee: (ids) => setSelectedNodes((current) => Array.from(new Set([...current, ...ids]))),
                 onClear: () => setSelectedNodes([])
               }),
+              detailNodes.length === 0 ? null : h('div', { key: 'detail', className: 'rtp-archdetail' },
+                detailNodes.map((node) => h('div', { key: node.id, className: 'rtp-archdetail-row' }, [
+                  h('span', { key: 'name', className: 'rtp-archdetail-name' }, node.label || node.id),
+                  h('span', { key: 'kind', className: 'rtp-archdetail-kind' }, t(KIND_LABELS[node.kind] || node.kind || '模块')),
+                  h('span', { key: 'desc', className: 'rtp-archdetail-desc' }, node.description || '')
+                ]))),
               h('div', { key: 'annot', className: 'rtp-annot' }, [
                 selectedNodes.length === 0
                   ? h('span', { key: 'l' }, t('单击或框选节点，针对它提问'))

@@ -1130,11 +1130,27 @@ export function worklogItem(root, id) {
 }
 
 const FOLDED_SECTIONS = ['arch', 'cards', 'runs', 'literature']
+const LITERATURE_CATEGORY_ID_LIMIT = 60
 
 /* Folded sections are a display preference for this machine: one file under
  * ~/.dsh, shared by every project, so a restart or a new web port keeps it. */
 export function panelUiFile() {
   return path.join(os.homedir(), '.dsh', 'research-team', 'panel-ui.json')
+}
+
+/* Literature categories are folded by default, so the file stores the ones the
+ * reader opened. Only true flags count; a renamed or removed category simply
+ * never matches again and stays out of the way. */
+function readLiteratureOpen(value) {
+  const open = {}
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return open
+  for (const id of Object.keys(value)) {
+    if (value[id] !== true) continue
+    const key = String(id).trim()
+    if (key === '' || key.length > LITERATURE_CATEGORY_ID_LIMIT || key === '__proto__') continue
+    open[key] = true
+  }
+  return open
 }
 
 export function readPanelUi(options = {}) {
@@ -1145,9 +1161,9 @@ export function readPanelUi(options = {}) {
     for (const name of FOLDED_SECTIONS) {
       if (parsed?.folded?.[name] === true) folded[name] = true
     }
-    return { folded }
+    return { folded, literatureOpen: readLiteratureOpen(parsed?.literatureOpen) }
   } catch (error) {
-    return { folded: {} }
+    return { folded: {}, literatureOpen: {} }
   }
 }
 
@@ -1155,18 +1171,26 @@ export function writePanelUi(patch, options = {}) {
   const file = options.file || panelUiFile()
   const current = readPanelUi({ file })
   const folded = { ...current.folded }
-  for (const name of FOLDED_SECTIONS) {
-    if (patch?.folded?.[name] === true) folded[name] = true
-    else delete folded[name]
+  if (patch?.folded !== undefined) {
+    for (const name of FOLDED_SECTIONS) {
+      if (patch.folded?.[name] === true) folded[name] = true
+      else delete folded[name]
+    }
   }
+  const literatureOpen = patch?.literatureOpen === undefined
+    ? current.literatureOpen
+    : readLiteratureOpen(patch.literatureOpen)
+  const stored = { folded }
+  if (Object.keys(literatureOpen).length > 0) stored.literatureOpen = literatureOpen
   fs.mkdirSync(path.dirname(file), { recursive: true })
   const temporary = `${file}.tmp`
-  fs.writeFileSync(temporary, `${JSON.stringify({ folded }, null, 2)}\n`, 'utf8')
+  fs.writeFileSync(temporary, `${JSON.stringify(stored, null, 2)}\n`, 'utf8')
   fs.renameSync(temporary, file)
-  return { folded }
+  return { folded, literatureOpen }
 }
 
 export function buildPanelState(root, options = {}) {
+  const panelUi = readPanelUi(options.uiFile ? { file: options.uiFile } : {})
   const worklogPlan = readPlan(root)
   const plan = {
     objective: worklogPlan.objective,
@@ -1290,7 +1314,8 @@ export function buildPanelState(root, options = {}) {
   return {
     root,
     team,
-    folded: readPanelUi(options.uiFile ? { file: options.uiFile } : {}).folded,
+    folded: panelUi.folded,
+    literatureOpen: panelUi.literatureOpen,
     worklog: plan,
     cards,
     itemsTotal: items.length,
@@ -2099,9 +2124,9 @@ export function apply(ctx) {
         return
       }
       if (body?.op === 'fold') {
-        const stored = writePanelUi({ folded: body.folded })
+        const stored = writePanelUi({ folded: body.folded, literatureOpen: body.literatureOpen })
         const state = await panelState(ctx, root, body?.sessionId)
-        jsonResponse(res, 200, { ok: true, folded: stored.folded, ...state })
+        jsonResponse(res, 200, { ok: true, folded: stored.folded, literatureOpen: stored.literatureOpen, ...state })
         return
       }
       if (body?.op === 'archive') {

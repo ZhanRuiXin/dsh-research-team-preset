@@ -5,6 +5,8 @@ All notable changes to Research Team Mode are documented here. The project uses 
 ## 0.3.6 — unreleased
 
 - Add `research_team_member` for the Lead: `list`, `archive`, `restore` and `reset` one teammate. DSH has no delete and reserves a child's name in the Lead's subagent catalog for the life of the session, so `archive` stops the member through the durable workspace archive and hides it from the panel, `restore` revives its earlier conversation, and `reset` starts a fresh same-role member under the next free alias (`builder-2`) with an empty context before archiving the old one. Archive and restore rows are append-only in `.research/team/members.jsonl`, and the panel roster now skips retired members.
+- Put an @ button on every work-item and experiment row: it inserts a short reference (`@工作项 #<id> "<title>"` or `@实验 <name>`) into the chat input as a quote, so a request can point at the exact item without retyping it.
+- Let each literature category fold on its own while the whole 文献 section keeps its existing fold. Each category is a parent card and its entries nest inside it the way work-item steps sit under their item. Categories start collapsed, the open set is stored next to the section folds in `~/.dsh/research-team/panel-ui.json`, and the same set is mirrored to `localStorage` for the first paint.
 
 ## 0.3.5 — 2026-12-01
 

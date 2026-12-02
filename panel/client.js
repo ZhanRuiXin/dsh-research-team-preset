@@ -146,6 +146,9 @@ window.__ModuleLoader__.load({
         '复制 {citation}': '复制 {citation}',
         '已复制 {citation} 引用': '已复制 {citation} 引用',
         '插入引用到会话输入框': '插入引用到会话输入框',
+        '插入引用到输入框': '插入引用到输入框',
+        '@工作项 #{id}「{title}」': '@工作项 #{id}「{title}」',
+        '@实验 {name}': '@实验 {name}',
         '打开': '打开',
         '在 Zotero 中打开': '在 Zotero 中打开',
         '已在 Zotero 中打开': '已在 Zotero 中打开',
@@ -280,6 +283,9 @@ window.__ModuleLoader__.load({
         '复制 {citation}': 'Copy {citation}',
         '已复制 {citation} 引用': 'Copied {citation}',
         '插入引用到会话输入框': 'Insert the citation into the chat input',
+        '插入引用到输入框': 'Insert the reference into the chat input',
+        '@工作项 #{id}「{title}」': '@Work item #{id} "{title}"',
+        '@实验 {name}': '@Experiment {name}',
         '打开': 'Open',
         '在 Zotero 中打开': 'Open in Zotero',
         '已在 Zotero 中打开': 'Opened in Zotero',
@@ -609,6 +615,9 @@ function statusLabel(status) {
 .rtp-grow{flex:1}
 .rtp-ghost{height:27px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:13.5px;cursor:pointer}
 .rtp-ghost:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.rtp-at{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:.5px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12.5px;line-height:1;cursor:pointer}
+.rtp-at:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 40%,transparent);color:var(--dsw-alias-brand-primary)}
+.rtp-at:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:1px}
 .rtp-empty{padding:18px 12px;border:.5px dashed var(--dsw-alias-border-l2);border-radius:10px;text-align:center;font-size:14px;line-height:1.6;color:var(--dsw-alias-label-tertiary);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 60%,transparent)}
 .rtp-row{display:flex;align-items:flex-start;gap:9px;padding:9px 10px;margin:0 0 6px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);cursor:pointer}
 .rtp-row:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l2)}
@@ -630,6 +639,7 @@ function statusLabel(status) {
 .rtp-subrow{display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);cursor:pointer}
 .rtp-subrow:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l2)}
 .rtp-subrow.open{flex-wrap:wrap;background:var(--dsw-alias-bg-layer-1)}
+.rtp-rowend{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 .rtp-subrow .rtp-rowtitle{font-size:15px;line-height:1.4}
 .rtp-subrow .rtp-rowmeta{font-size:13px;margin-top:2px}
 .rtp-itemextra{margin-top:5px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);white-space:normal;overflow-wrap:anywhere}
@@ -707,9 +717,17 @@ function statusLabel(status) {
 .rtp-primary{height:29px;padding:0 12px;border:0;border-radius:7px;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
 .rtp-primary:disabled{opacity:.45;cursor:default}
 .rtp-error{margin:10px 16px 0;padding:8px 10px;border-radius:8px;font-size:14px;color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);border:.5px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 28%,transparent)}
-.rtp-litgroup{margin:0 0 12px}
-.rtp-litcat{margin:0 0 6px;font-size:12.5px;font-weight:600;letter-spacing:.02em;color:var(--dsw-alias-label-secondary)}
-.rtp-litnone{padding:2px 2px 6px;font-size:13px;color:var(--dsw-alias-label-tertiary)}
+.rtp-litgroup{margin:0 0 6px;padding:9px 10px;border:.5px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}
+.rtp-litcat{display:flex;align-items:center;gap:6px;margin:0 -4px;padding:3px 4px;border-radius:6px;font-size:12.5px;font-weight:600;letter-spacing:.02em;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.rtp-litcat:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.rtp-litcat:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.rtp-litcatlabel{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtp-litcat .rtp-count{flex:0 0 auto;font-size:12px;padding:2px 6px;font-weight:500;letter-spacing:0}
+.rtp-lititems{display:flex;flex-direction:column;gap:6px;width:calc(100% - 15px);margin:6px 0 2px 15px}
+.rtp-litgroup .rtp-row{margin:0;padding:7px 9px;border-radius:8px;background:var(--dsw-alias-bg-layer-2)}
+.rtp-litgroup .rtp-row:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l2)}
+.rtp-litgroup .rtp-row.open{background:var(--dsw-alias-bg-layer-1)}
+.rtp-litnone{padding:2px 2px 4px;font-size:13px;color:var(--dsw-alias-label-tertiary)}
 .rtp-litrow{align-items:center;cursor:pointer}
 .rtp-litact{display:flex;gap:4px;flex:none}
 .rtp-litact .rtp-ghost{height:24px;padding:0 6px;font-size:12.5px}
@@ -1144,6 +1162,9 @@ function statusLabel(status) {
      * never travel through the project store. */
     const FOLDED_KEY = 'dsh-research-team-panel:folded-v1'
     const FOLDED_SECTIONS = ['arch', 'cards', 'runs', 'literature']
+    /* Literature categories fold independently; only the open ids are stored. */
+    const LIT_OPEN_KEY = 'dsh-research-team-panel:lit-open-v1'
+    const CATEGORY_ID_LIMIT = 60
 
     function readFolded() {
       try {
@@ -1179,12 +1200,55 @@ function statusLabel(status) {
       }
     }
 
-    async function postFolded(sessionId, folded) {
+    function readLitOpen() {
+      try {
+        const store = typeof window === 'undefined' ? null : window.localStorage
+        if (store === null || store === undefined) return {}
+        const parsed = JSON.parse(store.getItem(LIT_OPEN_KEY) || '{}')
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+        const open = {}
+        for (const id of Object.keys(parsed)) {
+          if (parsed[id] !== true) continue
+          const key = String(id).trim()
+          if (key === '' || key.length > CATEGORY_ID_LIMIT || key === '__proto__') continue
+          open[key] = true
+        }
+        return open
+      } catch (error) {
+        return {}
+      }
+    }
+
+    /* Set as soon as this page opens or folds a category, so the next poll
+     * cannot adopt an older host value over the click the user just made. */
+    let litSent = false
+
+    function writeLitOpen(open) {
+      try {
+        const store = typeof window === 'undefined' ? null : window.localStorage
+        if (store === null || store === undefined) return
+        const kept = {}
+        for (const id of Object.keys(open)) {
+          if (open[id] === true) kept[id] = true
+        }
+        store.setItem(LIT_OPEN_KEY, JSON.stringify(kept))
+      } catch (error) {
+        /* a browser that refuses storage still keeps the state for this page */
+      }
+    }
+
+    function sameOpen(a, b) {
+      const left = Object.keys(a || {}).filter((id) => a[id] === true)
+      const right = Object.keys(b || {}).filter((id) => b[id] === true)
+      return left.length === right.length && left.every((id) => b[id] === true)
+    }
+
+    async function postPanelUi(sessionId, folded, literatureOpen) {
       try {
         await fetch(PANEL_ROUTE, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ op: 'fold', folded, sessionId })
+          body: JSON.stringify({ op: 'fold', folded, literatureOpen, sessionId })
         })
       } catch (error) {
         /* the host copy catches up on the next toggle; the page already folded */
@@ -1214,12 +1278,22 @@ function statusLabel(status) {
       const [showFinished, setShowFinished] = React.useState(false)
       const [showFinishedRuns, setShowFinishedRuns] = React.useState(false)
       const [folded, setFolded] = React.useState(readFolded)
+      const [litOpen, setLitOpen] = React.useState(readLitOpen)
       const toggleSection = (name) => {
         const next = { ...folded, [name]: folded[name] !== true }
         foldedSent = true
         setFolded(next)
         writeFolded(next)
-        postFolded(sessionId, next)
+        postPanelUi(sessionId, next, litOpen)
+      }
+      const toggleLiterature = (id) => {
+        const next = { ...litOpen }
+        if (next[id] === true) delete next[id]
+        else next[id] = true
+        litSent = true
+        setLitOpen(next)
+        writeLitOpen(next)
+        postPanelUi(sessionId, folded, next)
       }
 
       /* Adopt the stored set once per page, before the user touches a heading. */
@@ -1231,6 +1305,21 @@ function statusLabel(status) {
         setFolded(stored)
         writeFolded(stored)
       }, [state, folded])
+
+      /* The host copy of open categories arrives with the first poll; adopt it
+       * once, unless a click already happened. */
+      React.useEffect(() => {
+        if (litSent) return
+        const stored = state === null ? null : state.literatureOpen
+        if (stored === null || typeof stored !== 'object') return
+        if (sameOpen(litOpen, stored)) return
+        const adopted = {}
+        for (const id of Object.keys(stored)) {
+          if (stored[id] === true) adopted[id] = true
+        }
+        setLitOpen(adopted)
+        writeLitOpen(adopted)
+      }, [state, litOpen])
       const [openItems, setOpenItems] = React.useState(null)
       const [openRun, setOpenRun] = React.useState('')
       const [literature, setLiterature] = React.useState({ loading: true, categories: [], count: 0, error: '' })
@@ -1477,6 +1566,34 @@ function statusLabel(status) {
 
       function insertCitation(entry) {
         insertIntoComposer(citeOf(entry), t('已加入输入框'))
+      }
+
+      function referenceOfItem(entry) {
+        return tf('@工作项 #{id}「{title}」', { id: entry.id, title: entry.title })
+      }
+
+      function referenceOfRun(entry) {
+        return tf('@实验 {name}', { name: entry.name })
+      }
+
+      function insertReference(text) {
+        insertIntoComposer(text, t('已加入输入框'))
+      }
+
+      /* The @ badge is a button, not a mention resolver: it drops a short,
+       * quotable reference into the chat input, where the agent can read it. */
+      function atButton(key, text) {
+        return h('button', {
+          key,
+          type: 'button',
+          className: 'rtp-at',
+          title: t('插入引用到输入框'),
+          'aria-label': t('插入引用到输入框'),
+          onClick: (event) => {
+            event.stopPropagation()
+            insertReference(text)
+          }
+        }, '@')
       }
 
       function openLiteratureItem(entry) {
@@ -1771,7 +1888,8 @@ function statusLabel(status) {
                     key: 'chip',
                     className: 'rtp-chip',
                     style: { color: statusTone(entry.status), borderColor: 'color-mix(in srgb,currentColor 30%,transparent)', background: 'color-mix(in srgb,currentColor 9%,transparent)' }
-                  }, statusLabel(entry.status))
+                  }, statusLabel(entry.status)),
+              atButton('ref', referenceOfItem(entry))
             ]),
             h('div', { key: 'm', className: 'rtp-rowmeta' }, [
               h('span', { key: 'id', className: 'rtp-id' }, entry.id),
@@ -1894,21 +2012,24 @@ function statusLabel(status) {
                   ].join(''))
                 ]) : null
               ]),
-              pending
-                ? h('div', { key: 'act', style: { display: 'flex', gap: '6px', flexShrink: 0 } }, [
-                    h('button', { key: 'ok', type: 'button', className: 'rtp-mini ok', disabled: busy, onClick: (event) => { event.stopPropagation(); decideRun(entry.name, 'approved') } }, t('批准')),
-                    h('button', { key: 'no', type: 'button', className: 'rtp-mini no', disabled: busy, onClick: (event) => { event.stopPropagation(); decideRun(entry.name, 'rejected') } }, t('拒绝'))
-                  ])
-                : h('span', {
-                    key: 'chip',
-                    className: 'rtp-chip',
-                    style: {
-                      flexShrink: 0,
-                      color: statusTone(state),
-                      borderColor: 'color-mix(in srgb,currentColor 30%,transparent)',
-                      background: 'color-mix(in srgb,currentColor 9%,transparent)'
-                    }
-                  }, statusLabel(state))
+              h('div', { key: 'act', className: 'rtp-rowend' }, [
+                pending
+                  ? h('span', { key: 'decide', style: { display: 'flex', gap: '6px' } }, [
+                      h('button', { key: 'ok', type: 'button', className: 'rtp-mini ok', disabled: busy, onClick: (event) => { event.stopPropagation(); decideRun(entry.name, 'approved') } }, t('批准')),
+                      h('button', { key: 'no', type: 'button', className: 'rtp-mini no', disabled: busy, onClick: (event) => { event.stopPropagation(); decideRun(entry.name, 'rejected') } }, t('拒绝'))
+                    ])
+                  : h('span', {
+                      key: 'chip',
+                      className: 'rtp-chip',
+                      style: {
+                        flexShrink: 0,
+                        color: statusTone(state),
+                        borderColor: 'color-mix(in srgb,currentColor 30%,transparent)',
+                        background: 'color-mix(in srgb,currentColor 9%,transparent)'
+                      }
+                    }, statusLabel(state)),
+                atButton('ref', referenceOfRun(entry))
+              ])
             ])
           })))
 
@@ -1924,44 +2045,83 @@ function statusLabel(status) {
             ? [h('div', { key: 'error', className: 'rtp-empty' }, literature.error)]
             : literature.categories.length === 0
               ? [h('div', { key: 'empty', className: 'rtp-empty' }, t('还没有文献分类'))]
-              : h('div', { key: 'list', className: 'rtp-lit' }, literature.categories.map((category) => h('div', { key: category.id, className: 'rtp-litgroup' }, [
-                  h('div', { key: 'label', className: 'rtp-litcat' }, category.label),
-                  category.entries.length === 0
-                    ? h('div', { key: 'none', className: 'rtp-litnone' }, t('暂无条目'))
-                    : h('div', { key: 'entries' }, category.entries.map((entry) => h('div', {
-                        key: entry.key,
-                        className: openLit === entry.key ? 'rtp-row open' : 'rtp-row',
-                        onClick: () => setOpenLit(openLit === entry.key ? '' : entry.key)
+              : h('div', { key: 'list', className: 'rtp-lit' }, literature.categories.map((category) => {
+                  const open = litOpen[category.id] === true
+                  return h('div', { key: category.id, className: 'rtp-litgroup' }, [
+                    h('div', {
+                      key: 'head',
+                      className: 'rtp-litcat',
+                      role: 'button',
+                      tabIndex: 0,
+                      'aria-expanded': open ? 'true' : 'false',
+                      title: open ? t('收起') : t('展开'),
+                      onClick: () => toggleLiterature(category.id),
+                      onKeyDown: (event) => {
+                        if (event.key !== 'Enter' && event.key !== ' ') return
+                        event.preventDefault()
+                        toggleLiterature(category.id)
+                      }
+                    }, [
+                      h('svg', {
+                        key: 'chev',
+                        className: open ? 'rtp-secchev' : 'rtp-secchev is-collapsed',
+                        width: 10,
+                        height: 10,
+                        viewBox: '0 0 10 10',
+                        'aria-hidden': 'true'
                       }, [
-                        h('div', { key: 'main', className: 'rtp-rowmain' }, [
-                          h('div', { key: 't', className: 'rtp-rowtitle' }, entry.title || entry.key),
-                          h('div', { key: 'm', className: 'rtp-rowmeta' }, [
-                            entry.authors.length > 0 ? entry.authors.join(', ') : t('未署名'),
-                            entry.year ? ` · ${entry.year}` : '',
-                            ` · ${entry.key}`
-                          ]),
-                          openLit === entry.key && entry.note
-                            ? h('div', { key: 'note', className: 'rtp-litnote' }, entry.note)
-                            : null
-                        ]),
-                        h('div', { key: 'act', className: 'rtp-litact' }, [
-                          h('button', {
-                            key: 'quote',
-                            type: 'button',
-                            className: 'rtp-ghost',
-                            title: t('插入引用到会话输入框'),
-                            onClick: (event) => { event.stopPropagation(); insertCitation(entry) }
-                          }, t('引用')),
-                          h('button', {
-                            key: 'open',
-                            type: 'button',
-                            className: 'rtp-ghost',
-                            title: t('在 Zotero 中打开'),
-                            onClick: (event) => { event.stopPropagation(); openLiteratureItem(entry) }
-                          }, t('打开'))
-                        ])
-                      ])))
-                ]))))
+                        h('path', {
+                          key: 'p',
+                          d: open ? 'M2.5 4 L5 6.7 L7.5 4' : 'M4 2.5 L6.7 5 L4 7.5',
+                          fill: 'none',
+                          stroke: 'currentColor',
+                          strokeWidth: 1.4,
+                          strokeLinecap: 'round',
+                          strokeLinejoin: 'round'
+                        })
+                      ]),
+                      h('span', { key: 'label', className: 'rtp-litcatlabel' }, category.label),
+                      h('span', { key: 'count', className: 'rtp-count' }, category.entries.length)
+                    ]),
+                    open === false
+                      ? null
+                      : h('div', { key: 'entries', className: 'rtp-lititems' }, category.entries.length === 0
+                        ? h('div', { key: 'none', className: 'rtp-litnone' }, t('暂无条目'))
+                        : category.entries.map((entry) => h('div', {
+                            key: entry.key,
+                            className: openLit === entry.key ? 'rtp-row open' : 'rtp-row',
+                            onClick: () => setOpenLit(openLit === entry.key ? '' : entry.key)
+                          }, [
+                            h('div', { key: 'main', className: 'rtp-rowmain' }, [
+                              h('div', { key: 't', className: 'rtp-rowtitle' }, entry.title || entry.key),
+                              h('div', { key: 'm', className: 'rtp-rowmeta' }, [
+                                entry.authors.length > 0 ? entry.authors.join(', ') : t('未署名'),
+                                entry.year ? ` · ${entry.year}` : '',
+                                ` · ${entry.key}`
+                              ]),
+                              openLit === entry.key && entry.note
+                                ? h('div', { key: 'note', className: 'rtp-litnote' }, entry.note)
+                                : null
+                            ]),
+                            h('div', { key: 'act', className: 'rtp-litact' }, [
+                              h('button', {
+                                key: 'quote',
+                                type: 'button',
+                                className: 'rtp-ghost',
+                                title: t('插入引用到会话输入框'),
+                                onClick: (event) => { event.stopPropagation(); insertCitation(entry) }
+                              }, t('引用')),
+                              h('button', {
+                                key: 'open',
+                                type: 'button',
+                                className: 'rtp-ghost',
+                                title: t('在 Zotero 中打开'),
+                                onClick: (event) => { event.stopPropagation(); openLiteratureItem(entry) }
+                              }, t('打开'))
+                            ])
+                          ])))
+                  ])
+                })))
 
       const body = state === null && error === ''
         ? h('div', { key: 'skel', className: 'rtp-section' }, [

@@ -108,6 +108,36 @@ test('the list sections scroll inside their own taller boxes', () => {
   assert.match(source, /className: 'rtp-lit'/, 'the literature list is not wrapped in the scroller')
 })
 
+test('work items and experiments carry an @ reference button', () => {
+  assert.match(source, /function referenceOfItem\(entry\) \{\s*return tf\('@工作项 #\{id\}「\{title\}」'/, 'the work-item reference text is missing')
+  assert.match(source, /function referenceOfRun\(entry\) \{\s*return tf\('@实验 \{name\}'/, 'the experiment reference text is missing')
+  assert.match(source, /className: 'rtp-at'/, 'the reference button is not styled as an @ badge')
+  assert.match(source, /atButton\('ref', referenceOfItem\(entry\)\)/, 'the work-item row has no reference button')
+  assert.match(source, /atButton\('ref', referenceOfRun\(entry\)\)/, 'the experiment row has no reference button')
+  assert.match(source, /\.rtp-at\{[^}]*border-radius:999px/, 'the @ button is not round')
+  assert.match(source, /insertReference\(text\)/, 'the @ button does not insert the reference')
+})
+
+test('each literature category folds on its own and remembers the open set', () => {
+  assert.match(source, /const LIT_OPEN_KEY = 'dsh-research-team-panel:lit-open-v1'/, 'the open categories are not stored locally')
+  assert.match(source, /const \[litOpen, setLitOpen\] = React\.useState\(readLitOpen\)/, 'the open categories are not restored')
+  assert.match(source, /const open = litOpen\[category\.id\] === true/, 'the category header is not bound to its open state')
+  assert.match(source, /className: 'rtp-litcat'[\s\S]{0,260}?'aria-expanded': open \? 'true' : 'false'/, 'the category header is not a fold control')
+  assert.match(source, /onClick: \(\) => toggleLiterature\(category\.id\)/, 'the category header does not toggle its own card')
+  assert.match(source, /open === false\s*\? null/, 'a folded category still draws its entries')
+  assert.match(source, /postPanelUi\(sessionId, folded, next\)/, 'a category toggle is not written to the host store')
+  assert.match(source, /body: JSON\.stringify\(\{ op: 'fold', folded, literatureOpen, sessionId \}\)/, 'the host patch does not carry the open categories')
+  assert.match(source, /stored = state === null \? null : state\.literatureOpen/, 'the host open set is not adopted on load')
+  assert.match(source, /\.rtp-litcat\{[^}]*display:flex[^}]*cursor:pointer/, 'the category header lost its foldable layout')
+})
+
+test('each literature category is wrapped as a parent card', () => {
+  assert.match(source, /className: 'rtp-lititems'/, 'the category entries are not wrapped in a card body')
+  assert.match(source, /\.rtp-litgroup\{[^}]*border:\.5px solid var\(--dsw-alias-border-l1\)/, 'the category card lost its border')
+  assert.match(source, /\.rtp-litgroup\{[^}]*border-radius:10px/, 'the category card lost its radius')
+  assert.match(source, /\.rtp-litgroup \.rtp-row\{[^}]*background:var\(--dsw-alias-bg-layer-2\)/, 'the entries do not nest inside the category card')
+})
+
 test('every section is drawn as a bordered card', () => {
   assert.match(source, /\.rtp-section\{[^}]*border:1px solid var\(--dsw-alias-border-l2\)/, 'the sections lost their border')
   assert.match(source, /\.rtp-section\{[^}]*border-radius:12px/, 'the sections lost their radius')
@@ -131,4 +161,30 @@ test('the host keeps the folded set under ~/.dsh and reads it back', async () =>
 
   const project = fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-foldproj-'))
   assert.deepEqual(buildPanelState(project, { uiFile: file }).folded, {}, 'the panel state reports the stored set')
+})
+
+test('the host remembers which literature categories are open', async () => {
+  const { readPanelUi, writePanelUi, buildPanelState } = await import('../plugin/index.js')
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-litopen-'))
+  const file = path.join(root, 'panel-ui.json')
+  writePanelUi({ folded: {}, literatureOpen: { papers: true, notes: true } }, { file })
+  assert.deepEqual(readPanelUi({ file }).literatureOpen, { papers: true, notes: true })
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { folded: {}, literatureOpen: { papers: true, notes: true } })
+
+  /* A section fold patch must not clear the category state. */
+  writePanelUi({ folded: { literature: true } }, { file })
+  assert.deepEqual(readPanelUi({ file }).literatureOpen, { papers: true, notes: true })
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { folded: { literature: true }, literatureOpen: { papers: true, notes: true } })
+
+  /* Bad ids and false flags are dropped; empty means "everything folded". */
+  writePanelUi({ literatureOpen: { papers: true, empty: false, ['x'.repeat(61)]: true, ['__proto__']: true } }, { file })
+  assert.deepEqual(readPanelUi({ file }).literatureOpen, { papers: true })
+
+  writePanelUi({ literatureOpen: {} }, { file })
+  assert.deepEqual(readPanelUi({ file }).literatureOpen, {})
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { folded: { literature: true } })
+
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-litopenproj-'))
+  writePanelUi({ literatureOpen: { papers: true } }, { file })
+  assert.deepEqual(buildPanelState(project, { uiFile: file }).literatureOpen, { papers: true })
 })

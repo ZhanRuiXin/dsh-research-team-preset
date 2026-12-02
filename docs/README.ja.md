@@ -207,6 +207,8 @@ Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when 
 User:  accept -> research_worklog op=update with by="user" (agents can never do that)
 ```
 
+各内部ステップは、`parent` に既存の gated な作業項目を必ず指定します。gated な項目はトップレベルの成果物であり parent を持てないため、階層は最大 1 段です。既存の内部項目に有効な parent がない場合は、parent を追加するか gated に変換して修復するまで、再書き込みできません。
+
 ## Git ワークフロー
 
 破壊的またはリスクの高い変更は、既定ブランチを直接編集せず、ステップ名のブランチ（例 `task/<title>+<id>`。ゲート対象の作業はカード、内部作業はチームタスク）で行います。カードまたはチームタスクには base と head のコミットを記録し、reviewer は `git diff <base>..<head>` をコードレビューの根拠とし、受け入れチェックも再実行します。

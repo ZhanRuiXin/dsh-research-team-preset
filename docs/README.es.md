@@ -209,6 +209,8 @@ Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when 
 User:  accept -> research_worklog op=update with by="user" (agents can never do that)
 ```
 
+Cada paso interno debe nombrar como `parent` un elemento gated existente; un elemento gated es de nivel superior y no puede tener parent, así que la jerarquía tiene como máximo un nivel. Un elemento interno existente cuyo parent falta o no es válido debe repararse (añadir un parent o convertirlo en gated) antes de volver a escribirlo.
+
 ## Flujo de trabajo con Git
 
 Los cambios destructivos o de riesgo se hacen en una rama con el nombre del paso, por ejemplo `task/<title>+<id>` (la tarjeta para el trabajo con puerta, la tarea de equipo para el trabajo interno), en lugar de editar la rama predeterminada. La tarjeta o la tarea de equipo registran los commits base y head, y el reviewer lee `git diff <base>..<head>` como base de la revisión de código y vuelve a ejecutar las comprobaciones de aceptación.

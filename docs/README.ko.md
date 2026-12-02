@@ -209,6 +209,8 @@ Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when 
 User:  accept -> research_worklog op=update with by="user" (agents can never do that)
 ```
 
+모든 내부 단계는 `parent`에 기존 gated 작업 항목을 지정해야 합니다. gated 항목은 최상위 결과물이며 parent를 가질 수 없으므로 계층은 최대 한 단계입니다. 유효한 parent가 없는 기존 내부 항목은 parent를 추가하거나 gated로 변환해 복구해야 다시 쓸 수 있습니다.
+
 ## Git 워크플로
 
 파괴적이거나 위험한 변경은 기본 브랜치를 직접 수정하지 않고 단계 이름의 브랜치(예 `task/<title>+<id>`; 게이트 작업은 카드, 내부 작업은 팀 작업의 이름)에서 진행합니다. 카드 또는 팀 작업에 base와 head 커밋을 기록하고, reviewer는 `git diff <base>..<head>`를 코드 리뷰 근거로 삼고 승인 검사도 다시 실행합니다.

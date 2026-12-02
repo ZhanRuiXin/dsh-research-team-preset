@@ -210,6 +210,8 @@ Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when 
 User:  accept -> research_worklog op=update with by="user" (agents can never do that)
 ```
 
+每個內部步驟都必須用一個已存在的 gated 工作項作為 `parent`；gated 工作項是頂層交付物，不能帶父項，因此層級最多一層。已有但父項缺失或非法的內部工作項，必須先補上合法父項或轉為 gated，才能再次寫入。
+
 ## Git 工作流程
 
 

@@ -401,6 +401,45 @@ export function upsertItem(root, input = {}) {
     return { error: `status must be one of ${ITEM_STATUSES.join(', ')}` }
   }
   const guardKind = input.kind ?? previous?.kind ?? (/^t-/.test(id) ? 'gated' : 'internal')
+  if (!ITEM_KINDS.includes(guardKind)) {
+    return { error: `kind must be one of ${ITEM_KINDS.join(', ')}` }
+  }
+  const parent = short(input.parent === undefined ? previous?.parent : input.parent, 64)
+  if (parent !== '' && validItemId(parent) === undefined) {
+    return { error: 'parent must be a valid work item id' }
+  }
+  if (parent === id) {
+    return { error: `"${id}" cannot be its own parent` }
+  }
+  if (guardKind === 'gated' && parent !== '') {
+    return { error: `"${id}" is gated and cannot have a parent; it is a top-level deliverable` }
+  }
+  if (guardKind === 'internal' && parent === '') {
+    return {
+      error:
+        `an internal step needs a gated parent: pass parent=<gated item id>, or create it with kind=gated for a standalone deliverable`
+    }
+  }
+  if (parent !== '') {
+    const parentItem = readItem(root, parent)
+    if (parentItem === undefined) {
+      return { error: `no work item "${parent}" to serve as the gated parent of "${id}"` }
+    }
+    if (parentItem.kind !== 'gated') {
+      return { error: `"${parent}" is internal; an internal step can only serve a gated item` }
+    }
+    if (parentItem.parent !== '') {
+      return { error: `"${parent}" is itself a step; a work item hierarchy is at most one level` }
+    }
+  }
+  if (previous !== undefined && previous.kind === 'gated' && guardKind !== 'gated') {
+    const steps = listItems(root).filter((entry) => entry.parent === id)
+    if (steps.length > 0) {
+      return {
+        error: `"${id}" has ${steps.length} step${steps.length === 1 ? '' : 's'}; only a gated item can hold steps`
+      }
+    }
+  }
   if (input.status === 'done' && guardKind === 'gated' && input.by !== 'user') {
     return {
       error:

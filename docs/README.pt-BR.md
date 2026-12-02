@@ -209,6 +209,8 @@ Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when 
 User:  accept -> research_worklog op=update with by="user" (agents can never do that)
 ```
 
+Todo passo interno precisa nomear como `parent` um item gated existente; um item gated é de nível superior e não pode ter parent, então a hierarquia tem no máximo um nível. Um item interno existente cujo parent está ausente ou inválido precisa ser reparado (adicionar um parent ou convertê-lo em gated) antes de poder ser gravado novamente.
+
 ## Fluxo de trabalho com Git
 
 Mudanças destrutivas ou de risco acontecem em uma branch nomeada pela etapa, por exemplo `task/<title>+<id>` (o cartão para o trabalho com gate, a tarefa de equipe para o trabalho interno), em vez de editar a branch padrão. O cartão ou a tarefa de equipe registra os commits base e head, e o reviewer lê `git diff <base>..<head>` como base da revisão de código e executa novamente as verificações de aceitação.

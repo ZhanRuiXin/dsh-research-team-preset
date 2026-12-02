@@ -25,9 +25,10 @@ function run(root, id, value) {
 test('the reminder lists open items, live cards and unfinished runs', () => {
   const root = project()
   writePlan(root, { objective: 'Ship the calibration study', milestone: 'pilot' })
-  upsertItem(root, { id: 'fix-bug', title: 'Fix the loader', status: 'in_progress', owner: 'builder', kind: 'internal' })
-  upsertItem(root, { id: 'blocked-run', title: 'Run the sweep', status: 'blocked', blocked: 'waiting on data', owner: 'runner' })
-  upsertItem(root, { id: 'finished', title: 'Old thing', status: 'done' })
+  upsertItem(root, { id: 'fix-bug', title: 'Fix the loader', status: 'in_progress', owner: 'builder', kind: 'gated' })
+  upsertItem(root, { id: 'blocked-run', title: 'Run the sweep', status: 'blocked', blocked: 'waiting on data', owner: 'runner', kind: 'gated' })
+  upsertItem(root, { id: 't-old', title: 'Old gate', status: 'todo', kind: 'gated' })
+  upsertItem(root, { id: 'finished', title: 'Old thing', status: 'done', kind: 'internal', parent: 't-old' })
   card(root, 'm1.json', { id: 'm1', title: 'Method overview', group: '方法', version: 3, archived: false })
   card(root, 'm2.json', { id: 'm2', title: 'Retired', group: '方法', version: 1, archived: true })
   run(root, 'run-a', { state: 'running' })
@@ -54,8 +55,8 @@ test('the reminder marks a step as inside its parent', () => {
 
 test('the reminder names unowned and Lead-owned items as delegation gaps', () => {
   const root = project()
-  upsertItem(root, { id: 'idle-step', title: 'Read the draft', status: 'todo' })
-  upsertItem(root, { id: 'lead-step', title: 'Integrate results', status: 'in_progress', owner: 'lead' })
+  upsertItem(root, { id: 'idle-step', title: 'Read the draft', status: 'todo', kind: 'gated' })
+  upsertItem(root, { id: 'lead-step', title: 'Integrate results', status: 'in_progress', owner: 'lead', kind: 'gated' })
   const text = buildReminder(root)
   assert.match(text, /Unowned or Lead-owned open items \(2\)/)
   assert.match(text, /idle-step \(todo, unowned\)/)
@@ -107,7 +108,7 @@ test('the context follows the Host working directory and the 0.2.3 session shape
 
 test('advisor mode names the blocked items that need the advisor', () => {
   const root = project()
-  upsertItem(root, { id: 'b-1', title: 'Blocked work', status: 'blocked', blocked: 'waiting on GPUs' })
+  upsertItem(root, { id: 'b-1', title: 'Blocked work', status: 'blocked', blocked: 'waiting on GPUs', kind: 'gated' })
   assert.doesNotMatch(buildReminder(root), /Blocked items the advisor decides/)
   writeWorklogSettings(root, { blockedMode: 'advisor' })
   const text = buildReminder(root)

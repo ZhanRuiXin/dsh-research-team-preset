@@ -418,9 +418,10 @@ test('architecture cards keep the group the project defines', () => {
 test('the panel summarises work items and counts the finished ones', () => {
   const root = makeRoot()
   writePlan(root, { objective: 'test objective', milestone: 'M1', next: 'write the panel' })
-  upsertItem(root, { id: 'alpha', title: 'Alpha', owner: 'lead', status: 'in_progress', next: 'do alpha' })
-  upsertItem(root, { id: 'beta', title: 'Beta', owner: 'builder', status: 'blocked', blocked: 'waiting for the data sample' })
-  upsertItem(root, { id: 'gamma', title: 'Gamma', owner: 'lead', status: 'done', by: 'user' })
+  upsertItem(root, { id: 'alpha', title: 'Alpha', owner: 'lead', status: 'in_progress', next: 'do alpha', kind: 'gated' })
+  upsertItem(root, { id: 'beta', title: 'Beta', owner: 'builder', status: 'blocked', blocked: 'waiting for the data sample', kind: 'gated' })
+  upsertItem(root, { id: 'gamma', title: 'Gamma', owner: 'lead', status: 'in_review', kind: 'gated' })
+  upsertItem(root, { id: 'gamma', status: 'done', by: 'user' })
   upsertItem(root, { id: 'alpha-step', title: 'Alpha step', kind: 'internal', parent: 'alpha', status: 'in_progress' })
 
   const state = buildPanelState(root)
@@ -447,6 +448,7 @@ test('deliverables resolve to openable files and http links', () => {
     title: 'E2 report',
     owner: 'writer',
     status: 'todo',
+    kind: 'gated',
     deliverables: [
       { label: 'E2 report', path: 'reports/e2.md' },
       { label: 'Missing', path: 'reports/missing.md' },

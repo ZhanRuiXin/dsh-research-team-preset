@@ -73,7 +73,7 @@ test('worklog results survive the host JSON rule, including internal steps', () 
   upsertItem(root, { id: 'gated-1', title: 'Gated item', kind: 'gated' })
   upsertItem(root, { id: 'step-1', title: 'Internal step', kind: 'internal', parent: 'gated-1' })
   const results = {
-    createdInternal: upsertItem(root, { id: 'step-2', title: 'Another step', kind: 'internal' }),
+    createdInternal: upsertItem(root, { id: 'step-2', title: 'Another step', kind: 'internal', parent: 'gated-1' }),
     updatedInternal: upsertItem(root, { id: 'step-1', status: 'in_progress', next: 'do it' }),
     updatedGated: upsertItem(root, { id: 'gated-1', status: 'in_progress' }),
     internalView: worklogItem(root, 'step-1'),
@@ -122,7 +122,8 @@ test('research_state renders a step parent and finished experiments', () => {
 
 test('panel, architecture, experiment and literature payloads survive the host JSON rule', () => {
   const root = tempRoot()
-  upsertItem(root, { id: 'step-1', title: 'Step', kind: 'internal' })
+  upsertItem(root, { id: 't-payload', title: 'Payload gate', kind: 'gated' })
+  upsertItem(root, { id: 'step-1', title: 'Step', kind: 'internal', parent: 't-payload' })
   const saved = saveArchitectureCard(root, {
     id: 'card-1',
     title: 'Flow',

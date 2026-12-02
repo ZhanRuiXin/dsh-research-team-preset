@@ -209,6 +209,8 @@ Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when 
 User:  accept -> research_worklog op=update with by="user" (agents can never do that)
 ```
 
+Chaque étape interne doit nommer comme `parent` un élément gated existant ; un élément gated est de premier niveau et ne peut pas avoir de parent, donc la hiérarchie compte au plus un niveau. Un élément interne existant dont le parent manque ou est invalide doit être réparé (ajouter un parent ou le convertir en gated) avant de pouvoir être réécrit.
+
 ## Flux Git
 
 Les changements destructifs ou risqués se font sur une branche nommée d'après l'étape, par exemple `task/<title>+<id>` (la carte pour le travail à porte, la tâche d'équipe pour le travail interne), plutôt que sur la branche par défaut. La carte ou la tâche d'équipe enregistre les commits de base et de tête, et le reviewer lit `git diff <base>..<head>` comme base de la revue de code et relance les vérifications d'acceptation.

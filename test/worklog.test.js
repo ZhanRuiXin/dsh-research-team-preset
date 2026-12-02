@@ -66,14 +66,14 @@ test('an item moves through todo, claim and gate with generated views', (t) => {
 
 test('claim refuses to take over another owner', (t) => {
   const dir = project(t)
-  upsertItem(dir, { id: 'task-1', title: 'step', owner: 'data', status: 'in_progress' })
+  upsertItem(dir, { id: 'task-1', title: 'step', owner: 'data', status: 'in_progress', kind: 'gated' })
   const result = claimItem(dir, { id: 'task-1', owner: 'builder' })
   assert.match(result.error, /owned by data/)
 })
 
 test('claim refuses a todo item that is already assigned to another owner', (t) => {
   const dir = project(t)
-  upsertItem(dir, { id: 'task-todo', title: 'assigned but not started', owner: 'builder' })
+  upsertItem(dir, { id: 'task-todo', title: 'assigned but not started', owner: 'builder', kind: 'gated' })
   const result = claimItem(dir, { id: 'task-todo', owner: 'data' })
   assert.match(result.error, /owned by builder/)
   assert.equal(result.error.includes('todo'), true)
@@ -93,19 +93,19 @@ test('claiming a step starts its still-todo parent', (t) => {
 
 test('the Lead can claim only its own integration work, never a specialist item', (t) => {
   const dir = project(t)
-  upsertItem(dir, { id: 'integration', title: 'assemble the report' })
+  upsertItem(dir, { id: 'integration', title: 'assemble the report', kind: 'gated' })
   const claimed = claimItem(dir, { id: 'integration', owner: 'lead', actor: 'lead' })
   assert.equal(claimed.error, undefined)
   assert.equal(claimed.item.status, 'in_progress')
 
-  upsertItem(dir, { id: 'build', title: 'fix the runner', owner: 'builder' })
+  upsertItem(dir, { id: 'build', title: 'fix the runner', owner: 'builder', kind: 'gated' })
   const byRole = claimItem(dir, { id: 'build', owner: 'builder', actor: 'lead' })
   assert.match(byRole.error, /Lead may only claim/)
 
   const asOwner = claimItem(dir, { id: 'build', owner: 'data', actor: 'lead' })
   assert.match(asOwner.error, /owned by builder/)
 
-  const unowned = upsertItem(dir, { id: 'unowned', title: 'needs an owner' })
+  const unowned = upsertItem(dir, { id: 'unowned', title: 'needs an owner', kind: 'gated' })
   const asBuilder = claimItem(dir, { id: 'unowned', owner: 'builder', actor: 'lead' })
   assert.match(asBuilder.error, /Lead may only claim/)
   assert.equal(unowned.item.owner, '')
@@ -125,11 +125,11 @@ test('a gated item is accepted by the user only, and unknown statuses are reject
 
 test('canceled is the owner\'s call and can carry a reason', (t) => {
   const dir = project(t)
-  upsertItem(dir, { id: 'task-7', title: 'probe', status: 'in_progress' })
+  upsertItem(dir, { id: 'task-7', title: 'probe', status: 'in_progress', kind: 'gated' })
   const canceled = upsertItem(dir, { id: 'task-7', status: 'canceled', reason: 'superseded by task-8' })
   assert.equal(canceled.item.status, 'canceled')
   assert.equal(canceled.item.reason, 'superseded by task-8')
-  upsertItem(dir, { id: 'task-8', title: 'probe two', status: 'in_progress' })
+  upsertItem(dir, { id: 'task-8', title: 'probe two', status: 'in_progress', kind: 'gated' })
   const dropped = upsertItem(dir, { id: 'task-8', status: 'canceled' })
   assert.equal(dropped.item.status, 'canceled')
   assert.equal(dropped.item.reason, '')
@@ -137,13 +137,27 @@ test('canceled is the owner\'s call and can carry a reason', (t) => {
 
 test('the panel does not accept an internal step', (t) => {
   const dir = project(t)
-  upsertItem(dir, { id: 's1', title: 'Load the sample', kind: 'internal', status: 'in_progress' })
-  const review = upsertItem(dir, { id: 's1', title: 'Load the sample', kind: 'internal', status: 'in_review' })
+  upsertItem(dir, { id: 't-panel-step', title: 'Load data', kind: 'gated', status: 'in_progress' })
+  upsertItem(dir, {
+    id: 's1',
+    title: 'Load the sample',
+    kind: 'internal',
+    parent: 't-panel-step',
+    status: 'in_progress'
+  })
+  const review = upsertItem(dir, { id: 's1', title: 'Load the sample', kind: 'internal', parent: 't-panel-step', status: 'in_review' })
   assert.equal(review.error, undefined)
   const refused = decideItem(dir, { id: 's1', decision: 'accept' })
-  assert.match(refused.error, /internal step/)
+  assert.match(refused.error, /step inside "t-panel-step"/)
   assert.equal(readItem(dir, 's1').status, 'in_review')
-  const closed = upsertItem(dir, { id: 's1', title: 'Load the sample', kind: 'internal', status: 'done', by: 'data' })
+  const closed = upsertItem(dir, {
+    id: 's1',
+    title: 'Load the sample',
+    kind: 'internal',
+    parent: 't-panel-step',
+    status: 'done',
+    by: 'data'
+  })
   assert.equal(closed.item.status, 'done')
 })
 
@@ -164,8 +178,8 @@ test('an item does not enter review while its steps are open', (t) => {
 test('a step inside an item is accepted with its parent, not on its own', (t) => {
   const dir = project(t)
   upsertItem(dir, { id: 't-parent', title: 'Parent', status: 'in_progress' })
-  upsertItem(dir, { id: 'child-1', title: 'A step', kind: 'gated', parent: 't-parent', status: 'in_progress' })
-  upsertItem(dir, { id: 'child-1', title: 'A step', kind: 'gated', parent: 't-parent', status: 'in_review' })
+  upsertItem(dir, { id: 'child-1', title: 'A step', kind: 'internal', parent: 't-parent', status: 'in_progress' })
+  upsertItem(dir, { id: 'child-1', title: 'A step', kind: 'internal', parent: 't-parent', status: 'in_review' })
   const refused = decideItem(dir, { id: 'child-1', decision: 'accept' })
   assert.match(refused.error, /step inside "t-parent"/)
   assert.equal(readItem(dir, 'child-1').status, 'in_review')
@@ -173,7 +187,8 @@ test('a step inside an item is accepted with its parent, not on its own', (t) =>
 
 test('an internal step closes itself with done', (t) => {
   const dir = project(t)
-  upsertItem(dir, { id: 'task-2', title: 'step', status: 'in_progress' })
+  upsertItem(dir, { id: 't-step-parent', title: 'Parent gate', kind: 'gated', status: 'in_progress' })
+  upsertItem(dir, { id: 'task-2', title: 'step', kind: 'internal', parent: 't-step-parent', status: 'in_progress' })
   const review = upsertItem(dir, { id: 'task-2', status: 'in_review' })
   assert.equal(review.item.status, 'in_review')
   const closed = upsertItem(dir, { id: 'task-2', status: 'done' })
@@ -183,7 +198,8 @@ test('an internal step closes itself with done', (t) => {
 
 test('status moves follow the transition table and leave a history', (t) => {
   const dir = project(t)
-  upsertItem(dir, { id: 'task-5', title: 'step' })
+  upsertItem(dir, { id: 't-task5-parent', title: 'Parent gate', kind: 'gated' })
+  upsertItem(dir, { id: 'task-5', title: 'step', kind: 'internal', parent: 't-task5-parent' })
   assert.match(upsertItem(dir, { id: 'task-5', status: 'blocked' }).error, /blocked needs a reason/)
   const blocked = upsertItem(dir, { id: 'task-5', status: 'blocked', blocked: 'waiting for the data sample' })
   assert.equal(blocked.item.status, 'blocked')
@@ -239,8 +255,8 @@ test('design records keep their machine fields and create the document once', (t
 
 test('items list in status order and legacy rows are readable without JSON', (t) => {
   const dir = project(t)
-  upsertItem(dir, { id: 'task-3', title: 'todo one' })
-  upsertItem(dir, { id: 'task-4', title: 'running one', owner: 'lead', status: 'in_progress' })
+  upsertItem(dir, { id: 'task-3', title: 'todo one', kind: 'gated' })
+  upsertItem(dir, { id: 'task-4', title: 'running one', owner: 'lead', status: 'in_progress', kind: 'gated' })
   const ids = listItems(dir).map((item) => item.id)
   assert.deepEqual(ids, ['task-4', 'task-3'])
 
@@ -297,6 +313,61 @@ test('an internal step keeps the gated item it serves as parent', (t) => {
   assert.equal(listed.parent, 't-alpha')
 })
 
+test('an internal step needs an existing gated parent', (t) => {
+  const dir = project(t)
+  assert.match(upsertItem(dir, { id: 's-bad-kind', title: 'Bad kind', kind: 'step' }).error, /kind must be one of/)
+  assert.match(upsertItem(dir, { id: 's-orphan', title: 'Orphan step' }).error, /needs a gated parent/)
+  assert.match(
+    upsertItem(dir, { id: 's-missing', title: 'Missing parent', parent: 't-missing' }).error,
+    /no work item "t-missing"/
+  )
+  upsertItem(dir, { id: 't-parent', title: 'Parent gate', kind: 'gated' })
+  const first = upsertItem(dir, { id: 's-one', title: 'First step', parent: 't-parent' })
+  assert.equal(first.error, undefined)
+  assert.equal(first.item.parent, 't-parent')
+  assert.match(
+    upsertItem(dir, { id: 's-two', title: 'Second step', parent: 's-one' }).error,
+    /"s-one" is internal/
+  )
+})
+
+test('a gated item cannot take a parent and no item can be its own parent', (t) => {
+  const dir = project(t)
+  upsertItem(dir, { id: 't-top', title: 'Top gate', kind: 'gated' })
+  assert.match(
+    upsertItem(dir, { id: 't-child', title: 'Gated child', kind: 'gated', parent: 't-top' }).error,
+    /is gated and cannot have a parent/
+  )
+  assert.match(
+    upsertItem(dir, { id: 's-self', title: 'Self parent', parent: 's-self' }).error,
+    /cannot be its own parent/
+  )
+})
+
+test('legacy two-level parents are refused and a gated item with steps stays gated', (t) => {
+  const dir = project(t)
+  upsertItem(dir, { id: 't-top', title: 'Top gate', kind: 'gated' })
+  const items = path.join(dir, '.research', 'worklog', 'items')
+  fs.mkdirSync(items, { recursive: true })
+  fs.writeFileSync(
+    path.join(items, 't-two-level.json'),
+    JSON.stringify({ id: 't-two-level', title: 'Legacy nested gate', kind: 'gated', parent: 't-top', status: 'todo' }),
+    'utf8'
+  )
+  assert.match(
+    upsertItem(dir, { id: 's-legacy-child', title: 'Child', parent: 't-two-level' }).error,
+    /is itself a step/
+  )
+
+  upsertItem(dir, { id: 't-holder', title: 'Holder gate', kind: 'gated' })
+  upsertItem(dir, { id: 't-other', title: 'Other gate', kind: 'gated' })
+  upsertItem(dir, { id: 's-held', title: 'Held step', parent: 't-holder' })
+  assert.match(
+    upsertItem(dir, { id: 't-holder', kind: 'internal', parent: 't-other' }).error,
+    /has 1 step/
+  )
+})
+
 test('an item keeps its deliverables and drops empty entries', (t) => {
   const dir = project(t)
   upsertItem(dir, {
@@ -319,14 +390,14 @@ test('an item keeps its deliverables and drops empty entries', (t) => {
 test('advisor mode sends new blockers to the advisor and leaves old ones alone', (t) => {
   const dir = project(t)
   assert.deepEqual(readWorklogSettings(dir), { blockedMode: 'human' })
-  assert.equal(upsertItem(dir, { id: 'a-1', title: 'First', status: 'blocked', blocked: 'waiting' }).item.status, 'blocked')
+  assert.equal(upsertItem(dir, { id: 'a-1', title: 'First', status: 'blocked', blocked: 'waiting', kind: 'gated' }).item.status, 'blocked')
   assert.deepEqual(writeWorklogSettings(dir, { blockedMode: 'advisor' }), { blockedMode: 'advisor' })
   assert.deepEqual(readWorklogSettings(dir), { blockedMode: 'advisor' })
-  const refused = upsertItem(dir, { id: 'b-2', title: 'Second', status: 'blocked', blocked: 'waiting' })
+  const refused = upsertItem(dir, { id: 'b-2', title: 'Second', status: 'blocked', blocked: 'waiting', kind: 'gated' })
   assert.match(refused.error, /blocked decisions go to the advisor/)
   const kept = upsertItem(dir, { id: 'a-1', title: 'First (edited)' })
   assert.equal(kept.item.title, 'First (edited)')
   assert.equal(kept.item.status, 'blocked')
   writeWorklogSettings(dir, { blockedMode: 'human' })
-  assert.equal(upsertItem(dir, { id: 'b-2', title: 'Second', status: 'blocked', blocked: 'waiting' }).item.status, 'blocked')
+  assert.equal(upsertItem(dir, { id: 'b-2', title: 'Second', status: 'blocked', blocked: 'waiting', kind: 'gated' }).item.status, 'blocked')
 })

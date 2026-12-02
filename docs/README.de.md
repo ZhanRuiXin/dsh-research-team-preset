@@ -209,6 +209,8 @@ Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when 
 User:  accept -> research_worklog op=update with by="user" (agents can never do that)
 ```
 
+Jeder interne Schritt muss ein vorhandenes gated-Arbeitselement als `parent` nennen; ein gated-Element ist eine oberste Lieferung und darf keinen parent haben, daher ist die Hierarchie höchstens eine Ebene tief. Ein vorhandenes internes Element ohne gültigen gated-parent muss repariert werden – parent ergänzen oder in gated umwandeln –, bevor es wieder geschrieben werden kann.
+
 ## Git-Workflow
 
 Destruktive oder riskante Änderungen laufen auf einem nach dem Schritt benannten Branch, etwa `task/<title>+<id>` (die Karte für Gate-Arbeit, der Team-Task für interne Arbeit), statt den Standardbranch direkt zu bearbeiten. Die Karte oder der Team-Task hält Base- und Head-Commit fest, und der Reviewer liest `git diff <base>..<head>` als Grundlage der Codeprüfung und führt die Abnahmeprüfungen erneut aus.

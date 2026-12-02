@@ -209,6 +209,8 @@ Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when 
 User:  accept -> research_worklog op=update with by="user" (agents can never do that)
 ```
 
+يجب أن يسمّى كل خطوة داخلية عنصر عمل gated موجودًا باعتباره `parent`؛ وعنصر gated هو تسليم من المستوى الأعلى ولا يمكن أن يحمل parent، لذا يبقى التسلسل على مستوى واحد. أي عنصر داخلي موجود بلا parent صالح يجب إصلاحه بإضافة parent أو تحويله إلى gated قبل أن يُكتب مرة أخرى.
+
 ## سير عمل Git
 
 تُنفَّذ التغييرات المدمِّرة أو عالية المخاطر على فرع يحمل اسم الخطوة، مثل `task/<title>+<id>` (البطاقة للعمل المرتبط ببوابة، ومهمة الفريق للعمل الداخلي)، بدلًا من تعديل الفرع الافتراضي مباشرة. وتسجّل البطاقة أو مهمة الفريق كوميتَي base وhead، ويقرأ reviewer ناتج `git diff <base>..<head>` أساسًا لمراجعة الشيفرة، ويعيد تشغيل فحوص القبول أيضًا.

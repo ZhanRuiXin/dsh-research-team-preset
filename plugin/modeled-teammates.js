@@ -30,7 +30,7 @@ import { rememberRole } from './role-context.js'
 
 /** The eight roles a teammate may play; the root agent is the Lead. */
 const TEAMMATE_ROLES = ROLES.filter((role) => role !== 'lead')
-import { ensureTeamMode } from './index.js'
+import { ensureTeamMode, legacyTeamMembers, readTeamMembers } from './index.js'
 import { readRouteTable } from './settings-file.js'
 
 export const name = 'research-modeled-teammates'
@@ -61,29 +61,87 @@ function teammateSlug(value) {
 }
 
 /**
+ * Resolve the project root that owns the team ledger. The workspace registry
+ * wins over the raw cwd so a teammate spawned from a subdirectory still lands
+ * in the one `.research/team/members.jsonl` the panel reads.
+ */
+async function projectRootOf(ctx, agent) {
+  const cwd = agent?.session?.header?.cwd
+  if (typeof cwd !== 'string' || cwd === '') return undefined
+  let root = cwd
+  try {
+    const workspace = await ctx.workspaceRegistry?.resolveByPath?.(cwd)
+    if (workspace !== undefined && typeof workspace?.path === 'string' && workspace.path !== '') root = workspace.path
+  } catch {}
+  return root
+}
+
+/**
+ * Append one ledger row. `members.jsonl` is append-only by design; the panel
+ * reads the last row it sees for an id, so an `archived` row retires a member
+ * without deleting its earlier record.
+ */
+function appendMemberRow(root, row) {
+  if (typeof root !== 'string' || root === '') return false
+  try {
+    const dir = path.join(root, '.research', 'team')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.appendFileSync(path.join(dir, 'members.jsonl'), JSON.stringify(row) + '\n')
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
  * Record a teammate the preset started, so the panel can tell its own team
  * apart from subagents other plugins create under the same Lead.
  */
 async function rememberTeammate(ctx, agent, sessionId, name, role) {
   if (typeof sessionId !== 'string' || sessionId === '') return
+  const root = await projectRootOf(ctx, agent)
+  if (root === undefined) return
+  appendMemberRow(root, {
+    id: sessionId,
+    name: typeof name === 'string' ? name : '',
+    at: new Date().toISOString(),
+    ...(typeof role === 'string' && role !== '' && role !== 'member' ? { role } : {})
+  })
+}
+
+/**
+ * The host's durable archive state for one session. `undefined` means this
+ * build does not expose the archive set, so the preset ledger is authoritative.
+ */
+function hostArchiveState(ctx, sessionId) {
   try {
-    const cwd = agent?.session?.header?.cwd
-    if (typeof cwd !== 'string' || cwd === '') return
-    let root = cwd
-    try {
-      const workspace = await ctx.workspaceRegistry?.resolveByPath?.(cwd)
-      if (workspace !== undefined && typeof workspace?.path === 'string' && workspace.path !== '') root = workspace.path
-    } catch {}
-    const dir = path.join(root, '.research', 'team')
-    fs.mkdirSync(dir, { recursive: true })
-    const row = {
-      id: sessionId,
-      name: typeof name === 'string' ? name : '',
-      at: new Date().toISOString(),
-      ...(typeof role === 'string' && role !== '' && role !== 'member' ? { role } : {})
-    }
-    fs.appendFileSync(path.join(dir, 'members.jsonl'), JSON.stringify(row) + '\n')
-  } catch {}
+    const ids = ctx.workspaceRegistry?.archivedSessionIds
+    if (Array.isArray(ids) === false) return undefined
+    return ids.includes(sessionId)
+  } catch {
+    return undefined
+  }
+}
+
+/** Whether the host's durable archive set holds this session. */
+function hostArchived(ctx, sessionId) {
+  return hostArchiveState(ctx, sessionId) === true
+}
+
+/**
+ * The name a replacement takes. DSH reserves a child name for the life of its
+ * creator's session and records no removal, so the old name cannot be reused
+ * even after the member is archived. The role stays the member's role; the
+ * alias only makes the new child addressable.
+ */
+function replacementName(role, used) {
+  const taken = used instanceof Set ? used : new Set()
+  const base = String(role).slice(0, 28)
+  for (let n = 2; n < 100; n += 1) {
+    const candidate = `${base}-${n}`
+    if (taken.has(candidate) === false) return candidate
+  }
+  throw new Error(`no free replacement name remains for role "${role}"`)
 }
 
 
@@ -374,6 +432,246 @@ function render(value) {
   return [{ type: 'text', text: parts.join('\n') }]
 }
 
+/** Stop one live teammate without failing the archive if it is already idle. */
+function interruptTarget(ctx, agent, sessionId, warnings) {
+  if (typeof ctx.subagents?.interrupt !== 'function') return
+  try {
+    ctx.subagents.interrupt(sessionId, { kind: 'ancestor', agent })
+  } catch (error) {
+    warnings.push(`could not interrupt "${sessionId}" before archiving it: ${messageFrom(error)}`)
+  }
+}
+
+/**
+ * Resolve one direct teammate. Nested children belong to their owning member
+ * and are not team members, so they are refused instead of silently archived.
+ */
+async function resolveTeamMember(ctx, agent, reference, signal) {
+  const wanted = typeof reference === 'string' ? reference.trim() : ''
+  if (wanted === '') throw new Error('member is required for archive, restore and reset')
+  const service = ctx.subagents
+  if (service === undefined || typeof service.rootOf !== 'function' || typeof service.listDescendants !== 'function') {
+    throw new Error('the subagent service is unavailable, so the team roster cannot be read')
+  }
+  const rootAgent = service.rootOf(agent) ?? agent
+  const entries = await service.listDescendants(rootAgent.id, signal)
+  const all = Array.isArray(entries) ? entries : []
+  if (wanted === 'lead' || wanted === rootAgent.id || wanted === agent.id) {
+    throw new Error('the Lead is not a teammate; archive or reset a member of the team instead')
+  }
+  const byId = all.find((entry) => entry?.id === wanted)
+  const byPath = all.find((entry) => entry?.path === wanted)
+  const entry = byId ?? byPath
+  if (entry === undefined) {
+    throw new Error(`no teammate named "${wanted}" is recorded under this Lead; call list_agents for the current team`)
+  }
+  const path = typeof entry.path === 'string' ? entry.path : ''
+  const root = await projectRootOf(ctx, agent)
+  const tracked = root === undefined ? new Map() : readTeamMembers(root)
+  const record = tracked.get(entry.id)
+  const legacy = typeof ctx.sessionQuery?.observeSession === 'function'
+    ? await legacyTeamMembers(ctx, rootAgent.id)
+    : new Map()
+  const historical = legacy.get(entry.id)
+  // A nested child has a slash in its path and is scoped to its own member.
+  // Membership needs a record from this preset's ledger or the old session
+  // team log; an arbitrary child another plugin created is not a teammate.
+  if (path.includes('/')) {
+    throw new Error(`"${wanted}" is not a direct teammate; a member's own subagent belongs to that member`)
+  }
+  if (record === undefined && historical === undefined) {
+    throw new Error(`"${wanted}" is not a Research Team member; list_agents shows the team this preset created`)
+  }
+  const name = path !== '' ? path : historical?.name ?? record?.name ?? entry.id
+  const role = (record?.role || matchRoleName(name))
+  if (role === undefined) {
+    throw new Error(`"${wanted}" is not a Research Team member; list_agents shows the team this preset created`)
+  }
+  const host = hostArchiveState(ctx, entry.id)
+  const archived = host === true || (host === undefined && record?.archived === true)
+  let status = archived ? 'archived' : 'inactive'
+  try {
+    const live = ctx.agents?.get?.(entry.id)
+    if (archived === false && live?.status === 'running') status = 'running'
+  } catch {}
+  return {
+    id: entry.id,
+    name,
+    role,
+    archived,
+    status,
+    path,
+    record,
+    root,
+    tracked,
+    entries: all,
+    rootAgent
+  }
+}
+
+function memberSummary(member) {
+  return {
+    id: member.id,
+    name: member.name,
+    role: member.role ?? '',
+    status: member.status,
+    archived: member.archived === true
+  }
+}
+
+function appendArchiveRecord(member, archived, extra, warnings) {
+  if (member.root === undefined) {
+    warnings.push('the project root could not be resolved; the archive is durable in the host but the panel ledger was not updated')
+    return
+  }
+  const at = new Date().toISOString()
+  const wrote = appendMemberRow(member.root, {
+    id: member.id,
+    name: member.name,
+    role: typeof member.role === 'string' ? member.role : '',
+    at,
+    archived: archived === true,
+    ...(archived === true ? { archivedAt: at } : {}),
+    ...(extra ?? {})
+  })
+  if (wrote === false) warnings.push('the project ledger could not be updated; the panel may still list this member')
+}
+
+async function archiveMember(ctx, agent, member, reason, warnings) {
+  if (member.archived === true) {
+    appendArchiveRecord(member, true, { already: true, ...(reason === undefined ? {} : { reason }) }, warnings)
+    return { applied: false, already: true }
+  }
+  const registry = ctx.workspaceRegistry
+  if (registry === undefined || typeof registry.archiveSession !== 'function') {
+    throw new Error('this DSH build does not expose workspaceRegistry.archiveSession; use interrupt_agent to stop the member, or archive the whole session')
+  }
+  interruptTarget(ctx, agent, member.id, warnings)
+  await registry.archiveSession(member.id, { stopActivity: true })
+  appendArchiveRecord(member, true, reason === undefined ? {} : { reason }, warnings)
+  member.archived = true
+  member.status = 'archived'
+  return { applied: true, already: false }
+}
+
+async function restoreMember(ctx, member, warnings) {
+  const registry = ctx.workspaceRegistry
+  if (registry === undefined || typeof registry.unarchiveSession !== 'function') {
+    throw new Error('this DSH build does not expose workspaceRegistry.unarchiveSession')
+  }
+  const wasArchived = member.archived === true
+  await registry.unarchiveSession(member.id)
+  appendArchiveRecord(member, false, {}, warnings)
+  member.archived = false
+  member.status = 'inactive'
+  return { applied: true, wasArchived }
+}
+
+async function listTeamMembers(ctx, agent, signal) {
+  const service = ctx.subagents
+  if (service === undefined || typeof service.rootOf !== 'function' || typeof service.listDescendants !== 'function') {
+    throw new Error('the subagent service is unavailable, so the team roster cannot be read')
+  }
+  const rootAgent = service.rootOf(agent) ?? agent
+  const entries = await service.listDescendants(rootAgent.id, signal)
+  const all = Array.isArray(entries) ? entries : []
+  const root = await projectRootOf(ctx, agent)
+  const tracked = root === undefined ? new Map() : readTeamMembers(root)
+  const legacy = typeof ctx.sessionQuery?.observeSession === 'function'
+    ? await legacyTeamMembers(ctx, rootAgent.id)
+    : new Map()
+  const active = []
+  const archived = []
+  const seen = new Set()
+  for (const entry of all) {
+    if (entry === null || typeof entry !== 'object') continue
+    if (entry.kind === 'diagnostic' || entry.mode !== 'continuable') continue
+    if (typeof entry.id !== 'string' || entry.id === '' || seen.has(entry.id)) continue
+    const path = typeof entry.path === 'string' ? entry.path : ''
+    const record = tracked.get(entry.id)
+    const historical = legacy.get(entry.id)
+    if (path.includes('/')) continue
+    const name = path !== '' ? path : historical?.name ?? record?.name ?? entry.id
+    const role = (record?.role || matchRoleName(name))
+    if (record === undefined && historical === undefined) continue
+    if (role === undefined) continue
+    seen.add(entry.id)
+    const host = hostArchiveState(ctx, entry.id)
+    const isArchived = host === true || (host === undefined && record?.archived === true)
+    let status = isArchived ? 'archived' : 'inactive'
+    try {
+      const live = ctx.agents?.get?.(entry.id)
+      if (isArchived === false && live?.status === 'running') status = 'running'
+    } catch {}
+    const row = {
+      id: entry.id,
+      name,
+      role: role ?? '',
+      status,
+      archived: isArchived,
+      ...(record?.archivedAt === undefined ? {} : { archivedAt: record.archivedAt }),
+      ...(record?.reason === undefined ? {} : { reason: record.reason })
+    }
+    if (isArchived) archived.push(row)
+    else active.push(row)
+  }
+  for (const [id, record] of tracked) {
+    if (seen.has(id) || record.archived !== true) continue
+    seen.add(id)
+    archived.push({
+      id,
+      name: record.name,
+      role: record.role ?? '',
+      status: 'archived',
+      archived: true,
+      ...(record.archivedAt === undefined ? {} : { archivedAt: record.archivedAt }),
+      ...(record.reason === undefined ? {} : { reason: record.reason })
+    })
+  }
+  return { op: 'list', lead: { id: rootAgent.id, name: 'lead' }, active, archived }
+}
+
+function renderMember(value) {
+  if (value !== null && typeof value === 'object' && typeof value.error === 'string') {
+    return [{ type: 'text', text: value.error }]
+  }
+  const lines = []
+  if (value?.op === 'list') {
+    const active = Array.isArray(value.active) ? value.active : []
+    const archived = Array.isArray(value.archived) ? value.archived : []
+    lines.push(`Team members (${active.length} active, ${archived.length} archived)`)
+    for (const row of active) lines.push(`- ${row.name} · ${row.role || 'member'} · ${row.status}`)
+    for (const row of archived) {
+      const detail = row.reason === undefined ? '' : ` · ${row.reason}`
+      lines.push(`- ${row.name} · ${row.role || 'member'} · archived${detail}`)
+    }
+    if (active.length === 0 && archived.length === 0) lines.push('- no teammates')
+    return [{ type: 'text', text: lines.join('\n') }]
+  }
+  const member = value?.member
+  if (member === undefined || member === null) {
+    return [{ type: 'text', text: 'Team membership changed, but the result carried no member row.' }]
+  }
+  if (value.op === 'archive') {
+    lines.push(`Archived teammate "${member.name}" (${member.id}, role ${member.role || 'member'}).`)
+    if (value.archive?.already === true) lines.push('It was already archived.')
+    lines.push('DSH reserves its name for this Lead session, so it cannot be used again; op=reset starts a fresh member of the same role, and op=restore revives this one.')
+  } else if (value.op === 'restore') {
+    lines.push(`Restored teammate "${member.name}" (${member.id}, role ${member.role || 'member'}).`)
+    lines.push('Its earlier conversation is intact; send it a new task when it should work again.')
+  } else if (value.op === 'reset') {
+    const replaced = value.replaced
+    const started = value.started
+    lines.push(`Replaced teammate "${replaced?.name ?? '?'}" with "${started?.name ?? member.name}" (role ${member.role || 'member'}).`)
+    if (replaced?.archived === true) lines.push(`The old member was archived; its name stays reserved.`)
+    lines.push(`Address the replacement as "${started?.name ?? member.name}"; its worklog owner remains "${member.role || 'the role'}".`)
+  } else {
+    lines.push(`Teammate "${member.name}" (${member.id}, role ${member.role || 'member'}) is ${member.status}.`)
+  }
+  for (const warning of Array.isArray(value.warnings) ? value.warnings : []) lines.push(`warning: ${warning}`)
+  return [{ type: 'text', text: lines.join('\n') }]
+}
+
 function renderRoutes(value) {
   const lines = []
   if (value === null || typeof value !== 'object') {
@@ -394,6 +692,79 @@ function renderRoutes(value) {
   }
   if (typeof value.error === 'string') lines.push(`note: ${value.error}`)
   return [{ type: 'text', text: lines.join('\n') }]
+}
+
+/**
+ * Start one teammate on its role route and apply its sandbox mode. Both the
+ * public spawn tool and the member-reset path use this, so a replacement gets
+ * exactly the route, prompt injection and permission envelope of a fresh spawn.
+ * The caller owns the Lead check, name policy and team-mode switch.
+ */
+async function spawnTeammate(ctx, agent, spec, exec, runtime) {
+  if (runtime.patchError !== undefined) {
+    throw new Error(`teammate creation is unavailable: ${runtime.patchError}`)
+  }
+  const role = spec.role
+  if (typeof role !== 'string' || TEAMMATE_ROLES.includes(role) === false) {
+    throw new Error(`the team is limited to the eight standard roles (${TEAMMATE_ROLES.join(', ')})`)
+  }
+  const context = spec.context === 'fork' ? 'fork' : 'fresh'
+  const explicit = spec.model === undefined ? undefined : readModel({ model: spec.model })
+  const resolved = explicit === undefined
+    ? resolveConfiguredRoute(role)
+    : { role, route: explicit, source: 'explicit' }
+  const requestedModel = resolved.route
+  const provider = context === 'fork' ? runtime.forkProvider : runtime.freshProvider
+  const signal = exec?.signal === undefined ? new AbortController().signal : exec.signal
+  const spawn = () =>
+    ctx.subagents.startActivation({
+      provider,
+      label: spec.description,
+      ...(typeof spec.name === 'string' && spec.name !== '' ? { name: spec.name } : {}),
+      prompt: [{ type: 'text', text: spec.prompt }],
+      parent: agent,
+      signal,
+      delivery: 'parent'
+    })
+  const started = requestedModel === undefined
+    ? await spawn()
+    : await modeledSpawn.run({ caller: agent, agentOptions: requestedModel }, spawn)
+  const sessionId = started !== null && typeof started === 'object'
+    ? (typeof started.childId === 'string' ? started.childId : typeof started.id === 'string' ? started.id : undefined)
+    : undefined
+  if (sessionId !== undefined) rememberRole(sessionId, role)
+  const memberName = started !== null && typeof started === 'object' && typeof started.name === 'string'
+    ? started.name
+    : spec.name
+  let live
+  if (sessionId !== undefined) {
+    try { live = ctx.agents.get(sessionId) } catch { live = undefined }
+  }
+  if (live !== undefined) rememberRole(live, role)
+  const member = {
+    id: sessionId,
+    name: memberName,
+    status: live?.status === 'running' ? 'running' : 'provisioning',
+    model: typeof live?.options?.model === 'string' ? live.options.model : requestedModel?.model
+  }
+  await rememberTeammate(ctx, agent, sessionId, memberName, resolved.role)
+  const inherited = leadModeOf(ctx, agent)
+  const permission = permissionFor(resolved.role, spec.permission, inherited)
+  const permissionResult = await applyPermission(ctx, sessionId, permission, signal, runtime.readOnlySessions)
+  let warning
+  if (requestedModel !== undefined && typeof member?.model === 'string' && member.model !== requestedModel.model) {
+    warning = `requested model ${requestedModel.model} but the child reports ${member.model}; the activation patch may be incompatible with this DSH build.`
+  }
+  return {
+    member,
+    ...(sessionId === undefined ? {} : { sessionId }),
+    permission: permissionResult,
+    ...(requestedModel === undefined ? {} : { requestedModel }),
+    ...(resolved.role === undefined ? {} : { role: resolved.role }),
+    ...(resolved.source === undefined ? {} : { routeSource: resolved.source }),
+    ...(resolved.diagnostics === undefined ? {} : { diagnostics: resolved.diagnostics }),
+    ...(warning === undefined ? {} : { warning })
+  }
 }
 
 export function apply(ctx, config = {}) {
@@ -543,61 +914,170 @@ export function apply(ctx, config = {}) {
       // this role mapping and injects the brief for the child, so the task
       // message carries only the work instead of asking the model to load a
       // skill.
-      const explicit = args.model === undefined ? undefined : readModel(args)
-      const resolved = explicit === undefined
-        ? resolveConfiguredRoute(role)
-        : { role, route: explicit, source: 'explicit' }
-      const requestedModel = resolved.route
-      const provider = context === 'fork' ? forkProvider : freshProvider
-      const signal = exec.signal === undefined ? new AbortController().signal : exec.signal
-      const spawn = () =>
-        ctx.subagents.startActivation({
-          provider,
-          label: args.description,
-          ...(slug === undefined ? {} : { name: slug }),
-          prompt: [{ type: 'text', text: args.prompt }],
-          parent: agent,
-          signal,
-          delivery: 'parent'
-        })
-      const started = requestedModel === undefined
-        ? await spawn()
-        : await modeledSpawn.run({ caller: agent, agentOptions: requestedModel }, spawn)
-      const sessionId = started !== null && typeof started === 'object'
-        ? (typeof started.childId === 'string' ? started.childId : typeof started.id === 'string' ? started.id : undefined)
-        : undefined
-      if (sessionId !== undefined) rememberRole(sessionId, role)
-      const memberName = started !== null && typeof started === 'object' && typeof started.name === 'string'
-        ? started.name
-        : slug ?? args.name
-      let live
-      if (sessionId !== undefined) {
-        try { live = ctx.agents.get(sessionId) } catch { live = undefined }
+      return spawnTeammate(ctx, agent, {
+        role,
+        name: slug,
+        description: args.description,
+        prompt: args.prompt,
+        context,
+        model: args.model,
+        permission: args.permission
+      }, exec, { patchError, freshProvider, forkProvider, readOnlySessions })
+    }
+  })
+
+  const disposeMemberTool = ctx.tools.register({
+    name: 'research_team_member',
+    description:
+      'Inspect, archive, restore or reset one teammate of the Research Team. Only the Lead can call it. DSH cannot delete a teammate: a child name is reserved in the Lead\'s subagent catalog for the life of the session, and no host API removes the catalog row. op=archive stops the member, writes it to the durable session archive, and hides it from the Research panel; the host still lists it in list_agents as inactive, and its name cannot be reused. op=reset archives the old member and starts a fresh teammate of the same role under the next free alias (builder-2, builder-3, ...) with an empty context, the role brief injected and the role route applied; address the replacement by the name the tool returns and keep its worklog owner as the role. op=restore revives an archived member with its earlier conversation, and op=list shows active and archived teammates. Use interrupt_agent to pause a running member without archiving it.',
+    parameters: {
+      type: 'object',
+      properties: {
+        op: {
+          type: 'string',
+          enum: ['list', 'archive', 'restore', 'reset'],
+          description: 'list reads the team; archive stops and freezes a member; restore revives an archived one; reset archives it and starts a fresh member of the same role under a new alias.'
+        },
+        member: {
+          type: 'string',
+          description: 'Teammate name (for example builder or builder-2) or session id. Required for archive, restore and reset.'
+        },
+        reason: {
+          type: 'string',
+          description: 'Optional one-line reason recorded with an archive or reset, so a later session can see why the member was retired.'
+        },
+        description: {
+          type: 'string',
+          description: 'Reset only: short description of the replacement responsibility.'
+        },
+        prompt: {
+          type: 'string',
+          description: 'Reset only: complete first task for the new member; the role brief is injected by the preset, so carry only the work.'
+        },
+        model: {
+          type: 'object',
+          description: 'Reset only: optional route override: { provider, model, reasoningEffort? }.',
+          properties: {
+            provider: { type: 'string' },
+            model: { type: 'string' },
+            reasoningEffort: { type: 'string' }
+          },
+          required: ['provider', 'model'],
+          additionalProperties: false
+        },
+        permission: {
+          type: 'string',
+          enum: ['read-only', 'workspace-write', 'danger-full-access'],
+          description: 'Reset only: sandbox permission for the replacement. Defaults to read-only for the advisor and reviewer roles and to the Lead\'s current mode otherwise.'
+        }
+      },
+      required: ['op'],
+      additionalProperties: false
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: true },
+      render(_args, value) {
+        return renderMember(value)
       }
-      if (live !== undefined) rememberRole(live, role)
-      const member = {
-        id: sessionId,
-        name: memberName,
-        status: live?.status === 'running' ? 'running' : 'provisioning',
-        model: typeof live?.options?.model === 'string' ? live.options.model : requestedModel?.model
+    },
+    async execute(args, exec) {
+      const agent = exec === null || exec === undefined ? undefined : exec.agent
+      if (agent === undefined) throw new Error('research_team_member requires a calling agent')
+      const header = agent.session?.header
+      if (header?.origin === 'subagent' || (header?.delegationDepth ?? 0) > 0) {
+        throw new Error('only the Lead can change the team; a teammate works on the item the Lead assigned to it')
       }
-      await rememberTeammate(ctx, agent, sessionId, memberName, resolved.role)
-      const inherited = leadModeOf(ctx, agent)
-      const permission = permissionFor(resolved.role, args.permission, inherited)
-      const permissionResult = await applyPermission(ctx, sessionId, permission, signal, readOnlySessions)
-      let warning
-      if (requestedModel !== undefined && typeof member?.model === 'string' && member.model !== requestedModel.model) {
-        warning = `requested model ${requestedModel.model} but the child reports ${member.model}; the activation patch may be incompatible with this DSH build.`
+      await ensureTeamMode(ctx, agent)
+      const op = typeof args.op === 'string' ? args.op : ''
+      if (['list', 'archive', 'restore', 'reset'].includes(op) === false) {
+        throw new Error(`unknown op "${op}"; expected list, archive, restore or reset`)
+      }
+      const signal = exec?.signal === undefined ? new AbortController().signal : exec.signal
+      if (op === 'list') return listTeamMembers(ctx, agent, signal)
+      const target = await resolveTeamMember(ctx, agent, args.member, signal)
+      const warnings = []
+      if (op === 'archive') {
+        const status = await archiveMember(ctx, agent, target, args.reason, warnings)
+        return {
+          op: 'archive',
+          member: memberSummary(target),
+          archive: status,
+          ...(warnings.length === 0 ? {} : { warnings })
+        }
+      }
+      if (op === 'restore') {
+        const status = await restoreMember(ctx, target, warnings)
+        return {
+          op: 'restore',
+          member: memberSummary(target),
+          restore: status,
+          ...(warnings.length === 0 ? {} : { warnings })
+        }
+      }
+      // Reset: start the replacement before archiving the old member, so a
+      // failed spawn leaves the team unchanged instead of removing the only
+      // member of that role.
+      if (typeof target.role !== 'string' || TEAMMATE_ROLES.includes(target.role) === false) {
+        throw new Error(`"${target.name}" has no recorded standard role, so it cannot be replaced; archive it instead`)
+      }
+      if (typeof args.description !== 'string' || args.description.trim() === '') {
+        throw new Error('reset requires a short description for the replacement')
+      }
+      if (typeof args.prompt !== 'string' || args.prompt.trim() === '') {
+        throw new Error('reset requires the first task prompt for the replacement')
+      }
+      if (target.archived === false && typeof ctx.workspaceRegistry?.archiveSession !== 'function') {
+        throw new Error('this DSH build cannot archive the old member, so reset would leave two members of the role; archive it first or use interrupt_agent')
+      }
+      if (typeof ctx.subagents?.startActivation !== 'function') {
+        throw new Error('the subagent service cannot start a replacement')
+      }
+      const used = new Set()
+      for (const entry of target.entries) {
+        if (entry === null || typeof entry !== 'object') continue
+        if (typeof entry.path !== 'string' || entry.path === '' || entry.path.includes('/')) continue
+        used.add(entry.path)
+      }
+      const name = replacementName(target.role, used)
+      const started = await spawnTeammate(ctx, agent, {
+        role: target.role,
+        name,
+        description: args.description,
+        prompt: args.prompt,
+        context: 'fresh',
+        model: args.model,
+        permission: args.permission
+      }, exec, { patchError, freshProvider, forkProvider, readOnlySessions })
+      let archive = { applied: false, already: target.archived === true }
+      if (target.archived === false) {
+        try {
+          archive = await archiveMember(ctx, agent, target, args.reason, warnings)
+        } catch (error) {
+          warnings.push(
+            `the replacement started but the old member could not be archived (${messageFrom(error)}); retry op=archive for "${target.name}"`
+          )
+        }
+      }
+      const replacement = {
+        ...started.member,
+        role: target.role
       }
       return {
-        member,
-        ...(sessionId === undefined ? {} : { sessionId }),
-        permission: permissionResult,
-        ...(requestedModel === undefined ? {} : { requestedModel }),
-        ...(resolved.role === undefined ? {} : { role: resolved.role }),
-        ...(resolved.source === undefined ? {} : { routeSource: resolved.source }),
-        ...(resolved.diagnostics === undefined ? {} : { diagnostics: resolved.diagnostics }),
-        ...(warning === undefined ? {} : { warning })
+        op: 'reset',
+        member: replacement,
+        replaced: memberSummary(target),
+        started: {
+          id: started.sessionId,
+          name: replacement.name,
+          role: target.role,
+          status: replacement.status
+        },
+        archive,
+        ...(started.permission === undefined ? {} : { permission: started.permission }),
+        ...(started.requestedModel === undefined ? {} : { requestedModel: started.requestedModel }),
+        ...(started.routeSource === undefined ? {} : { routeSource: started.routeSource }),
+        ...(started.diagnostics === undefined ? {} : { diagnostics: started.diagnostics }),
+        ...(warnings.length === 0 ? {} : { warnings })
       }
     }
   })
@@ -605,6 +1085,7 @@ export function apply(ctx, config = {}) {
   return () => {
     disposeGuard()
     readOnlySessions.clear()
+    disposeMemberTool()
     disposeTool()
     disposeRoutesTool()
     disposePatch()

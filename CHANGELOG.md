@@ -2,6 +2,10 @@
 
 All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.3.5.
 
+## 0.3.6 — unreleased
+
+- Add `research_team_member` for the Lead: `list`, `archive`, `restore` and `reset` one teammate. DSH has no delete and reserves a child's name in the Lead's subagent catalog for the life of the session, so `archive` stops the member through the durable workspace archive and hides it from the panel, `restore` revives its earlier conversation, and `reset` starts a fresh same-role member under the next free alias (`builder-2`) with an empty context before archiving the old one. Archive and restore rows are append-only in `.research/team/members.jsonl`, and the panel roster now skips retired members.
+
 ## 0.3.5 — 2026-12-01
 
 - Restore the repository's original single-package layout: the preset tarball carries the sidebar sources under `panel/` as a whole directory, `panel/package.json` is a private in-bundle module, and the sidebar row mounts it by the package name `dsh-research-team-panel`, exactly as before. No package is published beside the preset, and the bundle declares no dependency on one.

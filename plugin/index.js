@@ -1582,9 +1582,15 @@ export function readTeamMembers(root) {
       try {
         const row = JSON.parse(line)
         if (row === null || typeof row !== 'object' || typeof row.id !== 'string' || row.id === '') continue
+        // A later row for the same id supersedes the earlier one. Archive and
+        // restore both append a row, so this keeps the newest lifecycle state
+        // without rewriting earlier ledger lines.
         members.set(row.id, {
           name: typeof row.name === 'string' ? row.name : '',
-          role: typeof row.role === 'string' ? row.role : ''
+          role: typeof row.role === 'string' ? row.role : '',
+          ...(row.archived === true ? { archived: true } : {}),
+          ...(typeof row.archivedAt === 'string' && row.archivedAt !== '' ? { archivedAt: row.archivedAt } : {}),
+          ...(typeof row.reason === 'string' && row.reason !== '' ? { reason: row.reason } : {})
         })
       } catch {}
     }
@@ -1673,6 +1679,9 @@ export async function teamRoster(ctx, sessionId, items, projectRoot) {
     // from the root Agent: the previous shadowing read `members.jsonl` from
     // `[object Object]` and silently dropped every tracked teammate.
     const tracked = typeof projectRoot === 'string' && projectRoot !== '' ? readTeamMembers(projectRoot) : new Map()
+    const hostArchive = Array.isArray(ctx.workspaceRegistry?.archivedSessionIds)
+      ? ctx.workspaceRegistry.archivedSessionIds
+      : undefined
     const lead = rosterRow(ctx, rootAgent.id, 'lead', 'lead', items)
     lead.description = 'root agent'
     const rows = [lead]
@@ -1691,7 +1700,10 @@ export async function teamRoster(ctx, sessionId, items, projectRoot) {
       // are not this team's members. Keep only recorded spawns and the
       // historical team/member entries below.
       const direct = path !== '' && path.includes('/') === false
-      const usable = historical !== undefined || (direct && tracked.has(entry.id))
+      const retired = hostArchive === undefined
+        ? tracked.get(entry.id)?.archived === true
+        : hostArchive.includes(entry.id)
+      const usable = retired === false && (historical !== undefined || (direct && tracked.has(entry.id)))
       if (usable === false) continue
       const record = tracked.get(entry.id)
       const routeRole = typeof record?.role === 'string' ? record.role : ''

@@ -130,6 +130,8 @@ Lead: summarize -> user acceptance (research_worklog op=update, by="user")
 
 Lead 负责目标澄清、任务拆解、工作日志管理、分派、整合、总结、最终产物组装和交付。成员可以为一个限定范围的子任务使用一层 subagent；成员不能创建新的 teammate。 Lead 控制自己的工具调用量，能用一句进展回复说清的事不再多跑一次工具，深入的工作交给对应成员。分工是默认设置：开工前先把每条工作流映射到对应角色，自己只保留整合与用户通道；一旦发现自己在做专项步骤，就交还给它的主人。只有“小且单一工作流”的任务可以留在 Lead 手上，工作量大的一律交给对应角色；Lead 不替成员认领工作项，成员会话消失时把该工作项重新分派给同角色的新成员，并在第一次进展里说明分工，让用户能在算力花出去之前改向。
 
+**更换成员。** DSH 无法删除 teammate：teammate 是 Lead 的持久子会话，宿主会在该 Lead 会话的 subagent 目录中永久保留它的名字，宿主也没有任何工具或 API 能删除该目录行或释放名字。预设通过仅 Lead 可调用的 `research_team_member` 提供 DSH 支持的生命周期：`op=list` 列出在用与已归档成员；`op=archive` 中断成员、写入持久工作区归档使其不再执行回合，并从面板隐藏（`list_agents` 仍会把它显示为 inactive，名字继续保留）；`op=restore` 取消归档并带回原会话；`op=reset` 用来重置上下文：先以同角色在下一个空闲别名（`builder-2`、`builder-3`……）启动新成员，使用空上下文、注入角色 brief 并应用角色路由，再归档旧子会话；按返回的别名寻址，工作日志 owner 仍写角色名。替换先启动、旧成员后归档，因此启动失败时团队不变；若随后归档失败，结果带 warning，可再次归档。只是暂停运行中的成员而不让它退役时，用 `interrupt_agent`。
+
 ### 共享 Zotero 文库
 
 共享文库也可以经由本预设的 `research_zotero` 工具直接访问 Zotero 本地 API：读取不需要密钥，首次写入会在 Zotero 中请求一次本地 API 密钥（用户可选择“始终允许”，密钥会保存在宿主的 credentials 存储中（若该 profile 未组装 credentials 服务，则退回 `~/.dsh/research-team/zotero-key.json`），之后的写入和 DSH 重启都直接复用，不再重复询问），此后每次变更都会追加到 `.research/library-log.jsonl`。它覆盖条目的完整生命周期——带分页与标签/集合过滤的 `search`、`create`、`update`、标签与集合归属、子笔记（`note`、`noteUpdate`、`noteDelete`）——以及入库所需的操作：`attach` 走 Zotero 的三段式上传把论文 PDF 存进库，`export` 导出 BibTeX、BibLaTeX、RIS 或 CSL JSON，`annotations`、`fulltext`、`file` 读取 PDF 的批注、全文与路径，`fields` 列出条目类型的合法字段，集合的改名/移动/删除、保存的检索与回收站（`delete`/`restore`）补齐其余管理。标签和集合的修改按条目版本先读后并写，并发编辑会失败而不是被覆盖；删除类操作需要 `confirm: true`，且只会移入回收站。宿主的 `zotero_*` 写入工具仍保留逐次计划卡，需要逐条审核时用它们。

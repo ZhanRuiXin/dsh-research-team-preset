@@ -22,6 +22,7 @@ process.env.DSH_HOME = home
 const { matchRoleName, modelForRole } = await import('../plugin/settings-store.js')
 const { readRouteTable, settingsPath, SETTINGS_FILE_NAME } = await import('../plugin/settings-file.js')
 const { apply } = await import('../plugin/modeled-teammates.js')
+const { readTeamMembers, teamRoster } = await import('../plugin/index.js')
 
 const ROUTES = {
   advisor: { provider: 'openai-codex', model: 'gpt-6-astra', reasoningEffort: 'high' },
@@ -101,6 +102,99 @@ function fakeContext({ defaultMode = 'workspace-write', leadMode } = {}) {
 }
 
 const agent = { id: 'lead-agent' }
+
+/**
+ * Fake context for the member lifecycle. It owns one project root, one
+ * durable child list and a host archive set, so archive, restore and reset run
+ * against the same surfaces the real workspace registry and subagent service
+ * provide.
+ */
+function lifecycleContext(root) {
+  const tools = {}
+  const activations = []
+  const interrupts = []
+  const archivedIds = []
+  const children = []
+  const lead = { id: 'lead-agent', session: { id: 'lead-agent', header: { cwd: root } } }
+  let sequence = 0
+  const sessions = new Map()
+  const sessionFor = (id) => {
+    if (!sessions.has(id)) {
+      sessions.set(id, {
+        id,
+        append(type, data) {
+          events.push({ id, type, data })
+        }
+      })
+    }
+    return sessions.get(id)
+  }
+  const events = []
+  const ctx = {
+    logger: { info() {}, warn() {} },
+    tools: {
+      register(definition) {
+        tools[definition.name] = definition
+        return () => { delete tools[definition.name] }
+      }
+    },
+    agents: {
+      get(id) {
+        if (id === lead.id) return lead
+        return { id, status: 'inactive', session: sessionFor(id) }
+      }
+    },
+    sandboxPolicy: {
+      defaultMode: 'workspace-write',
+      resolve() {
+        return { mode: 'workspace-write' }
+      },
+      overrideOf() {
+        return undefined
+      }
+    },
+    subagents: {
+      rootOf() {
+        return { id: lead.id }
+      },
+      async listDescendants() {
+        return children.slice()
+      },
+      interrupt(id) {
+        interrupts.push(id)
+      },
+      async startActivation(spec) {
+        sequence += 1
+        activations.push(spec)
+        const childId = `child-${sequence + 1}`
+        children.push({ id: childId, path: spec.name, label: spec.label, mode: 'continuable' })
+        return { childId, name: spec.name }
+      }
+    },
+    workspaceRegistry: {
+      archivedSessionIds: archivedIds,
+      resolveByPath: async () => ({ path: root }),
+      async archiveSession(id) {
+        archivedIds.push(id)
+      },
+      async unarchiveSession(id) {
+        const index = archivedIds.indexOf(id)
+        if (index >= 0) archivedIds.splice(index, 1)
+      }
+    }
+  }
+  apply(ctx, { enabled: true, freshProvider: 'spawn', forkProvider: 'fork' })
+  return { ctx, tools, activations, interrupts, archivedIds, children, lead, events }
+}
+
+function writeMember(root, row) {
+  fs.mkdirSync(path.join(root, '.research', 'team'), { recursive: true })
+  fs.appendFileSync(path.join(root, '.research', 'team', 'members.jsonl'), `${JSON.stringify(row)}\n`)
+}
+
+function memberRoot() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-member-'))
+}
 
 test('settings file supplies the route while the in-process store is empty', () => {
   writeSettingsFile(v2File())
@@ -374,4 +468,158 @@ test('the advisor stays read-only even when the Lead has broader access', async 
 
   assert.equal(result.permission.mode, 'read-only')
   assert.deepEqual(events, [{ id: 'child-1', type: 'sandbox/mode', data: { mode: 'read-only' } }])
+})
+
+test('archive stops a teammate, hides it from the panel and keeps its name reserved', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  writeMember(root, { id: 'child-1', name: 'builder', role: 'builder' })
+  const env = lifecycleContext(root)
+  env.children.push({ id: 'child-1', path: 'builder', label: 'implementation', mode: 'continuable' })
+
+  const result = await env.tools.research_team_member.execute(
+    { op: 'archive', member: 'builder', reason: 'hand the role to a fresh member' },
+    { agent: env.lead }
+  )
+  assert.equal(result.op, 'archive')
+  assert.equal(result.member.status, 'archived')
+  assert.deepEqual(env.interrupts, ['child-1'])
+  assert.deepEqual(env.archivedIds, ['child-1'])
+  assert.deepEqual(result.archive, { applied: true, already: false })
+
+  const tracked = readTeamMembers(root).get('child-1')
+  assert.equal(tracked.archived, true)
+  assert.equal(tracked.reason, 'hand the role to a fresh member')
+  assert.ok(tracked.archivedAt)
+
+  const roster = await teamRoster(env.ctx, 'lead-agent', [], root)
+  assert.deepEqual(roster.map((row) => row.name), ['lead'])
+
+  const listed = await env.tools.research_team_member.execute({ op: 'list' }, { agent: env.lead })
+  assert.deepEqual(listed.active, [])
+  assert.equal(listed.archived.length, 1)
+  assert.equal(listed.archived[0].name, 'builder')
+  assert.match(listed.archived[0].reason, /fresh member/)
+
+  const rendered = env.tools.research_team_member.output.render({}, result)
+  assert.match(rendered[0].text, /Archived teammate "builder"/)
+  assert.match(rendered[0].text, /cannot be used again/)
+})
+
+test('restore revives an archived teammate with its earlier conversation', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  writeMember(root, { id: 'child-1', name: 'builder', role: 'builder' })
+  const env = lifecycleContext(root)
+  env.children.push({ id: 'child-1', path: 'builder', label: 'implementation', mode: 'continuable' })
+  await env.tools.research_team_member.execute({ op: 'archive', member: 'builder' }, { agent: env.lead })
+
+  const result = await env.tools.research_team_member.execute({ op: 'restore', member: 'child-1' }, { agent: env.lead })
+  assert.equal(result.op, 'restore')
+  assert.equal(result.member.status, 'inactive')
+  assert.deepEqual(env.archivedIds, [])
+  assert.equal(readTeamMembers(root).get('child-1').archived, undefined)
+
+  const roster = await teamRoster(env.ctx, 'lead-agent', [], root)
+  assert.deepEqual(roster.map((row) => row.name), ['lead', 'builder'])
+  const rendered = env.tools.research_team_member.output.render({}, result)
+  assert.match(rendered[0].text, /earlier conversation is intact/)
+})
+
+test('reset archives the old member and starts a fresh same-role alias with an empty context', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  writeMember(root, { id: 'child-1', name: 'builder', role: 'builder' })
+  const env = lifecycleContext(root)
+  env.children.push({ id: 'child-1', path: 'builder', label: 'old implementation', mode: 'continuable' })
+
+  const first = await env.tools.research_team_member.execute(
+    { op: 'reset', member: 'builder', description: 'fresh implementation', prompt: 'Build the next slice.', reason: 'new context' },
+    { agent: env.lead }
+  )
+  assert.equal(first.op, 'reset')
+  assert.equal(first.started.name, 'builder-2')
+  assert.equal(first.member.role, 'builder')
+  assert.equal(first.member.name, 'builder-2')
+  assert.equal(first.replaced.archived, true)
+  assert.deepEqual(first.archive, { applied: true, already: false })
+  assert.deepEqual(env.interrupts, ['child-1'])
+  assert.deepEqual(env.archivedIds, ['child-1'])
+
+  assert.equal(env.activations.length, 1)
+  assert.equal(env.activations[0].name, 'builder-2')
+  assert.equal(env.activations[0].provider, 'spawn', 'reset must start an empty context, not a fork')
+  assert.equal(env.activations[0].prompt[0].text, 'Build the next slice.')
+  assert.deepEqual(env.activations[0].agentOptions, ROUTES.builder)
+  assert.equal(env.children.at(-1).path, 'builder-2')
+
+  const tracked = readTeamMembers(root)
+  assert.equal(tracked.get('child-1').archived, true)
+  assert.equal(tracked.get('child-2').name, 'builder-2')
+  assert.equal(tracked.get('child-2').role, 'builder')
+
+  const roster = await teamRoster(env.ctx, 'lead-agent', [], root)
+  assert.deepEqual(roster.map((row) => row.name), ['lead', 'builder-2'])
+
+  // A second reset of the alias moves to builder-3; the reserved old names are
+  // still taken in the host catalog, so they are never offered again.
+  const second = await env.tools.research_team_member.execute(
+    { op: 'reset', member: 'builder-2', description: 'third implementation', prompt: 'Continue.' },
+    { agent: env.lead }
+  )
+  assert.equal(second.started.name, 'builder-3')
+  assert.deepEqual(env.archivedIds, ['child-1', 'child-2'])
+})
+
+test('a failed replacement leaves the old member in place', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  writeMember(root, { id: 'child-1', name: 'builder', role: 'builder' })
+  const env = lifecycleContext(root)
+  env.children.push({ id: 'child-1', path: 'builder', label: 'implementation', mode: 'continuable' })
+  env.ctx.subagents.startActivation = async () => {
+    throw new Error('capacity is full')
+  }
+
+  await assert.rejects(
+    env.tools.research_team_member.execute(
+      { op: 'reset', member: 'builder', description: 'replacement', prompt: 'Build it.' },
+      { agent: env.lead }
+    ),
+    /capacity is full/
+  )
+  assert.deepEqual(env.interrupts, [])
+  assert.deepEqual(env.archivedIds, [])
+  assert.equal(readTeamMembers(root).get('child-1').archived, undefined)
+})
+
+test('only the Lead can change team membership and a missing archive API is reported', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  writeMember(root, { id: 'child-1', name: 'builder', role: 'builder' })
+  const env = lifecycleContext(root)
+  env.children.push({ id: 'child-1', path: 'builder', label: 'implementation', mode: 'continuable' })
+  const teammate = { id: 'child-1', session: { header: { origin: 'subagent', delegationDepth: 1 } } }
+  await assert.rejects(
+    env.tools.research_team_member.execute({ op: 'list' }, { agent: teammate }),
+    /only the Lead can change the team/
+  )
+
+  delete env.ctx.workspaceRegistry.archiveSession
+  await assert.rejects(
+    env.tools.research_team_member.execute({ op: 'archive', member: 'builder' }, { agent: env.lead }),
+    /does not expose workspaceRegistry.archiveSession/
+  )
+})
+
+test('an unrelated subagent under the Lead is not a team member', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  const env = lifecycleContext(root)
+  env.children.push({ id: 'child-9', path: 'data-scout', label: 'temporary scout', mode: 'continuable' })
+  await assert.rejects(
+    env.tools.research_team_member.execute({ op: 'archive', member: 'data-scout' }, { agent: env.lead }),
+    /not a Research Team member/
+  )
+  assert.deepEqual(env.archivedIds, [])
 })

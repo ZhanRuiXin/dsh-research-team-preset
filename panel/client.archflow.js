@@ -9698,7 +9698,7 @@ function ArchitectureNode(props) {
     style: { width: data.w, height: data.h },
     role: "button",
     tabIndex: 0,
-    "aria-label": `${data.label} ${data.kindLabel || ""}`.trim(),
+    "aria-label": `${data.label} ${data.kind === "module" ? "" : data.kindLabel || ""}`.trim(),
     title: [data.label, data.description].filter(Boolean).join("\n"),
     onClick: (event) => {
       event.stopPropagation();
@@ -9712,7 +9712,7 @@ function ArchitectureNode(props) {
     onMouseEnter: (event) => data.onHover(event, [
       data.label,
       data.hoverDescription || data.description,
-      `${data.kindLabel || data.kind} \xB7 ${data.id}`
+      data.kind === "module" ? data.id : `${data.kindLabel || data.kind} \xB7 ${data.id}`
     ].filter((line) => String(line || "").trim() !== "")),
     onMouseLeave: () => data.onHoverEnd()
   }, [
@@ -9729,7 +9729,7 @@ function ArchitectureNode(props) {
         index === descriptionLines.length - 1 && data.descriptionTruncated ? `${line}\u2026` : line
       ))
     ),
-    h("div", { key: "meta", className: "rtp-flow-meta" }, [
+    data.kind === void 0 || data.kind === "module" ? null : h("div", { key: "meta", className: "rtp-flow-meta" }, [
       h("span", { key: "kind", className: "rtp-flow-kind" }, data.kindLabel || data.kind)
     ])
   ]);

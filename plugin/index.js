@@ -534,6 +534,7 @@ export function architectureNodeBox(node) {
   const label = String(node?.label ?? '')
   const w = Math.min(ARCH_NODE_TEXT.maxW, Math.max(ARCH_NODE_TEXT.minW, Math.ceil(measureLabelWidth(label) + ARCH_NODE_TEXT.padX * 2)))
   const lines = wrapNodeLabel(label)
+  const hasKind = (node?.kind ?? 'module') !== 'module'
   const description = String(node?.description ?? '').trim()
   const descriptionLines = description === ''
     ? []
@@ -543,11 +544,11 @@ export function architectureNodeBox(node) {
   const descriptionHeight = visibleDesc === 0
     ? 0
     : visibleDesc * ARCH_NODE_TEXT.descLineH + ARCH_NODE_TEXT.descGap
-  /* Two title lines, a three-line description and a footer line. Keeping the
-     box arithmetic here means stored coordinates stay valid in the panel. */
+  /* Two title lines, a three-line description and, only for a non-default
+     kind, a footer line. A default module badge carries no information. */
   return {
     w,
-    h: Math.max(ARCH_NODE_TEXT.minH, visible * ARCH_NODE_TEXT.lineH + 32 + descriptionHeight),
+    h: Math.max(ARCH_NODE_TEXT.minH, visible * ARCH_NODE_TEXT.lineH + 14 + (hasKind ? 18 : 0) + descriptionHeight),
     lines,
     descriptionLines,
     descriptionTruncated: descriptionLines.length > ARCH_NODE_TEXT.descMaxLines

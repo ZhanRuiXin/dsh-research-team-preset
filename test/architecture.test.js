@@ -692,7 +692,15 @@ test('a description expands the measured node box by its visible lines', () => {
   })
   assert.ok(described.descriptionLines.length > 0)
   const visible = Math.min(ARCH_NODE_TEXT.descMaxLines, described.descriptionLines.length)
-  assert.equal(described.h, bare.h + visible * ARCH_NODE_TEXT.descLineH + ARCH_NODE_TEXT.descGap)
+  const titleH = Math.min(2, bare.lines.length) * ARCH_NODE_TEXT.lineH
+  assert.equal(described.h, Math.max(ARCH_NODE_TEXT.minH, titleH + 14 + visible * ARCH_NODE_TEXT.descLineH + ARCH_NODE_TEXT.descGap))
+})
+
+test('a default module kind reserves no footer line', () => {
+  const label = 'load the manifest before training'
+  const plain = architectureNodeBox({ label })
+  const tagged = architectureNodeBox({ label, kind: 'output' })
+  assert.equal(tagged.h, plain.h + 18)
 })
 
 test('arrangeArchitectureCard lays a card out without overlaps and grows the canvas', () => {

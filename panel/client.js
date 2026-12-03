@@ -471,13 +471,14 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
       return wrapNodeText(label, Math.max(24, NODE_MAX_W - NODE_PAD_X * 2), NODE_FONT)
     }
 
-    /* Width follows the label, height the two title lines plus the footer row;
-       same rule as the server's architectureNodeBox. */
+    /* Width follows the label, height the two title lines plus an optional
+       footer row; same rule as the server's architectureNodeBox. */
     function sizeNode(node) {
       const label = String(node.label ?? '')
       const w = Math.min(NODE_MAX_W, Math.max(NODE_MIN_W, Math.ceil(nodeWidthOf(label) + NODE_PAD_X * 2)))
       const lines = wrapNodeLabel(label)
       const visible = Math.min(2, lines.length)
+      const hasKind = (node.kind ?? 'module') !== 'module'
       const description = String(node.description ?? '').trim()
       const descriptionLines = description === ''
         ? []
@@ -491,7 +492,7 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
         x: Number(node.x) || 0,
         y: Number(node.y) || 0,
         w,
-        h: Math.max(NODE_MIN_H, visible * NODE_LINE_H + 32 + descriptionHeight),
+        h: Math.max(NODE_MIN_H, visible * NODE_LINE_H + 14 + (hasKind ? 18 : 0) + descriptionHeight),
         lines,
         descriptionLines,
         descriptionTruncated: descriptionLines.length > DESC_MAX_LINES,
@@ -1109,7 +1110,7 @@ function statusLabel(status) {
             props.onToggle(node.id)
           },
           onPointerDown: (event) => event.stopPropagation(),
-          onMouseEnter: (event) => props.onNodeHover(event, [node.label, tipText(node.description), `${t(KIND_LABELS[node.kind] || node.kind || '模块')} · ${node.id}`].filter((line) => String(line ?? '').trim() !== '')),
+          onMouseEnter: (event) => props.onNodeHover(event, [node.label, tipText(node.description), node.kind === 'module' ? node.id : `${t(KIND_LABELS[node.kind] || node.kind || '模块')} · ${node.id}`].filter((line) => String(line ?? '').trim() !== '')),
           onMouseLeave: () => props.onNodeHoverEnd(),
           style: { cursor: 'pointer' }
         }, [

@@ -108,6 +108,13 @@ test('the list sections scroll inside their own taller boxes', () => {
   assert.match(source, /className: 'rtp-lit'/, 'the literature list is not wrapped in the scroller')
 })
 
+test('selecting an architecture chip adds no width', () => {
+  assert.doesNotMatch(source, /\.rtp-arch\.on::before/, 'a selection dot still takes flow width')
+  assert.doesNotMatch(source, /\.rtp-arch\.on\{[^}]*font-weight/, 'selected text still changes weight and width')
+  assert.match(source, /\.rtp-architem\.on\{[^}]*border-color/, 'the selected chip lost its border cue')
+  assert.match(source, /\.rtp-architem\.on\{[^}]*background/, 'the selected chip lost its background cue')
+})
+
 test('work items and experiments carry an @ reference button', () => {
   assert.match(source, /function referenceOfItem\(entry\) \{\s*return tf\('@工作项 #\{id\}「\{title\}」'/, 'the work-item reference text is missing')
   assert.match(source, /function referenceOfRun\(entry\) \{\s*return tf\('@实验 \{name\}'/, 'the experiment reference text is missing')

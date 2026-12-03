@@ -688,8 +688,7 @@ function statusLabel(status) {
 .rtp-arch-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rtp-arch:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .rtp-arch:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:-2px}
-.rtp-arch.on{background:transparent;color:var(--dsw-alias-label-primary);font-weight:500}
-.rtp-arch.on::before{content:'';flex:0 0 auto;width:5px;height:5px;border-radius:50%;background:var(--dsw-alias-brand-primary)}
+.rtp-arch.on{color:var(--dsw-alias-label-primary)}
 .rtp-archarchive{display:grid;place-items:center;flex:0 0 auto;width:25px;height:24px;padding:0;border:0;border-left:.5px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
 .rtp-archarchive:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .rtp-archarchive:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:-1px}

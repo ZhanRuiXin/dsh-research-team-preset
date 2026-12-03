@@ -656,12 +656,18 @@ function statusLabel(status) {
 .rtp-archgrid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;max-width:100%;align-items:center}
 .rtp-hint{margin:2px 0 5px;font-size:12.5px;line-height:1.4;color:var(--dsw-alias-state-warn-primary)}
     .rtp-archg{flex:0 0 100%;font-size:11.5px;line-height:1.4;color:var(--dsw-alias-label-tertiary);margin:2px 0 0}
-.rtp-arch{display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;max-width:200px;height:26px;padding:0 11px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden}
+.rtp-architem{display:inline-flex;align-items:center;flex:0 1 auto;min-width:0;max-width:236px;height:26px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;overflow:hidden}
+.rtp-architem:hover{border-color:var(--dsw-alias-border-l2)}
+.rtp-architem.on{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent)}
+.rtp-arch{display:inline-flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;max-width:none;height:24px;padding:0 8px 0 11px;border:0;border-radius:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden}
 .rtp-arch-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rtp-arch:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l2)}
-.rtp-arch:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:1px}
-.rtp-arch.on{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent);color:var(--dsw-alias-label-primary);font-weight:500}
+.rtp-arch:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.rtp-arch:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:-2px}
+.rtp-arch.on{background:transparent;color:var(--dsw-alias-label-primary);font-weight:500}
 .rtp-arch.on::before{content:'';flex:0 0 auto;width:5px;height:5px;border-radius:50%;background:var(--dsw-alias-brand-primary)}
+.rtp-archarchive{display:grid;place-items:center;flex:0 0 auto;width:25px;height:24px;padding:0;border:0;border-left:.5px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
+.rtp-archarchive:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.rtp-archarchive:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:-1px}
 .rtp-root{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .rtp-root textarea,.rtp-root input,.rtp-id,.rtp-rowtitle,.rtp-rowmeta,.rtp-rowmain,.rtp-annot,.rtp-empty{-webkit-user-select:text;user-select:text}
 .rtp-mem:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l2)}
@@ -778,6 +784,22 @@ function statusLabel(status) {
         h('path', { key: 'd', d: 'M6.2 3.4v9.2', stroke: 'currentColor', strokeWidth: 1.3 }),
         h('path', { key: 'l1', d: 'M8.3 6.3h4.6', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round' }),
         h('path', { key: 'l2', d: 'M8.3 9.1h3.2', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round' })
+      ])
+    }
+
+    function ArchiveIcon(props) {
+      const size = props && props.size ? props.size : 14
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 16 16',
+        fill: 'none',
+        'aria-hidden': 'true',
+        style: { display: 'inline-block', verticalAlign: 'middle', flex: '0 0 auto' }
+      }, [
+        h('rect', { key: 'box', x: 2.2, y: 2.7, width: 11.6, height: 11, rx: 2.5, stroke: 'currentColor', strokeWidth: 1.3 }),
+        h('path', { key: 'lid', d: 'M2.7 6.3h10.6', stroke: 'currentColor', strokeWidth: 1.3 }),
+        h('path', { key: 'minus', d: 'M6.5 9.9h3', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' })
       ])
     }
 
@@ -1776,18 +1798,34 @@ function statusLabel(status) {
       const archChips = visibleArch.length === 0 ? null : h('div', { key: 'seg', className: 'rtp-archgrid' },
         archGroupList.flatMap(([groupName, entries]) => [
           showArchGroupNames ? h('span', { key: `group-${groupName}`, className: 'rtp-archg' }, groupName) : null,
-          ...entries.map((entry) => h('button', {
+          ...entries.map((entry) => h('div', {
             key: entry.id,
-            type: 'button',
-            className: `rtp-arch${entry.id === (card && card.id) ? ' on' : ''}`,
-            'aria-label': archBrief(entry).join('; '),
-            onClick: () => {
-              setSelectedCard(entry.id)
-              setSelectedNodes([])
-            },
-            onMouseEnter: (event) => openTip(event, archBrief(entry)),
-            onMouseLeave: () => setHover(null)
-          }, h('span', { key: 't', className: 'rtp-arch-t' }, archLabel(entry))))
+            className: `rtp-architem${entry.id === (card && card.id) ? ' on' : ''}`
+          }, [
+            h('button', {
+              key: 'pick',
+              type: 'button',
+              className: `rtp-arch${entry.id === (card && card.id) ? ' on' : ''}`,
+              'aria-label': archBrief(entry).join('; '),
+              onClick: () => {
+                setSelectedCard(entry.id)
+                setSelectedNodes([])
+              },
+              onMouseEnter: (event) => openTip(event, archBrief(entry)),
+              onMouseLeave: () => setHover(null)
+            }, h('span', { key: 't', className: 'rtp-arch-t' }, archLabel(entry))),
+            h('button', {
+              key: 'archive',
+              type: 'button',
+              className: 'rtp-archarchive',
+              title: `${t('归档')} ${archLabel(entry)}`,
+              'aria-label': `${t('归档')} ${archLabel(entry)}`,
+              onClick: (event) => {
+                event.stopPropagation()
+                archiveCard(entry, true)
+              }
+            }, h(ArchiveIcon, { size: 13 }))
+          ]))
         ].filter(Boolean)))
 
       const teamOn = team.filter((member) => String(member.status).toLowerCase() === 'running').length
@@ -1872,16 +1910,7 @@ function statusLabel(status) {
         title: t('架构'),
         count: 0,
         collapsed: folded.arch === true,
-        onToggle: () => toggleSection('arch'),
-        action: card === undefined
-          ? undefined
-          : h('button', {
-              key: 'archive',
-              type: 'button',
-              className: 'rtp-ghost',
-              title: t('把这张架构卡移出面板，可用 research_architecture 的 restore 操作恢复'),
-              onClick: () => archiveCard(card, true)
-            }, t('归档'))
+        onToggle: () => toggleSection('arch')
       }, [
         visibleArch.length === 0
           ? h('div', { key: 'empty', className: 'rtp-empty' }, t('暂无架构卡片'))

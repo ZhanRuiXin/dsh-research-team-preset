@@ -9612,7 +9612,6 @@ var {
   BaseEdge,
   EdgeLabelRenderer,
   getBezierPath: getBezierPath2,
-  getNodesBounds: getNodesBounds2,
   Handle,
   Position: Position2
 } = (init_dist2(), __toCommonJS(dist_exports));
@@ -9899,17 +9898,9 @@ function ArchitectureFlow(props) {
   }
   function frame2(instance) {
     const rect = wrapRef.current.getBoundingClientRect();
-    const bounds = getNodesBounds2(instance.getNodes());
-    if (rect.width <= 0 || rect.height <= 0 || bounds.width <= 0 || bounds.height <= 0) return;
-    const pad = 18;
-    const fit = Math.min((rect.width - pad * 2) / bounds.width, (rect.height - pad * 2) / bounds.height);
-    const zoom4 = Math.max(0.15, Math.min(1.2, fit));
-    const freeX = rect.width - pad * 2 - bounds.width * zoom4;
-    const freeY = rect.height - pad * 2 - bounds.height * zoom4;
-    const x = pad + (freeX > 0 ? freeX / 2 : 0) - bounds.x * zoom4;
-    const y = pad + (freeY > 0 ? freeY / 2 : 0) - bounds.y * zoom4;
-    instance.setViewport({ x, y, zoom: zoom4 });
-    setZoom(Math.round(zoom4 * 100));
+    if (rect.width <= 0 || rect.height <= 0) return;
+    instance.fitView({ padding: "6%", duration: 0, minZoom: 0.15, maxZoom: 1.2 });
+    setZoom(Math.round(instance.getViewport().zoom * 100));
   }
   React2.useEffect(() => {
     const el = wrapRef.current;
@@ -9963,7 +9954,7 @@ function ArchitectureFlow(props) {
     h("div", { key: "marquee", className: "rtp-flow-marquee", ref: marqueeRef, style: { display: "none" } }),
     h("div", { key: "tools", className: "rtp-flow-tools" }, [
       h("button", { key: "out", type: "button", title: "\u7F29\u5C0F", onClick: () => flowRef.current?.zoomOut() }, "\u2212"),
-      h("button", { key: "pct", type: "button", title: "\u53CC\u51FB\u9002\u5E94\u7A97\u53E3", onClick: () => flowRef.current?.fitView({ padding: 0.12 }), style: { width: "42px", fontSize: "12px" } }, `${zoom3}%`),
+      h("button", { key: "pct", type: "button", title: "\u53CC\u51FB\u9002\u5E94\u7A97\u53E3", onClick: () => flowRef.current?.fitView({ padding: "8%", duration: 300 }), style: { width: "42px", fontSize: "12px" } }, `${zoom3}%`),
       h("button", { key: "in", type: "button", title: "\u653E\u5927", onClick: () => flowRef.current?.zoomIn() }, "+")
     ])
   ]);

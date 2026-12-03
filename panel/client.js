@@ -1190,6 +1190,7 @@ function statusLabel(status) {
     // Memoized so tooltip-only state changes do not rebuild the flow child.
     // The child also re-fits whenever its box changes, so expanding the
     // section or switching cards shows the whole graph at the best scale.
+    // Percentage padding is required here: a bare number is treated as px.
     // Bumping this file refreshes the lazy chunk URL revision.
     const ArchitectureCanvas = React.memo(function ArchitectureCanvas(props) {
       const [Flow, setFlow] = React.useState(null)

@@ -188,3 +188,13 @@ test('the host remembers which literature categories are open', async () => {
   writePanelUi({ literatureOpen: { papers: true } }, { file })
   assert.deepEqual(buildPanelState(project, { uiFile: file }).literatureOpen, { papers: true })
 })
+
+test('the architecture canvas ignores tooltip-only renders', () => {
+  /* The hover card lives in the panel root. Its state updates must not reach
+     React Flow: a fresh nodes array made the hovered node remount, which
+     fired mouseleave and re-opened the same card in a loop. */
+  assert.match(source, /const ArchitectureCanvas = React\.memo\(function ArchitectureCanvas/)
+  assert.match(source, /const openTip = React\.useCallback/)
+  assert.match(source, /onNodeHover: openTip/)
+  assert.match(source, /onNodeHoverEnd: closeTip/)
+})

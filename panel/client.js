@@ -1187,7 +1187,7 @@ function statusLabel(status) {
       return archFlowPromise
     }
 
-    function ArchitectureCanvas(props) {
+    const ArchitectureCanvas = React.memo(function ArchitectureCanvas(props) {
       const [Flow, setFlow] = React.useState(null)
       const [error, setError] = React.useState('')
       React.useEffect(() => {
@@ -1230,7 +1230,7 @@ function statusLabel(status) {
         kindLabel: (kind) => t(KIND_LABELS[kind] || kind || '模块'),
         accent: (kind) => KIND_ACCENTS[kind] || KIND_ACCENTS.module
       }))
-    }
+    })
 
     let pluginCtx = null
 
@@ -1329,6 +1329,21 @@ function statusLabel(status) {
       } catch (error) {
         /* the host copy catches up on the next toggle; the page already folded */
       }
+    }
+
+    /* The tooltip has to size itself before the card is drawn, so estimate its
+       height from the line count rather than reading the DOM first. */
+    function estimateTipHeight(lines, width) {
+      const inner = Math.max(40, width - 20)
+      const unitsOf = (text) => {
+        let units = 0
+        for (const ch of String(text)) units += /[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 2 : 1
+        return units
+      }
+      const perLine = Math.max(10, inner / 6.4)
+      let linesCount = 0
+      lines.forEach((line) => { linesCount += Math.max(1, Math.ceil(unitsOf(line) / perLine)) })
+      return 16 + 18 + linesCount * 18.6 + 4
     }
 
     function focusComposer() {
@@ -1483,9 +1498,13 @@ function statusLabel(status) {
       const experimentSettings = (state && state.experimentSettings) || { approval: 'required' }
       const decisionMode = state && state.decisionMode === 'advisor' ? 'advisor' : 'human'
 
-      function toggleNode(id) {
+      const toggleNode = React.useCallback((id) => {
         setSelectedNodes((current) => (current.indexOf(id) >= 0 ? current.filter((item) => item !== id) : [...current, id]))
-      }
+      }, [])
+      const extendSelection = React.useCallback((ids) => {
+        setSelectedNodes((current) => Array.from(new Set([...current, ...ids])))
+      }, [])
+      const clearSelection = React.useCallback(() => setSelectedNodes([]), [])
 
       async function postPanel(payload, message) {
         setBusy(true)
@@ -1780,19 +1799,7 @@ function statusLabel(status) {
         }
         return h('span', { key: 'pill', className: `rtp-pill ${tone}` }, memberLabel(value))
       }
-      const estimateTipHeight = (lines, width) => {
-        const inner = Math.max(40, width - 20)
-        const unitsOf = (text) => {
-          let units = 0
-          for (const ch of String(text)) units += /[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 2 : 1
-          return units
-        }
-        const perLine = Math.max(10, inner / 6.4)
-        let linesCount = 0
-        lines.forEach((line) => { linesCount += Math.max(1, Math.ceil(unitsOf(line) / perLine)) })
-        return 16 + 18 + linesCount * 18.6 + 4
-      }
-      const openTip = (event, lines) => {
+      const openTip = React.useCallback((event, lines) => {
         const rootEl = rootRef.current
         if (rootEl === null) return
         const rect = event.currentTarget.getBoundingClientRect()
@@ -1808,7 +1815,8 @@ function statusLabel(status) {
           ? Math.max(8, rect.top - box.top + scrollTop - height - 9)
           : below
         setHover({ lines, left, top, arrow, anchorBottom: rect.bottom - box.top + scrollTop, anchorTop: rect.top - box.top + scrollTop, height, width, adjusted: false })
-      }
+      }, [])
+      const closeTip = React.useCallback(() => setHover(null), [])
 
       React.useEffect(() => {
         const el = tipRef.current
@@ -1879,10 +1887,10 @@ function statusLabel(status) {
                 card,
                 selected: selectedNodes,
                 onToggle: toggleNode,
-                onNodeHover: (event, lines) => openTip(event, lines),
-                onNodeHoverEnd: () => setHover(null),
-                onMarquee: (ids) => setSelectedNodes((current) => Array.from(new Set([...current, ...ids]))),
-                onClear: () => setSelectedNodes([])
+                onNodeHover: openTip,
+                onNodeHoverEnd: closeTip,
+                onMarquee: extendSelection,
+                onClear: clearSelection
               }),
               detailNodes.length === 0 ? null : h('div', { key: 'detail', className: 'rtp-archdetail' },
                 detailNodes.map((node) => h('div', { key: node.id, className: 'rtp-archdetail-row' }, [

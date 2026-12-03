@@ -9788,14 +9788,12 @@ function ArchitectureFlow(props) {
   const wrapRef = React2.useRef(null);
   const flowRef = React2.useRef(null);
   const dragRef = React2.useRef(null);
+  const marqueeRef = React2.useRef(null);
   const [zoom3, setZoom] = React2.useState(100);
-  const [marquee, setMarquee] = React2.useState(null);
   const nodes = props.nodes || [];
   const selected = props.selected || [];
   const edges = props.card.edges || [];
-  const boxMap = {};
-  for (const node of nodes) boxMap[node.id] = node;
-  const flowNodes = nodes.map((node) => ({
+  const flowNodes = React2.useMemo(() => nodes.map((node) => ({
     id: node.id,
     type: "arch",
     position: { x: node.x, y: node.y },
@@ -9809,19 +9807,36 @@ function ArchitectureFlow(props) {
       onHover: props.onNodeHover,
       onHoverEnd: props.onNodeHoverEnd
     }
-  }));
-  const flowEdges = edges.map((edge, index) => ({
-    id: `e${index}`,
-    source: edge.from,
-    target: edge.to,
-    sourceHandle: "s",
-    targetHandle: "t",
-    type: "arch",
-    data: { label: edge.label || "", points: edge.points || [], boxes: boxMap }
-  }));
+  })), [nodes, selected, props.accent, props.kindLabel, props.onToggle, props.onNodeHover, props.onNodeHoverEnd]);
+  const flowEdges = React2.useMemo(() => {
+    const boxMap = {};
+    for (const node of nodes) boxMap[node.id] = node;
+    return edges.map((edge, index) => ({
+      id: `e${index}`,
+      source: edge.from,
+      target: edge.to,
+      sourceHandle: "s",
+      targetHandle: "t",
+      type: "arch",
+      data: { label: edge.label || "", points: edge.points || [], boxes: boxMap }
+    }));
+  }, [edges, nodes]);
   function localPoint(event) {
     const rect = wrapRef.current.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  }
+  function paintMarquee(box) {
+    const el = marqueeRef.current;
+    if (el === null) return;
+    if (box === null) {
+      el.style.display = "none";
+      return;
+    }
+    el.style.display = "block";
+    el.style.left = `${Math.min(box.x0, box.x1)}px`;
+    el.style.top = `${Math.min(box.y0, box.y1)}px`;
+    el.style.width = `${Math.abs(box.x1 - box.x0)}px`;
+    el.style.height = `${Math.abs(box.y1 - box.y0)}px`;
   }
   function onDown(event) {
     if (event.button !== 0) return;
@@ -9831,7 +9846,7 @@ function ArchitectureFlow(props) {
     if (target.closest(".react-flow__pane") === null) return;
     const point = localPoint(event);
     dragRef.current = { pointerId: event.pointerId, x0: point.x, y0: point.y };
-    setMarquee({ x0: point.x, y0: point.y, x1: point.x, y1: point.y });
+    paintMarquee({ x0: point.x, y0: point.y, x1: point.x, y1: point.y });
     try {
       wrapRef.current.setPointerCapture(event.pointerId);
     } catch (error) {
@@ -9841,13 +9856,13 @@ function ArchitectureFlow(props) {
     const drag2 = dragRef.current;
     if (drag2 === null || drag2.pointerId !== event.pointerId) return;
     const point = localPoint(event);
-    setMarquee({ x0: drag2.x0, y0: drag2.y0, x1: point.x, y1: point.y });
+    paintMarquee({ x0: drag2.x0, y0: drag2.y0, x1: point.x, y1: point.y });
   }
   function onUp(event) {
     const drag2 = dragRef.current;
     if (drag2 === null) return;
     dragRef.current = null;
-    setMarquee(null);
+    paintMarquee(null);
     try {
       wrapRef.current.releasePointerCapture(drag2.pointerId);
     } catch (error) {
@@ -9872,6 +9887,16 @@ function ArchitectureFlow(props) {
     const hits = nodes.filter((node) => node.x < end.x && node.x + node.w > start2.x && node.y < end.y && node.y + node.h > start2.y).map((node) => node.id);
     if (hits.length > 0) props.onMarquee(hits);
   }
+  function onCancel(event) {
+    const drag2 = dragRef.current;
+    if (drag2 === null) return;
+    dragRef.current = null;
+    paintMarquee(null);
+    try {
+      wrapRef.current.releasePointerCapture(drag2.pointerId);
+    } catch (error) {
+    }
+  }
   function frame2(instance) {
     const rect = wrapRef.current.getBoundingClientRect();
     const bounds = getNodesBounds2(instance.getNodes());
@@ -9892,7 +9917,7 @@ function ArchitectureFlow(props) {
     onPointerDownCapture: onDown,
     onPointerMoveCapture: onMove,
     onPointerUpCapture: onUp,
-    onPointerCancelCapture: onUp
+    onPointerCancelCapture: onCancel
   }, [
     h(ReactFlow, {
       key: "flow",
@@ -9918,16 +9943,7 @@ function ArchitectureFlow(props) {
     }, [
       h(Background, { key: "bg", gap: 24, size: 1, color: "var(--dsw-alias-border-l1)" })
     ]),
-    marquee === null ? null : h("div", {
-      key: "marquee",
-      className: "rtp-flow-marquee",
-      style: {
-        left: Math.min(marquee.x0, marquee.x1),
-        top: Math.min(marquee.y0, marquee.y1),
-        width: Math.abs(marquee.x1 - marquee.x0),
-        height: Math.abs(marquee.y1 - marquee.y0)
-      }
-    }),
+    h("div", { key: "marquee", className: "rtp-flow-marquee", ref: marqueeRef, style: { display: "none" } }),
     h("div", { key: "tools", className: "rtp-flow-tools" }, [
       h("button", { key: "out", type: "button", title: "\u7F29\u5C0F", onClick: () => flowRef.current?.zoomOut() }, "\u2212"),
       h("button", { key: "pct", type: "button", title: "\u53CC\u51FB\u9002\u5E94\u7A97\u53E3", onClick: () => flowRef.current?.fitView({ padding: 0.12 }), style: { width: "42px", fontSize: "12px" } }, `${zoom3}%`),

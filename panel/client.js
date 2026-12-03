@@ -1187,6 +1187,8 @@ function statusLabel(status) {
       return archFlowPromise
     }
 
+    // Memoized so tooltip-only state changes do not rebuild the flow child;
+    // bumping this file also refreshes the lazy chunk URL revision.
     const ArchitectureCanvas = React.memo(function ArchitectureCanvas(props) {
       const [Flow, setFlow] = React.useState(null)
       const [error, setError] = React.useState('')

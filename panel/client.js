@@ -407,22 +407,25 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
     const NODE_MAX_W = 220
     const NODE_LINE_H = 18
     const NODE_MIN_H = 42
+    const DESC_FONT = 12.5
+    const DESC_LINE_H = 16
+    const DESC_GAP = 3
+    const DESC_MAX_LINES = 3
 
     /* Deterministic box metrics mirrored from plugin/index.js ARCH_NODE_TEXT:
        the panel and the layout tool must agree, or a card that checks clean
        server-side draws as overlapped boxes here. */
-    function nodeWidthOf(text) {
+    function nodeWidthOf(text, fontSize = NODE_FONT) {
       let width = 0
-      for (const char of String(text ?? '')) width += /[\u3400-\u9fff]/.test(char) ? NODE_FONT : NODE_FONT * 0.55
+      for (const char of String(text ?? '')) width += /[\u3400-\u9fff]/.test(char) ? fontSize : fontSize * 0.55
       return width
     }
 
     /* CJK breaks per character, Latin per word, over-long lines split by width. */
-    function wrapNodeLabel(label) {
-      const limit = Math.max(24, NODE_MAX_W - NODE_PAD_X * 2)
+    function wrapNodeText(value, limit, fontSize) {
       const words = []
       let buffer = ''
-      for (const char of String(label ?? '')) {
+      for (const char of String(value ?? '')) {
         if (/[\u3400-\u9fff]/.test(char) || char === ' ') {
           if (buffer !== '') { words.push(buffer); buffer = '' }
           words.push(char)
@@ -433,7 +436,7 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
       let line = ''
       let width = 0
       for (const word of words) {
-        const advance = nodeWidthOf(word)
+        const advance = nodeWidthOf(word, fontSize)
         if (word !== ' ' && width > 0 && width + advance > limit) { lines.push(line.trimEnd()); line = ''; width = 0 }
         line += word
         width += advance
@@ -441,18 +444,22 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
           let keep = ''
           let used = 0
           for (const char of line) {
-            const size = /[\u3400-\u9fff]/.test(char) ? NODE_FONT : NODE_FONT * 0.55
+            const size = /[\u3400-\u9fff]/.test(char) ? fontSize : fontSize * 0.55
             if (used + size > limit && keep !== '') break
             keep += char
             used += size
           }
           lines.push(keep.trimEnd())
           line = line.slice(keep.length)
-          width = nodeWidthOf(line)
+          width = nodeWidthOf(line, fontSize)
         }
       }
       lines.push(line.trimEnd())
       return lines.length === 0 ? [''] : lines
+    }
+
+    function wrapNodeLabel(label) {
+      return wrapNodeText(label, Math.max(24, NODE_MAX_W - NODE_PAD_X * 2), NODE_FONT)
     }
 
     /* Width follows the label, height the two title lines plus the footer row;
@@ -462,6 +469,12 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
       const w = Math.min(NODE_MAX_W, Math.max(NODE_MIN_W, Math.ceil(nodeWidthOf(label) + NODE_PAD_X * 2)))
       const lines = wrapNodeLabel(label)
       const visible = Math.min(2, lines.length)
+      const description = String(node.description ?? '').trim()
+      const descriptionLines = description === ''
+        ? []
+        : wrapNodeText(description, Math.max(24, w - NODE_PAD_X * 2), DESC_FONT)
+      const visibleDesc = Math.min(DESC_MAX_LINES, descriptionLines.length)
+      const descriptionHeight = visibleDesc === 0 ? 0 : visibleDesc * DESC_LINE_H + DESC_GAP
       return {
         id: node.id,
         label: node.label,
@@ -469,8 +482,10 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
         x: Number(node.x) || 0,
         y: Number(node.y) || 0,
         w,
-        h: Math.max(NODE_MIN_H, visible * NODE_LINE_H + 32),
+        h: Math.max(NODE_MIN_H, visible * NODE_LINE_H + 32 + descriptionHeight),
         lines,
+        descriptionLines,
+        descriptionTruncated: descriptionLines.length > DESC_MAX_LINES,
         fontSize: NODE_FONT
       }
     }

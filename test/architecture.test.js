@@ -643,6 +643,22 @@ test('the panel mirrors the server box metrics', () => {
   assert.equal(number('NODE_MAX_W'), ARCH_NODE_TEXT.maxW)
   assert.equal(number('NODE_LINE_H'), ARCH_NODE_TEXT.lineH)
   assert.equal(number('NODE_MIN_H'), ARCH_NODE_TEXT.minH)
+  const numeric = (name) => Number(new RegExp(`const ${name} = ([0-9.]+)`).exec(source)[1])
+  assert.equal(numeric('DESC_FONT'), ARCH_NODE_TEXT.descFont)
+  assert.equal(numeric('DESC_LINE_H'), ARCH_NODE_TEXT.descLineH)
+  assert.equal(numeric('DESC_GAP'), ARCH_NODE_TEXT.descGap)
+  assert.equal(numeric('DESC_MAX_LINES'), ARCH_NODE_TEXT.descMaxLines)
+})
+
+test('a description expands the measured node box by its visible lines', () => {
+  const bare = architectureNodeBox({ label: 'rung1 5.16M | 实测' })
+  const described = architectureNodeBox({
+    label: 'rung1 5.16M | 实测',
+    description: '在三个随机种子上完成训练，报告均值与标准差，并记录失败样本'
+  })
+  assert.ok(described.descriptionLines.length > 0)
+  const visible = Math.min(ARCH_NODE_TEXT.descMaxLines, described.descriptionLines.length)
+  assert.equal(described.h, bare.h + visible * ARCH_NODE_TEXT.descLineH + ARCH_NODE_TEXT.descGap)
 })
 
 test('arrangeArchitectureCard lays a card out without overlaps and grows the canvas', () => {

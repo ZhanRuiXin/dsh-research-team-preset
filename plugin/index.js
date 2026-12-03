@@ -430,7 +430,18 @@ export const ARCH_NODE_GAP = 24
  * `panel/client.js` mirrors this arithmetic exactly; keep the two in step or a
  * layout that checks clean here draws overlapped there.
  */
-export const ARCH_NODE_TEXT = { fontSize: 14, padX: 12, minW: 96, maxW: 220, lineH: 18, minH: 42 }
+export const ARCH_NODE_TEXT = {
+  fontSize: 14,
+  padX: 12,
+  minW: 96,
+  maxW: 220,
+  lineH: 18,
+  minH: 42,
+  descFont: 12.5,
+  descLineH: 16,
+  descGap: 3,
+  descMaxLines: 3
+}
 
 /** Approximate width of one label: CJK counts a full em, Latin 0.55 em. */
 export function measureLabelWidth(label) {
@@ -439,24 +450,22 @@ export function measureLabelWidth(label) {
   return width
 }
 
-/** Wrap a label the way the panel draws it: CJK breaks per character, Latin per word. */
-export function wrapNodeLabel(label) {
-  const usable = (w) => Math.max(24, w - ARCH_NODE_TEXT.padX * 2)
-  const widthOf = (value) => {
+/** Wrap text the way the panel draws it: CJK breaks per character, Latin per word. */
+export function wrapArchText(value, limit, fontSize) {
+  const widthOf = (text) => {
     let total = 0
-    for (const char of String(value)) total += /[\u3400-\u9fff]/.test(char) ? ARCH_NODE_TEXT.fontSize : ARCH_NODE_TEXT.fontSize * 0.55
+    for (const char of String(text)) total += /[\u3400-\u9fff]/.test(char) ? fontSize : fontSize * 0.55
     return total
   }
   const words = []
   let buffer = ''
-  for (const char of String(label ?? '')) {
+  for (const char of String(value ?? '')) {
     if (/[\u3400-\u9fff]/.test(char) || char === ' ') {
       if (buffer !== '') { words.push(buffer); buffer = '' }
       words.push(char)
     } else buffer += char
   }
   if (buffer !== '') words.push(buffer)
-  const limit = usable(ARCH_NODE_TEXT.maxW)
   const lines = []
   let line = ''
   let width = 0
@@ -474,7 +483,7 @@ export function wrapNodeLabel(label) {
       let keep = ''
       let used = 0
       for (const char of chars) {
-        const size = /[\u3400-\u9fff]/.test(char) ? ARCH_NODE_TEXT.fontSize : ARCH_NODE_TEXT.fontSize * 0.55
+        const size = /[\u3400-\u9fff]/.test(char) ? fontSize : fontSize * 0.55
         if (used + size > limit && keep !== '') break
         keep += char
         used += size
@@ -488,16 +497,33 @@ export function wrapNodeLabel(label) {
   return lines.length === 0 ? [''] : lines
 }
 
+export function wrapNodeLabel(label) {
+  return wrapArchText(label, Math.max(24, ARCH_NODE_TEXT.maxW - ARCH_NODE_TEXT.padX * 2), ARCH_NODE_TEXT.fontSize)
+}
+
 /** The box the panel draws for one node: width follows the label, height the wrapped lines. */
 export function architectureNodeBox(node) {
   const label = String(node?.label ?? '')
   const w = Math.min(ARCH_NODE_TEXT.maxW, Math.max(ARCH_NODE_TEXT.minW, Math.ceil(measureLabelWidth(label) + ARCH_NODE_TEXT.padX * 2)))
   const lines = wrapNodeLabel(label)
-  /* The panel draws the first two title lines and reserves a footer line for
-     the kind and description. Keeping the box arithmetic here means the
-     stored coordinates stay valid for the renderer. */
+  const description = String(node?.description ?? '').trim()
+  const descriptionLines = description === ''
+    ? []
+    : wrapArchText(description, Math.max(24, w - ARCH_NODE_TEXT.padX * 2), ARCH_NODE_TEXT.descFont)
   const visible = Math.min(2, lines.length)
-  return { w, h: Math.max(ARCH_NODE_TEXT.minH, visible * ARCH_NODE_TEXT.lineH + 32), lines }
+  const visibleDesc = Math.min(ARCH_NODE_TEXT.descMaxLines, descriptionLines.length)
+  const descriptionHeight = visibleDesc === 0
+    ? 0
+    : visibleDesc * ARCH_NODE_TEXT.descLineH + ARCH_NODE_TEXT.descGap
+  /* Two title lines, a three-line description and a footer line. Keeping the
+     box arithmetic here means stored coordinates stay valid in the panel. */
+  return {
+    w,
+    h: Math.max(ARCH_NODE_TEXT.minH, visible * ARCH_NODE_TEXT.lineH + 32 + descriptionHeight),
+    lines,
+    descriptionLines,
+    descriptionTruncated: descriptionLines.length > ARCH_NODE_TEXT.descMaxLines
+  }
 }
 
 /** Boxes sized from their labels, before any position is chosen. */

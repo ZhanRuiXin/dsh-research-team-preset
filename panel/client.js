@@ -411,6 +411,7 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
     const DESC_LINE_H = 16
     const DESC_GAP = 3
     const DESC_MAX_LINES = 3
+    const KIND_BADGE_W = 40
     const TIP_DESC_MAX = 120
 
     /* The hover card is a preview; keep it readable even for a legacy card
@@ -467,18 +468,17 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
       return lines.length === 0 ? [''] : lines
     }
 
-    function wrapNodeLabel(label) {
-      return wrapNodeText(label, Math.max(24, NODE_MAX_W - NODE_PAD_X * 2), NODE_FONT)
+    function wrapNodeLabel(label, width = NODE_MAX_W - NODE_PAD_X * 2 - KIND_BADGE_W) {
+      return wrapNodeText(label, Math.max(24, width), NODE_FONT)
     }
 
-    /* Width follows the label, height the two title lines plus an optional
-       footer row; same rule as the server's architectureNodeBox. */
+    /* Width follows the label and the title badge, height the two title lines
+       and description; same rule as the server's architectureNodeBox. */
     function sizeNode(node) {
       const label = String(node.label ?? '')
-      const w = Math.min(NODE_MAX_W, Math.max(NODE_MIN_W, Math.ceil(nodeWidthOf(label) + NODE_PAD_X * 2)))
-      const lines = wrapNodeLabel(label)
+      const w = Math.min(NODE_MAX_W, Math.max(NODE_MIN_W, Math.ceil(nodeWidthOf(label) + NODE_PAD_X * 2 + KIND_BADGE_W)))
+      const lines = wrapNodeLabel(label, w - NODE_PAD_X * 2 - KIND_BADGE_W)
       const visible = Math.min(2, lines.length)
-      const hasKind = (node.kind ?? 'module') !== 'module'
       const description = String(node.description ?? '').trim()
       const descriptionLines = description === ''
         ? []
@@ -492,7 +492,7 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
         x: Number(node.x) || 0,
         y: Number(node.y) || 0,
         w,
-        h: Math.max(NODE_MIN_H, visible * NODE_LINE_H + 14 + (hasKind ? 18 : 0) + descriptionHeight),
+        h: Math.max(NODE_MIN_H, visible * NODE_LINE_H + 14 + descriptionHeight),
         lines,
         descriptionLines,
         descriptionTruncated: descriptionLines.length > DESC_MAX_LINES,
@@ -716,6 +716,8 @@ function statusLabel(status) {
 .rtp-tip{position:absolute;z-index:80;width:244px;max-width:calc(100% - 16px);padding:8px 10px;border-radius:9px;background:var(--dsw-alias-bg-layer-3);border:.5px solid var(--dsw-alias-border-l2);box-shadow:var(--dsw-shadow-lv2);font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);pointer-events:none;animation:rtp-tip-in .12s ease-out}
 .rtp-tiparrow{position:absolute;top:-5px;width:9px;height:9px;transform:rotate(45deg);background:var(--dsw-alias-bg-layer-3);border-left:.5px solid var(--dsw-alias-border-l2);border-top:.5px solid var(--dsw-alias-border-l2)}
 .rtp-tipbody{position:relative}
+.rtp-tipbadges{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px}
+.rtp-tipbadge{display:inline-flex;align-items:center;height:16px;padding:0 5px;border:.5px solid;border-radius:4px;font-size:10.5px;line-height:14px;color:var(--dsw-alias-label-primary);white-space:nowrap}
 @keyframes rtp-tip-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.rtp-tip{animation:none}}
 .rtp-tiptitle{margin-bottom:3px;font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary)}
@@ -1897,13 +1899,16 @@ function statusLabel(status) {
         }
         return h('span', { key: 'pill', className: `rtp-pill ${tone}` }, memberLabel(value))
       }
-      const openTip = React.useCallback((event, lines) => {
+      const openTip = React.useCallback((event, lines, badges) => {
         const rootEl = rootRef.current
         if (rootEl === null) return
+        const marks = Array.isArray(badges)
+          ? badges.filter((badge) => badge !== null && typeof badge === 'object' && String(badge.text || '').trim() !== '')
+          : []
         const rect = event.currentTarget.getBoundingClientRect()
         const box = rootEl.getBoundingClientRect()
         const width = Math.min(244, Math.max(160, box.width - 16))
-        const height = estimateTipHeight(lines, width)
+        const height = estimateTipHeight(lines, width) + (marks.length > 0 ? 20 : 0)
         const scrollTop = rootEl.scrollTop || 0
         const anchor = rect.left - box.left + 21
         const left = Math.max(8, Math.min(anchor - 26, box.width - width - 8))
@@ -1912,7 +1917,7 @@ function statusLabel(status) {
         const top = below + height > box.height + scrollTop
           ? Math.max(8, rect.top - box.top + scrollTop - height - 9)
           : below
-        setHover({ lines, left, top, arrow, anchorBottom: rect.bottom - box.top + scrollTop, anchorTop: rect.top - box.top + scrollTop, height, width, adjusted: false })
+        setHover({ lines, badges: marks, left, top, arrow, anchorBottom: rect.bottom - box.top + scrollTop, anchorTop: rect.top - box.top + scrollTop, height, width, adjusted: false })
       }, [])
       const closeTip = React.useCallback(() => setHover(null), [])
 
@@ -2344,7 +2349,16 @@ function statusLabel(status) {
           style: { left: `${hover.left}px`, top: `${hover.top}px` }
         }, [
           h('span', { key: 'arrow', className: 'rtp-tiparrow', style: { left: `${hover.arrow}px` } }),
-          h('div', { key: 'lines', className: 'rtp-tipbody' }, hover.lines.map((line, index) => h('div', { key: `l${index}`, className: index === 0 ? 'rtp-tiptitle' : 'rtp-tipline' }, line)))
+          h('div', { key: 'body', className: 'rtp-tipbody' }, [
+            Array.isArray(hover.badges) && hover.badges.length > 0
+              ? h('div', { key: 'badges', className: 'rtp-tipbadges' }, hover.badges.map((badge, index) => h('span', {
+                key: `b${index}`,
+                className: 'rtp-tipbadge',
+                style: { borderColor: badge.color }
+              }, String(badge.text))))
+              : null,
+            ...hover.lines.map((line, index) => h('div', { key: `l${index}`, className: index === 0 ? 'rtp-tiptitle' : 'rtp-tipline' }, line))
+          ])
         ]),
         toast === ''
           ? null

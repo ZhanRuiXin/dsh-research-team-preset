@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const source = fs.readFileSync(path.join(here, '..', 'panel', 'client.js'), 'utf8')
+const chunk = fs.readFileSync(path.join(here, '..', 'panel', 'client.archflow.js'), 'utf8')
 
 /* The panel ships as one prebuilt module, so Section is not exported. Slice the
  * function out of the real source and run it with a minimal createElement: the
@@ -121,6 +122,13 @@ test('a work item architecture link opens the architecture section', () => {
   assert.match(source, /entry\.architectures/, 'work items do not read their architecture links')
   assert.match(source, /openLinkedArch\(item\.id\)/, 'the association chip is not wired to the opener')
   assert.match(source, /scrollIntoView/, 'the opener does not reveal the card')
+})
+
+test('architecture nodes label their kind and suppress the native title', () => {
+  assert.match(chunk, /rtp-flow-titlekind/, 'the node has no kind badge')
+  assert.ok(!chunk.includes('title: [data.label'), 'the node still sets a native title tooltip')
+  assert.match(source, /rtp-tipbadges/, 'the hover card has no badge row')
+  assert.match(source, /hover\.badges/, 'the hover card does not render its badges')
 })
 
 test('work items and experiments carry an @ reference button', () => {

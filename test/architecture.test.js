@@ -678,6 +678,7 @@ test('the panel mirrors the server box metrics', () => {
   assert.equal(number('NODE_MAX_W'), ARCH_NODE_TEXT.maxW)
   assert.equal(number('NODE_LINE_H'), ARCH_NODE_TEXT.lineH)
   assert.equal(number('NODE_MIN_H'), ARCH_NODE_TEXT.minH)
+  assert.equal(number('KIND_BADGE_W'), ARCH_NODE_TEXT.badgeW)
   const numeric = (name) => Number(new RegExp(`const ${name} = ([0-9.]+)`).exec(source)[1])
   assert.equal(numeric('DESC_FONT'), ARCH_NODE_TEXT.descFont)
   assert.equal(numeric('DESC_LINE_H'), ARCH_NODE_TEXT.descLineH)
@@ -697,11 +698,12 @@ test('a description expands the measured node box by its visible lines', () => {
   assert.equal(described.h, Math.max(ARCH_NODE_TEXT.minH, titleH + 14 + visible * ARCH_NODE_TEXT.descLineH + ARCH_NODE_TEXT.descGap))
 })
 
-test('a default module kind reserves no footer line', () => {
+test('a kind badge sits inside the title row without a footer', () => {
   const label = 'load the manifest before training'
   const plain = architectureNodeBox({ label })
   const tagged = architectureNodeBox({ label, kind: 'output' })
-  assert.equal(tagged.h, plain.h + 18)
+  assert.equal(tagged.h, plain.h)
+  assert.equal(tagged.w, plain.w)
 })
 
 test('arrangeArchitectureCard lays a card out without overlaps and grows the canvas', () => {

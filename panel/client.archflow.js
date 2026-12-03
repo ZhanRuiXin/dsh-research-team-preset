@@ -9900,9 +9900,10 @@ function ArchitectureFlow(props) {
   function frame2(instance) {
     const rect = wrapRef.current.getBoundingClientRect();
     const bounds = getNodesBounds2(instance.getNodes());
+    if (rect.width <= 0 || rect.height <= 0 || bounds.width <= 0 || bounds.height <= 0) return;
     const pad = 18;
     const fit = Math.min((rect.width - pad * 2) / bounds.width, (rect.height - pad * 2) / bounds.height);
-    const zoom4 = fit >= 0.8 ? Math.min(1.2, fit) : 0.85;
+    const zoom4 = Math.max(0.15, Math.min(1.2, fit));
     const freeX = rect.width - pad * 2 - bounds.width * zoom4;
     const freeY = rect.height - pad * 2 - bounds.height * zoom4;
     const x = pad + (freeX > 0 ? freeX / 2 : 0) - bounds.x * zoom4;
@@ -9910,6 +9911,22 @@ function ArchitectureFlow(props) {
     instance.setViewport({ x, y, zoom: zoom4 });
     setZoom(Math.round(zoom4 * 100));
   }
+  React2.useEffect(() => {
+    const el = wrapRef.current;
+    if (el === null || typeof ResizeObserver === "undefined") return void 0;
+    let request = 0;
+    const observer = new ResizeObserver(() => {
+      if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(request);
+      request = requestAnimationFrame(() => {
+        if (flowRef.current !== null) frame2(flowRef.current);
+      });
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(request);
+    };
+  }, []);
   return h("div", {
     className: "rtp-flow",
     "data-zoom": zoom3 >= 72 ? "full" : "compact",

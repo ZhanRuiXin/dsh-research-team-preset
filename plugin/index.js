@@ -2262,7 +2262,7 @@ export function apply(ctx) {
   const disposeArchitecture = ctx.tools.register({
     name: 'research_architecture',
     description:
-      'Read or update the architecture cards shown in the Research sidebar: the diagrams of this project, stored as JSON under .research/architecture/<id>.json. A project names its own groups, one group per aspect it wants to show (for example method, implementation, data or training), and the panel draws one chip row per group; put every card in the group it belongs to. Use op=list to see them, op=get to read one, op=save to create or update, op=check to audit the layout, op=arrange to re-lay it out automatically, op=remove to delete, op=archive to retire one and op=restore to bring it back. A card is a node/edge graph with absolute coordinates, a specific short title shown on its chip and a description shown in the chip hover card, and it already sits in its group row, so do not repeat the group name as a prefix (write 分析路径, not 实现：分析路径); before updating an existing card, read it and pass expectedVersion so a concurrent edit is not overwritten. op=archive retires a card without deleting it, and an archived card is hidden from the panel until op=restore brings it back. The user can select nodes in the sidebar and quote them into the conversation composer; when the point should stay with the card, record it in `notes` with op=save, and read the card before answering it. The designer owns the method card and the builder owns the implementation card; the advisor reads both before a review, and the reviewer checks them at the results gate. You cannot see the rendered picture, so after op=save call op=check: it reports boxes that overlap, sit closer than 24 px, run past the canvas, or edges that cross, in plain coordinates. Fix the coordinates yourself or call op=arrange: it sizes every box from its label exactly the way the panel draws it (CJK counts one em, Latin 0.55 em, width capped at 220), orders each level to reduce crossed edges, lays the card out left-to-right and falls back to top-to-bottom only when that is clearly more legible in the narrow sidebar, grows the canvas and saves the result; then op=check again until it is clean. Node w and h in the card are ignored, because the panel measures the box from the label. Both a card and a node may carry a `description` of up to 120 characters. The card description is the short summary in the chip hover card; the node description shows up to three lines on the box and the full text in its hover card. Keep them summaries: move longer detail into `notes` instead of stretching the hover card.',
+      'Read or update the architecture cards shown in the Research sidebar: the diagrams of this project, stored as JSON under .research/architecture/<id>.json. A project names its own groups, one group per aspect it wants to show (for example method, implementation, data or training), and the panel draws one chip row per group; put every card in the group it belongs to. Use op=list to see them, op=get to read one, op=save to create or update, op=check to audit the layout, op=arrange to re-lay it out automatically, op=remove to delete, op=archive to retire one and op=restore to bring it back. A card is a node/edge graph with absolute coordinates, a specific short title shown on its chip and a description shown in the chip hover card, and it already sits in its group row, so do not repeat the group name as a prefix (write 分析路径, not 实现：分析路径); before updating an existing card, read it and pass expectedVersion so a concurrent edit is not overwritten. Tag each node with its role when it is clear: `input` for an external source, `data` for a dataset or preprocessing step, `module` for an ordinary step (the default), `output` for a result, `loss` for an objective, and `note` for an annotation; the kind selects the accent and badge, so leaving every node at module makes the diagram uniform. op=archive retires a card without deleting it, and an archived card is hidden from the panel until op=restore brings it back. The user can select nodes in the sidebar and quote them into the conversation composer; when the point should stay with the card, record it in `notes` with op=save, and read the card before answering it. The designer owns the method card and the builder owns the implementation card; the advisor reads both before a review, and the reviewer checks them at the results gate. You cannot see the rendered picture, so after op=save call op=check: it reports boxes that overlap, sit closer than 24 px, run past the canvas, or edges that cross, in plain coordinates. Fix the coordinates yourself or call op=arrange: it sizes every box from its label exactly the way the panel draws it (CJK counts one em, Latin 0.55 em, width capped at 220), orders each level to reduce crossed edges, lays the card out left-to-right and falls back to top-to-bottom only when that is clearly more legible in the narrow sidebar, grows the canvas and saves the result; then op=check again until it is clean. Node w and h in the card are ignored, because the panel measures the box from the label. Both a card and a node may carry a `description` of up to 120 characters. The card description is the short summary in the chip hover card; the node description shows up to three lines on the box and the full text in its hover card. Keep them summaries: move longer detail into `notes` instead of stretching the hover card.',
     parameters: {
       type: 'object',
       properties: {
@@ -2270,7 +2270,58 @@ export function apply(ctx) {
         id: { type: 'string', description: 'Card id matching [a-z0-9][a-z0-9_-]{0,63}.' },
         card: {
           type: 'object',
-          description: 'Full card for op=save: id, title (a specific short title, under 40 characters, shown on the sidebar chip; the chip already sits in its group row, so do not prefix it with the group name), description (a short summary shown in the chip hover card, up to 120 characters), group (the aspect this card belongs to, up to 24 characters, for example 方法, 实现, 数据 or 训练; a project defines its own), kind (an optional color hint: method, model, experiment, pipeline), canvas {width,height}, nodes [{id,label,kind,x,y,description}], edges [{from,to,label}], and notes. The optional node description (up to 120 characters) appears in the node hover card and on three box lines; w and h are ignored because the box is measured from the label. The panel is a narrow column: keep 3 to 8 nodes and short labels (a label wraps to at most two lines), and call op=arrange to place them instead of hand-writing coordinates.'
+          description: 'Full card for op=save: id, title (a specific short title, under 40 characters, shown on the sidebar chip; the chip already sits in its group row, so do not prefix it with the group name), description (a short summary shown in the chip hover card, up to 120 characters), group (the aspect this card belongs to, up to 24 characters, for example 方法, 实现, 数据 or 训练; a project defines its own), kind (an optional color hint: method, model, experiment, pipeline), canvas {width,height}, nodes, edges, and notes. The panel is a narrow column: keep 3 to 8 nodes and short labels (a label wraps to at most two lines), and call op=arrange to place them instead of hand-writing coordinates. Node w and h are ignored because the box is measured from the label. Set each node kind when its role is clear: input for a source, data for a dataset or preprocessing step, module for an ordinary step (the default), output for a result, loss for an objective, note for an annotation. The kind drives the node accent and badge.',
+          properties: {
+            id: { type: 'string', description: 'Card id matching [a-z0-9][a-z0-9_-]{0,63}.' },
+            title: { type: 'string', description: 'Short title shown on the sidebar chip; do not prefix it with the group name.' },
+            description: { type: 'string', description: 'Short hover summary, up to 120 characters. Put longer detail in notes.' },
+            group: { type: 'string', description: 'Card group, up to 24 characters; the project defines its own groups.' },
+            kind: { type: 'string', enum: CARD_KINDS, description: 'Optional card category color hint.' },
+            canvas: { type: 'object', properties: { width: { type: 'number' }, height: { type: 'number' } } },
+            nodes: {
+              type: 'array',
+              description: 'Diagram nodes. Keep 3 to 8. Label wraps to at most two lines.',
+              items: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string' },
+                  label: { type: 'string' },
+                  kind: {
+                    type: 'string',
+                    enum: NODE_KINDS,
+                    description: 'Node role. input = external source; data = dataset or preprocessing; module = ordinary step (default); output = result; loss = objective; note = annotation. Selects the accent and badge.'
+                  },
+                  description: { type: 'string', description: 'Optional hover summary, up to 120 characters; the box shows three lines.' },
+                  x: { type: 'number' },
+                  y: { type: 'number' },
+                  w: { type: 'number' },
+                  h: { type: 'number' }
+                }
+              }
+            },
+            edges: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  from: { type: 'string' },
+                  to: { type: 'string' },
+                  label: { type: 'string' }
+                }
+              }
+            },
+            notes: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string' },
+                  text: { type: 'string' },
+                  targets: { type: 'array', items: { type: 'string' } }
+                }
+              }
+            }
+          }
         },
         expectedVersion: { type: 'number', description: 'For op=save on an existing card, the version you read; a mismatch is rejected.' }
       },

@@ -9711,7 +9711,7 @@ function ArchitectureNode(props) {
     },
     onMouseEnter: (event) => data.onHover(event, [
       data.label,
-      data.description,
+      data.hoverDescription || data.description,
       `${data.kindLabel || data.kind} \xB7 ${data.id}`
     ].filter((line) => String(line || "").trim() !== "")),
     onMouseLeave: () => data.onHoverEnd()

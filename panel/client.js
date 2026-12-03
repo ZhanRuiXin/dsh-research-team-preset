@@ -411,6 +411,15 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
     const DESC_LINE_H = 16
     const DESC_GAP = 3
     const DESC_MAX_LINES = 3
+    const TIP_DESC_MAX = 120
+
+    /* The hover card is a preview; keep it readable even for a legacy card
+       whose description predates the save limit. */
+    function tipText(value) {
+      const text = String(value ?? '').trim()
+      const chars = Array.from(text)
+      return chars.length <= TIP_DESC_MAX ? text : `${chars.slice(0, TIP_DESC_MAX).join('')}…`
+    }
 
     /* Deterministic box metrics mirrored from plugin/index.js ARCH_NODE_TEXT:
        the panel and the layout tool must agree, or a card that checks clean
@@ -1100,7 +1109,7 @@ function statusLabel(status) {
             props.onToggle(node.id)
           },
           onPointerDown: (event) => event.stopPropagation(),
-          onMouseEnter: (event) => props.onNodeHover(event, [node.label, node.description, `${t(KIND_LABELS[node.kind] || node.kind || '模块')} · ${node.id}`].filter((line) => String(line ?? '').trim() !== '')),
+          onMouseEnter: (event) => props.onNodeHover(event, [node.label, tipText(node.description), `${t(KIND_LABELS[node.kind] || node.kind || '模块')} · ${node.id}`].filter((line) => String(line ?? '').trim() !== '')),
           onMouseLeave: () => props.onNodeHoverEnd(),
           style: { cursor: 'pointer' }
         }, [
@@ -1246,7 +1255,11 @@ function statusLabel(status) {
       }, [])
       const nodes = (Array.isArray(props.card.nodes) ? props.card.nodes : []).map((node) => {
         const sized = sizeNode(node)
-        return { ...sized, description: String(node.description ?? '') }
+        return {
+          ...sized,
+          description: String(node.description ?? ''),
+          hoverDescription: tipText(node.description)
+        }
       })
       if (error !== '') {
         return h('div', { className: 'rtp-canvas rtp-flow-state' }, [
@@ -1787,7 +1800,7 @@ function statusLabel(status) {
         const lines = [`${label} · v${entry.version}`]
         const title = entry.title || entry.id
         if (title !== label) lines.push(tf('标题：{title}', { title }))
-        lines.push(t(entry.description || entry.summary || CARD_KIND_LABELS[entry.kind] || '架构'))
+        lines.push(tipText(t(entry.description || entry.summary || CARD_KIND_LABELS[entry.kind] || '架构')))
         return lines
       }
       const archiveCard = (entry, archived) => {

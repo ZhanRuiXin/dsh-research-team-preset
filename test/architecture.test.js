@@ -503,7 +503,7 @@ test('checkArchitectureCard audits the laid-out diagram, not stale coordinates',
   }
 })
 
-test('a node keeps the one-line description its hover card shows', () => {
+test('a node keeps the description its hover card shows', () => {
   const root = makeRoot()
   const saved = saveArchitectureCard(root, {
     id: 'hover-card',
@@ -520,6 +520,40 @@ test('a node keeps the one-line description its hover card shows', () => {
   const described = card.nodes.find((node) => node.id === 'a')
   assert.equal(described.description, 'reads the manifest before anything else runs')
   assert.equal(card.nodes.find((node) => node.id === 'b').description, '')
+})
+
+test('a new overlong description is refused but a legacy one can be saved', () => {
+  const root = makeRoot()
+  const long = 'x'.repeat(121)
+  const rejected = saveArchitectureCard(root, {
+    id: 'overlong',
+    nodes: [{ id: 'a', label: 'Load', description: long }]
+  })
+  assert.match(rejected.error, /node "a" description is 121 characters/)
+
+  const cardToo = saveArchitectureCard(root, {
+    id: 'overlong-card',
+    description: long,
+    nodes: [{ id: 'a', label: 'Load' }]
+  })
+  assert.match(cardToo.error, /card description is 121 characters/)
+
+  const dir = path.join(root, '.research', 'architecture')
+  fs.mkdirSync(dir, { recursive: true })
+  const legacy = {
+    id: 'legacy-hover',
+    version: 1,
+    title: 'Legacy',
+    description: '旧卡片较长的说明'.repeat(20),
+    nodes: [{ id: 'a', label: 'Load', description: '旧节点较长的说明'.repeat(16) }],
+    edges: [],
+    canvas: { width: 320, height: 200 }
+  }
+  fs.writeFileSync(path.join(dir, `${legacy.id}.json`), JSON.stringify(legacy))
+  const previous = readArchitectureCard(root, legacy.id)
+  const resaved = saveArchitectureCard(root, { ...previous, notes: [] }, previous.version)
+  assert.equal(resaved.error, undefined)
+  assert.equal(resaved.nodes[0].description, legacy.nodes[0].description)
 })
 
 test('saving a card stores the arranged coordinates', () => {

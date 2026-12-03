@@ -411,7 +411,8 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
     const DESC_LINE_H = 16
     const DESC_GAP = 3
     const DESC_MAX_LINES = 3
-    const KIND_BADGE_W = 40
+    const KIND_BADGE_H = 16
+    const KIND_BADGE_GAP = 3
     const TIP_DESC_MAX = 120
 
     /* The hover card is a preview; keep it readable even for a legacy card
@@ -468,16 +469,16 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
       return lines.length === 0 ? [''] : lines
     }
 
-    function wrapNodeLabel(label, width = NODE_MAX_W - NODE_PAD_X * 2 - KIND_BADGE_W) {
+    function wrapNodeLabel(label, width = NODE_MAX_W - NODE_PAD_X * 2) {
       return wrapNodeText(label, Math.max(24, width), NODE_FONT)
     }
 
-    /* Width follows the label and the title badge, height the two title lines
-       and description; same rule as the server's architectureNodeBox. */
+    /* Width follows the label; height adds the kind badge row, two title lines
+       and description. Same rule as the server's architectureNodeBox. */
     function sizeNode(node) {
       const label = String(node.label ?? '')
-      const w = Math.min(NODE_MAX_W, Math.max(NODE_MIN_W, Math.ceil(nodeWidthOf(label) + NODE_PAD_X * 2 + KIND_BADGE_W)))
-      const lines = wrapNodeLabel(label, w - NODE_PAD_X * 2 - KIND_BADGE_W)
+      const w = Math.min(NODE_MAX_W, Math.max(NODE_MIN_W, Math.ceil(nodeWidthOf(label) + NODE_PAD_X * 2)))
+      const lines = wrapNodeLabel(label, w - NODE_PAD_X * 2)
       const visible = Math.min(2, lines.length)
       const description = String(node.description ?? '').trim()
       const descriptionLines = description === ''
@@ -492,7 +493,7 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
         x: Number(node.x) || 0,
         y: Number(node.y) || 0,
         w,
-        h: Math.max(NODE_MIN_H, visible * NODE_LINE_H + 14 + descriptionHeight),
+        h: Math.max(NODE_MIN_H, visible * NODE_LINE_H + 14 + KIND_BADGE_H + KIND_BADGE_GAP + descriptionHeight),
         lines,
         descriptionLines,
         descriptionTruncated: descriptionLines.length > DESC_MAX_LINES,
@@ -716,8 +717,8 @@ function statusLabel(status) {
 .rtp-tip{position:absolute;z-index:80;width:244px;max-width:calc(100% - 16px);padding:8px 10px;border-radius:9px;background:var(--dsw-alias-bg-layer-3);border:.5px solid var(--dsw-alias-border-l2);box-shadow:var(--dsw-shadow-lv2);font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);pointer-events:none;animation:rtp-tip-in .12s ease-out}
 .rtp-tiparrow{position:absolute;top:-5px;width:9px;height:9px;transform:rotate(45deg);background:var(--dsw-alias-bg-layer-3);border-left:.5px solid var(--dsw-alias-border-l2);border-top:.5px solid var(--dsw-alias-border-l2)}
 .rtp-tipbody{position:relative}
-.rtp-tipbadges{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px}
-.rtp-tipbadge{display:inline-flex;align-items:center;height:16px;padding:0 5px;border:.5px solid;border-radius:4px;font-size:10.5px;line-height:14px;color:var(--dsw-alias-label-primary);white-space:nowrap}
+.rtp-tipbadges{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:5px}
+.rtp-tipbadge{display:inline-flex;box-sizing:border-box;align-items:center;height:17px;padding:0 6px;border:1px solid;border-radius:5px;background:var(--dsw-alias-bg-layer-2);font-size:10.5px;font-weight:500;line-height:14px;color:var(--dsw-alias-label-primary);white-space:nowrap}
 @keyframes rtp-tip-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.rtp-tip{animation:none}}
 .rtp-tiptitle{margin-bottom:3px;font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary)}

@@ -469,7 +469,8 @@ export const ARCH_NODE_TEXT = {
   descLineH: 16,
   descGap: 3,
   descMaxLines: 3,
-  badgeW: 40
+  badgeH: 16,
+  badgeGap: 3
 }
 
 /** Approximate width of one label: CJK counts a full em, Latin 0.55 em. */
@@ -526,15 +527,15 @@ export function wrapArchText(value, limit, fontSize) {
   return lines.length === 0 ? [''] : lines
 }
 
-export function wrapNodeLabel(label, width = ARCH_NODE_TEXT.maxW - ARCH_NODE_TEXT.padX * 2 - ARCH_NODE_TEXT.badgeW) {
+export function wrapNodeLabel(label, width = ARCH_NODE_TEXT.maxW - ARCH_NODE_TEXT.padX * 2) {
   return wrapArchText(label, Math.max(24, width), ARCH_NODE_TEXT.fontSize)
 }
 
 /** The box the panel draws for one node: width follows the label, height the wrapped lines. */
 export function architectureNodeBox(node) {
   const label = String(node?.label ?? '')
-  const w = Math.min(ARCH_NODE_TEXT.maxW, Math.max(ARCH_NODE_TEXT.minW, Math.ceil(measureLabelWidth(label) + ARCH_NODE_TEXT.padX * 2 + ARCH_NODE_TEXT.badgeW)))
-  const lines = wrapNodeLabel(label, w - ARCH_NODE_TEXT.padX * 2 - ARCH_NODE_TEXT.badgeW)
+  const w = Math.min(ARCH_NODE_TEXT.maxW, Math.max(ARCH_NODE_TEXT.minW, Math.ceil(measureLabelWidth(label) + ARCH_NODE_TEXT.padX * 2)))
+  const lines = wrapNodeLabel(label, w - ARCH_NODE_TEXT.padX * 2)
   const description = String(node?.description ?? '').trim()
   const descriptionLines = description === ''
     ? []
@@ -544,11 +545,10 @@ export function architectureNodeBox(node) {
   const descriptionHeight = visibleDesc === 0
     ? 0
     : visibleDesc * ARCH_NODE_TEXT.descLineH + ARCH_NODE_TEXT.descGap
-  /* Two title lines and a three-line description; the kind badge sits inside
-     the first title line, so it adds no footer row. */
+  /* A kind badge row above two title lines, then up to three description lines. */
   return {
     w,
-    h: Math.max(ARCH_NODE_TEXT.minH, visible * ARCH_NODE_TEXT.lineH + 14 + descriptionHeight),
+    h: Math.max(ARCH_NODE_TEXT.minH, visible * ARCH_NODE_TEXT.lineH + 14 + ARCH_NODE_TEXT.badgeH + ARCH_NODE_TEXT.badgeGap + descriptionHeight),
     lines,
     descriptionLines,
     descriptionTruncated: descriptionLines.length > ARCH_NODE_TEXT.descMaxLines

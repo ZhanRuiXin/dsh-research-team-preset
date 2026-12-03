@@ -678,7 +678,8 @@ test('the panel mirrors the server box metrics', () => {
   assert.equal(number('NODE_MAX_W'), ARCH_NODE_TEXT.maxW)
   assert.equal(number('NODE_LINE_H'), ARCH_NODE_TEXT.lineH)
   assert.equal(number('NODE_MIN_H'), ARCH_NODE_TEXT.minH)
-  assert.equal(number('KIND_BADGE_W'), ARCH_NODE_TEXT.badgeW)
+  assert.equal(number('KIND_BADGE_H'), ARCH_NODE_TEXT.badgeH)
+  assert.equal(number('KIND_BADGE_GAP'), ARCH_NODE_TEXT.badgeGap)
   const numeric = (name) => Number(new RegExp(`const ${name} = ([0-9.]+)`).exec(source)[1])
   assert.equal(numeric('DESC_FONT'), ARCH_NODE_TEXT.descFont)
   assert.equal(numeric('DESC_LINE_H'), ARCH_NODE_TEXT.descLineH)
@@ -695,15 +696,17 @@ test('a description expands the measured node box by its visible lines', () => {
   assert.ok(described.descriptionLines.length > 0)
   const visible = Math.min(ARCH_NODE_TEXT.descMaxLines, described.descriptionLines.length)
   const titleH = Math.min(2, bare.lines.length) * ARCH_NODE_TEXT.lineH
-  assert.equal(described.h, Math.max(ARCH_NODE_TEXT.minH, titleH + 14 + visible * ARCH_NODE_TEXT.descLineH + ARCH_NODE_TEXT.descGap))
+  assert.equal(described.h, Math.max(ARCH_NODE_TEXT.minH, titleH + 14 + ARCH_NODE_TEXT.badgeH + ARCH_NODE_TEXT.badgeGap + visible * ARCH_NODE_TEXT.descLineH + ARCH_NODE_TEXT.descGap))
 })
 
-test('a kind badge sits inside the title row without a footer', () => {
+test('a kind badge sits above the title without resizing the box', () => {
   const label = 'load the manifest before training'
   const plain = architectureNodeBox({ label })
   const tagged = architectureNodeBox({ label, kind: 'output' })
   assert.equal(tagged.h, plain.h)
   assert.equal(tagged.w, plain.w)
+  const titleH = Math.min(2, plain.lines.length) * ARCH_NODE_TEXT.lineH
+  assert.equal(plain.h, Math.max(ARCH_NODE_TEXT.minH, titleH + 14 + ARCH_NODE_TEXT.badgeH + ARCH_NODE_TEXT.badgeGap))
 })
 
 test('arrangeArchitectureCard lays a card out without overlaps and grows the canvas', () => {

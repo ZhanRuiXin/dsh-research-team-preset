@@ -115,6 +115,14 @@ test('selecting an architecture chip adds no width', () => {
   assert.match(source, /\.rtp-architem\.on\{[^}]*background/, 'the selected chip lost its background cue')
 })
 
+test('a work item architecture link opens the architecture section', () => {
+  assert.match(source, /const openLinkedArch = React\.useCallback/, 'the link has no opener')
+  assert.match(source, /id: 'rtp-arch-section'/, 'the architecture section has no scroll target')
+  assert.match(source, /entry\.architectures/, 'work items do not read their architecture links')
+  assert.match(source, /openLinkedArch\(item\.id\)/, 'the association chip is not wired to the opener')
+  assert.match(source, /scrollIntoView/, 'the opener does not reveal the card')
+})
+
 test('work items and experiments carry an @ reference button', () => {
   assert.match(source, /function referenceOfItem\(entry\) \{\s*return tf\('@工作项 #\{id\}「\{title\}」'/, 'the work-item reference text is missing')
   assert.match(source, /function referenceOfRun\(entry\) \{\s*return tf\('@实验 \{name\}'/, 'the experiment reference text is missing')

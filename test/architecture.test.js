@@ -419,7 +419,7 @@ test('architecture cards keep the group the project defines', () => {
 test('the panel summarises work items and counts the finished ones', () => {
   const root = makeRoot()
   writePlan(root, { objective: 'test objective', milestone: 'M1', next: 'write the panel' })
-  upsertItem(root, { id: 'alpha', title: 'Alpha', owner: 'lead', status: 'in_progress', next: 'do alpha', kind: 'gated' })
+  upsertItem(root, { id: 'alpha', title: 'Alpha', owner: 'lead', status: 'in_progress', next: 'do alpha', kind: 'gated', architectures: ['method'] })
   upsertItem(root, { id: 'beta', title: 'Beta', owner: 'builder', status: 'blocked', blocked: 'waiting for the data sample', kind: 'gated' })
   upsertItem(root, { id: 'gamma', title: 'Gamma', owner: 'lead', status: 'in_review', kind: 'gated' })
   upsertItem(root, { id: 'gamma', status: 'done', by: 'user' })
@@ -431,6 +431,7 @@ test('the panel summarises work items and counts the finished ones', () => {
   const alpha = state.cards.find((entry) => entry.id === 'alpha')
   assert.equal(alpha.status, 'in_progress')
   assert.equal(alpha.next, 'do alpha')
+  assert.deepEqual(alpha.architectures, ['method'])
   const beta = state.cards.find((entry) => entry.id === 'beta')
   assert.equal(beta.status, 'blocked')
   assert.match(beta.blocked, /data sample/)

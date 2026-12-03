@@ -248,6 +248,13 @@ function normalizeItem(input) {
           .filter((entry) => entry.path.length > 0 || entry.url.length > 0)
           .slice(0, 20)
       : [],
+    architectures: Array.isArray(input.architectures)
+      ? Array.from(new Set(input.architectures
+          .filter((id) => typeof id === 'string')
+          .map((id) => id.trim().toLowerCase())
+          .filter((id) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)))
+      ).slice(0, 12)
+      : [],
     checklist: Array.isArray(input.checklist)
       ? input.checklist.map((entry) => ({
           text: short(entry?.text, 300),
@@ -315,6 +322,11 @@ function renderCard(root, item) {
   if (item.evidence.length > 0) {
     lines.push('## Evidence', '')
     for (const entry of item.evidence) lines.push(`- ${entry}`)
+    lines.push('')
+  }
+  if (item.architectures.length > 0) {
+    lines.push('## Architecture cards', '')
+    for (const id of item.architectures) lines.push(`- ${id}`)
     lines.push('')
   }
   lines.push(BODY_MARKER, '', body, '')

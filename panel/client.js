@@ -670,6 +670,10 @@ function statusLabel(status) {
 .rtp-subrow .rtp-rowtitle{font-size:15px;line-height:1.4}
 .rtp-subrow .rtp-rowmeta{font-size:13px;margin-top:2px}
 .rtp-itemextra{margin-top:5px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);white-space:normal;overflow-wrap:anywhere}
+.rtp-itemlinks{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px;font-size:12.5px;color:var(--dsw-alias-label-tertiary)}
+.rtp-itemlinkslabel{flex:0 0 auto}
+.rtp-archlink{display:inline-flex;align-items:center;max-width:210px;height:23px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.rtp-archlink:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l2)}
 .rtp-files{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
 .rtp-fileslabel{font-size:12.5px;line-height:1.4;color:var(--dsw-alias-label-tertiary)}
 .rtp-file{display:inline-flex;align-items:center;max-width:100%;height:24px;padding:0 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
@@ -846,7 +850,7 @@ function statusLabel(status) {
           props.onToggle()
         }
       }
-      return h('section', { className: 'rtp-section' }, [
+      return h('section', { className: 'rtp-section', id: props.id }, [
         h('div', head, [
           collapsible
             ? h('svg', {
@@ -1544,6 +1548,10 @@ function statusLabel(status) {
       const architectures = (state && state.architectures) || []
       const visibleArch = architectures.filter((entry) => entry.archived !== true)
       const card = visibleArch.find((entry) => entry.id === selectedCard) || visibleArch[0]
+      const archCardById = new Map(visibleArch.map((entry) => [entry.id, entry]))
+      const linkedCardsOf = (entry) => (Array.isArray(entry.architectures) ? entry.architectures : [])
+        .map((id) => archCardById.get(id))
+        .filter((entry) => entry !== undefined)
       const worklog = (state && state.worklog) || {}
       const cards = (state && state.cards) || []
       const runs = (state && state.runs) || []
@@ -1561,6 +1569,24 @@ function statusLabel(status) {
         setSelectedNodes((current) => Array.from(new Set([...current, ...ids])))
       }, [])
       const clearSelection = React.useCallback(() => setSelectedNodes([]), [])
+      const openLinkedArch = React.useCallback((id) => {
+        if (typeof id !== 'string' || id === '') return
+        setSelectedCard(id)
+        setSelectedNodes([])
+        if (folded.arch === true) {
+          const next = { ...folded, arch: false }
+          foldedSent = true
+          setFolded(next)
+          writeFolded(next)
+          postPanelUi(sessionId, next, litOpen)
+        }
+        if (typeof requestAnimationFrame !== 'function') return
+        requestAnimationFrame(() => {
+          const rootEl = rootRef.current
+          const section = rootEl === null ? null : rootEl.querySelector('#rtp-arch-section')
+          if (section !== null) section.scrollIntoView({ block: 'start', behavior: 'smooth' })
+        })
+      }, [folded, litOpen, sessionId])
 
       async function postPanel(payload, message) {
         setBusy(true)
@@ -1936,6 +1962,7 @@ function statusLabel(status) {
         .slice(0, 3)
       const archSection = h(Section, {
         key: 'arch',
+        id: 'rtp-arch-section',
         title: t('架构'),
         count: 0,
         collapsed: folded.arch === true,
@@ -2024,6 +2051,7 @@ function statusLabel(status) {
       const itemRow = (entry, depth) => {
         const kids = childrenOf.get(entry.id) || []
         const open = isOpen(entry, depth)
+        const linked = linkedCardsOf(entry)
         return h('div', {
           key: entry.id,
           className: `${depth === 0 ? 'rtp-row' : 'rtp-subrow'}${open ? ' open' : ''}`,
@@ -2053,10 +2081,27 @@ function statusLabel(status) {
               entry.owner ? ` · @${entry.owner}` : '',
               entry.next ? tf(' · 下一步 {next}', { next: entry.next }) : '',
               entry.deliverables && entry.deliverables.length ? tf(' · 附件 {count}', { count: entry.deliverables.length }) : '',
+              linked.length > 0 ? tf(' · 关联 {count}', { count: linked.length }) : '',
               entry.updated ? ` · ${formatSince(entry.updated)}` : '',
             ]),
             open && entryExtra(entry, depth) !== ''
               ? h('div', { key: 'extra', className: 'rtp-itemextra' }, entryExtra(entry, depth))
+              : null,
+            open && linked.length > 0
+              ? h('div', { key: 'archlinks', className: 'rtp-itemlinks' }, [
+                  h('span', { key: 'l', className: 'rtp-itemlinkslabel' }, t('关联架构')),
+                  ...linked.map((item) => h('button', {
+                    key: item.id,
+                    type: 'button',
+                    className: 'rtp-archlink',
+                    title: archLabel(item),
+                    'aria-label': tf('打开架构图 {label}', { label: archLabel(item) }),
+                    onClick: (event) => {
+                      event.stopPropagation()
+                      openLinkedArch(item.id)
+                    }
+                  }, archLabel(item)))
+                ])
               : null,
             open && Array.isArray(entry.deliverables) && entry.deliverables.length > 0
               ? h('div', { key: 'files', className: 'rtp-files' }, [

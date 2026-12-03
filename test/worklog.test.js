@@ -387,6 +387,19 @@ test('an item keeps its deliverables and drops empty entries', (t) => {
   assert.equal(item.deliverables[1].url, 'https://example.org/paper')
 })
 
+test('an item keeps its architecture card links', (t) => {
+  const dir = project(t)
+  upsertItem(dir, {
+    id: 't-links',
+    title: 'Linked item',
+    architectures: [' method ', 'Method2', 'bad/id', 'method']
+  })
+  const item = listItems(dir).find((entry) => entry.id === 't-links')
+  assert.deepEqual(item.architectures, ['method', 'method2'])
+  const view = fs.readFileSync(path.join(dir, 'worklog', 't-links.md'), 'utf8')
+  assert.match(view, /## Architecture cards\n\n- method\n- method2/)
+})
+
 test('advisor mode sends new blockers to the advisor and leaves old ones alone', (t) => {
   const dir = project(t)
   assert.deepEqual(readWorklogSettings(dir), { blockedMode: 'human' })

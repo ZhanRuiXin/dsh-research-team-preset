@@ -1167,7 +1167,8 @@ function statusLabel(status) {
 
     /* React Flow is the only drawing dependency and is not needed until the
        user opens a card, so it lives in a package-local lazy chunk. The chunk
-       is committed because this repository has no build step. */
+       is committed because this repository has no build step. The host lays
+       out legacy cards before they reach this component. */
     let archFlowPromise = null
 
     function loadArchFlow() {

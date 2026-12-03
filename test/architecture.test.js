@@ -568,6 +568,39 @@ test('saving a card stores the routed edge points', () => {
   assert.equal(stored.edges[0].label, 'feeds')
 })
 
+test('the panel lays out an old card that predates measured boxes and edge points', () => {
+  const root = makeRoot()
+  const dir = path.join(root, '.research', 'architecture')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, 'legacy.json'), JSON.stringify({
+    id: 'legacy',
+    title: 'Legacy',
+    group: '方法',
+    kind: 'method',
+    version: 1,
+    canvas: { width: 520, height: 300 },
+    nodes: [
+      { id: 'a', label: 'Load', kind: 'module', x: 20, y: 20, w: 120, h: 40 },
+      { id: 'b', label: 'Model', kind: 'module', x: 20, y: 60, w: 120, h: 40 },
+      { id: 'c', label: 'Report', kind: 'output', x: 20, y: 100, w: 120, h: 40 }
+    ],
+    edges: [
+      { from: 'a', to: 'b', label: 'feeds' },
+      { from: 'b', to: 'c', label: 'writes' }
+    ],
+    notes: []
+  }))
+
+  const shown = buildPanelState(root).architectures[0]
+  assert.equal(shown.id, 'legacy')
+  assert.ok(shown.nodes.every((node) => node.w >= ARCH_NODE_TEXT.minW && node.h >= ARCH_NODE_TEXT.minH))
+  for (const edge of shown.edges) {
+    assert.ok(Array.isArray(edge.points) && edge.points.length >= 2, `edge ${edge.from}->${edge.to} has no points`)
+  }
+  // The old file stacked all three boxes on x=20; the panel must not draw that.
+  assert.notDeepEqual(shown.nodes.map((node) => [node.x, node.y]), [[20, 20], [20, 60], [20, 100]])
+})
+
 test('a long chain spreads across the panel instead of a tall strip', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'research-team-direction-'))
   const nodes = Array.from({ length: 7 }, (_, index) => ({ id: `n${index}`, label: `Step ${index + 1}` }))

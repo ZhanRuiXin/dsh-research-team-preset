@@ -1317,7 +1317,10 @@ export function buildPanelState(root, options = {}) {
     experimentSettings: settings,
     decisionMode: readWorklogSettings(root).blockedMode,
     designs: designs.slice(0, 12),
-    architectures: listArchitectureCards(root)
+    architectures: listArchitectureCards(root).map((card) => {
+      const laid = layoutArchitectureCard(card)
+      return { ...card, nodes: laid.nodes, edges: laid.edges, canvas: laid.canvas }
+    })
   }
 }
 

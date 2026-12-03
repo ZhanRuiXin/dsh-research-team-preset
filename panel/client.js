@@ -1213,6 +1213,7 @@ function statusLabel(status) {
     // The child also re-fits whenever its box changes, so expanding the
     // section or switching cards shows the whole graph at the best scale.
     // Percentage padding is required here: a bare number is treated as px.
+    // Middle-button panning is guarded against the browser's auto-scroll.
     // Bumping this file refreshes the lazy chunk URL revision.
     const ArchitectureCanvas = React.memo(function ArchitectureCanvas(props) {
       const [Flow, setFlow] = React.useState(null)

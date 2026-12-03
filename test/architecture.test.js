@@ -15,6 +15,7 @@ import {
   registerRun,
   startRun,
   listArchitectureCards,
+  layoutArchitectureCard,
   normalizeArchitectureCard,
   readArchitectureCard,
   readExperimentSettings,
@@ -613,6 +614,23 @@ test('a long chain spreads across the panel instead of a tall strip', () => {
   assert.equal(saved.error, undefined)
   assert.ok(saved.canvas.width > saved.canvas.height, 'a long chain should use the wide panel')
   const xs = saved.nodes.map((node) => node.x)
+  assert.ok(xs.every((x, index) => index === 0 || x >= xs[index - 1]))
+})
+
+test('architecture cards prefer a left-to-right flow', () => {
+  const labels = ['Input', 'Preprocess', 'Feature extraction', 'Classifier', 'Postprocess', 'Output']
+  const nodes = labels.map((label, index) => ({ id: `n${index}`, label }))
+  const card = normalizeArchitectureCard({
+    id: 'wide',
+    title: 'Wide',
+    nodes,
+    edges: nodes.slice(1).map((node, index) => ({ from: `n${index}`, to: node.id }))
+  })
+
+  const laid = layoutArchitectureCard(card)
+  assert.equal(laid.direction, 'LR')
+  assert.ok(laid.canvas.width > laid.canvas.height)
+  const xs = laid.nodes.map((node) => node.x)
   assert.ok(xs.every((x, index) => index === 0 || x >= xs[index - 1]))
 })
 

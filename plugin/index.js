@@ -676,9 +676,10 @@ function buildDagreLayout(boxes, edges, rankdir) {
 }
 
 /**
- * Lay the card out as a left-to-right or top-to-bottom flow. Dagre reserves
- * ranks and routes long edges through dummy nodes; both directions are tried
- * and the one that keeps the nodes largest in the panel wins. The panel draws
+ * Lay the card out as a left-to-right flow. Dagre reserves ranks and routes
+ * long edges through dummy nodes. Left-to-right is the default because
+ * architecture cards read in flow order; top-to-bottom is used only when it
+ * keeps the nodes clearly more legible in the narrow sidebar. The panel draws
  * the stored coordinates and edge points unchanged, so running this after
  * adding or renaming nodes is what keeps a card legible.
  */
@@ -705,7 +706,14 @@ export function layoutArchitectureCard(card) {
     )
     return scale - 0.01 * Math.abs(Math.log((candidate.layout.canvas.width / candidate.layout.canvas.height) / target))
   }
-  const best = score(candidates[0]) >= score(candidates[1]) ? candidates[0] : candidates[1]
+  /* A horizontal flow is the shared reading direction of these cards. A
+     vertical layout must be clearly more legible before it replaces the
+     default; a small scale difference is not enough reason to turn the
+     diagram sideways. */
+  const LR_PREFERENCE = 0.1
+  const best = score(candidates[0]) + LR_PREFERENCE >= score(candidates[1])
+    ? candidates[0]
+    : candidates[1]
   const original = new Map((Array.isArray(card?.nodes) ? card.nodes : []).map((node) => [
     String(node.id),
     { x: finiteOr(node.x, 0), y: finiteOr(node.y, 0) }
@@ -2195,7 +2203,7 @@ export function apply(ctx) {
   const disposeArchitecture = ctx.tools.register({
     name: 'research_architecture',
     description:
-      'Read or update the architecture cards shown in the Research sidebar: the diagrams of this project, stored as JSON under .research/architecture/<id>.json. A project names its own groups, one group per aspect it wants to show (for example method, implementation, data or training), and the panel draws one chip row per group; put every card in the group it belongs to. Use op=list to see them, op=get to read one, op=save to create or update, op=check to audit the layout, op=arrange to re-lay it out automatically, op=remove to delete, op=archive to retire one and op=restore to bring it back. A card is a node/edge graph with absolute coordinates, a specific short title shown on its chip and a description shown in the chip hover card, and it already sits in its group row, so do not repeat the group name as a prefix (write 分析路径, not 实现：分析路径); before updating an existing card, read it and pass expectedVersion so a concurrent edit is not overwritten. op=archive retires a card without deleting it, and an archived card is hidden from the panel until op=restore brings it back. The user can select nodes in the sidebar and quote them into the conversation composer; when the point should stay with the card, record it in `notes` with op=save, and read the card before answering it. The designer owns the method card and the builder owns the implementation card; the advisor reads both before a review, and the reviewer checks them at the results gate. You cannot see the rendered picture, so after op=save call op=check: it reports boxes that overlap, sit closer than 24 px, run past the canvas, or edges that cross, in plain coordinates. Fix the coordinates yourself or call op=arrange: it sizes every box from its label exactly the way the panel draws it (CJK counts one em, Latin 0.55 em, width capped at 220), orders each level to reduce crossed edges, picks left-to-right or top-to-bottom by which one fits the narrow sidebar, grows the canvas and saves the result; then op=check again until it is clean. Node w and h in the card are ignored, because the panel measures the box from the label. A node may carry a one-line `description` (up to 200 characters) that its hover card shows under the label, for a detail too long for the box itself.',
+      'Read or update the architecture cards shown in the Research sidebar: the diagrams of this project, stored as JSON under .research/architecture/<id>.json. A project names its own groups, one group per aspect it wants to show (for example method, implementation, data or training), and the panel draws one chip row per group; put every card in the group it belongs to. Use op=list to see them, op=get to read one, op=save to create or update, op=check to audit the layout, op=arrange to re-lay it out automatically, op=remove to delete, op=archive to retire one and op=restore to bring it back. A card is a node/edge graph with absolute coordinates, a specific short title shown on its chip and a description shown in the chip hover card, and it already sits in its group row, so do not repeat the group name as a prefix (write 分析路径, not 实现：分析路径); before updating an existing card, read it and pass expectedVersion so a concurrent edit is not overwritten. op=archive retires a card without deleting it, and an archived card is hidden from the panel until op=restore brings it back. The user can select nodes in the sidebar and quote them into the conversation composer; when the point should stay with the card, record it in `notes` with op=save, and read the card before answering it. The designer owns the method card and the builder owns the implementation card; the advisor reads both before a review, and the reviewer checks them at the results gate. You cannot see the rendered picture, so after op=save call op=check: it reports boxes that overlap, sit closer than 24 px, run past the canvas, or edges that cross, in plain coordinates. Fix the coordinates yourself or call op=arrange: it sizes every box from its label exactly the way the panel draws it (CJK counts one em, Latin 0.55 em, width capped at 220), orders each level to reduce crossed edges, lays the card out left-to-right and falls back to top-to-bottom only when that is clearly more legible in the narrow sidebar, grows the canvas and saves the result; then op=check again until it is clean. Node w and h in the card are ignored, because the panel measures the box from the label. A node may carry a one-line `description` (up to 200 characters) that its hover card shows under the label, for a detail too long for the box itself.',
     parameters: {
       type: 'object',
       properties: {

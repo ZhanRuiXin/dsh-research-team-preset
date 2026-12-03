@@ -430,7 +430,7 @@ export const ARCH_NODE_GAP = 24
  * `panel/client.js` mirrors this arithmetic exactly; keep the two in step or a
  * layout that checks clean here draws overlapped there.
  */
-export const ARCH_NODE_TEXT = { fontSize: 14, padX: 12, minW: 96, maxW: 220, lineH: 15, minH: 42 }
+export const ARCH_NODE_TEXT = { fontSize: 14, padX: 12, minW: 96, maxW: 220, lineH: 18, minH: 42 }
 
 /** Approximate width of one label: CJK counts a full em, Latin 0.55 em. */
 export function measureLabelWidth(label) {

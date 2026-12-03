@@ -405,7 +405,7 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
     const NODE_PAD_X = 12
     const NODE_MIN_W = 96
     const NODE_MAX_W = 220
-    const NODE_LINE_H = 15
+    const NODE_LINE_H = 18
     const NODE_MIN_H = 42
 
     /* Deterministic box metrics mirrored from plugin/index.js ARCH_NODE_TEXT:

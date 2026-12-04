@@ -685,7 +685,8 @@ function statusLabel(status) {
 .rtp-mem{display:flex;align-items:center;gap:7px;min-width:0;padding:8px 9px;border-radius:9px;background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l1)}
 .rtp-archgroups{display:flex;flex-direction:column;gap:7px;margin-bottom:8px;max-width:100%}
 .rtp-archgroup{display:grid;grid-template-columns:minmax(54px,88px) minmax(0,1fr);align-items:start;column-gap:8px;min-width:0;padding:6px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-layer-1)}
-.rtp-archgroupname{align-self:stretch;min-width:0;padding:1px 8px 0 2px;border-right:.5px solid var(--dsw-alias-border-l1);font-size:12.5px;line-height:1.45;font-weight:550;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtp-archgroupname{align-self:stretch;display:flex;align-items:center;justify-content:center;min-width:0;padding:1px 6px 1px 2px;border-right:.5px solid var(--dsw-alias-border-l1);font-size:12.5px;line-height:1.45;font-weight:550;color:var(--dsw-alias-label-secondary);text-align:center}
+.rtp-archgroupname-text{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rtp-archgroupchips{display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;min-width:0;padding:0}
 .rtp-hint{margin:2px 0 5px;font-size:12.5px;line-height:1.4;color:var(--dsw-alias-state-warn-primary)}
 .rtp-architem{display:inline-flex;align-items:center;flex:0 1 auto;min-width:0;max-width:236px;height:26px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;overflow:hidden}
@@ -1862,7 +1863,8 @@ function statusLabel(status) {
           key: `group-${groupName}`,
           className: 'rtp-archgroup'
         }, [
-          h('span', { key: 'name', className: 'rtp-archgroupname', title: groupName }, groupName),
+          h('div', { key: 'name', className: 'rtp-archgroupname', title: groupName },
+            h('span', { key: 'text', className: 'rtp-archgroupname-text' }, groupName)),
           h('div', { key: 'chips', className: 'rtp-archgroupchips' },
             entries.map((entry) => h('div', {
               key: entry.id,

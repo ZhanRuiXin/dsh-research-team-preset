@@ -122,6 +122,9 @@ test('architecture groups keep their name in a left cell', () => {
   assert.match(source, /className: 'rtp-archgroupchips'/, 'the group chips have no cell')
   assert.match(source, /grid-template-columns:minmax\(54px,88px\) minmax\(0,1fr\)/, 'the group is not a two-column card')
   assert.match(source, /\.rtp-archgroupname\{[^}]*align-self:stretch/, 'the left cell does not span the card height')
+  assert.match(source, /className: 'rtp-archgroupname-text'/, 'the group name has no centered text node')
+  assert.match(source, /\.rtp-archgroupname\{[^}]*align-items:center/, 'the group name is not vertically centered')
+  assert.match(source, /\.rtp-archgroupname\{[^}]*justify-content:center/, 'the group name is not horizontally centered')
   assert.doesNotMatch(source, /showArchGroupNames/, 'the group name is still conditional')
 })
 

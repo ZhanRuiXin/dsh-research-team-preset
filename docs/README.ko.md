@@ -132,6 +132,10 @@ Lead는 목표 명확화, 분해, 작업 로그 관리, 배정, 통합, 요약, 
 
 **멤버 변경.** DSH에는 팀원을 삭제하는 기능이 없습니다. 팀원은 Lead의 영구 자식 세션이며, 호스트는 Lead 세션이 살아 있는 동안 subagent 카탈로그에 그 이름을 계속 예약하고, 카탈로그 행을 지우거나 이름을 해제하는 도구나 API도 없습니다. 프리셋은 Lead만 호출할 수 있는 `research_team_member`로 DSH가 지원하는 수명 주기를 제공합니다. `op=list`는 활성 및 보관된 멤버를 보여 주고, `op=archive`는 멤버를 중단해 영구 워크스페이스 아카이브에 기록하여 더 이상 턴을 실행하지 못하게 하고 패널에서 숨깁니다(`list_agents`에는 inactive로 남고 이름은 계속 예약됨). `op=restore`는 보관을 해제하고 이전 대화를 되돌립니다. `op=reset`은 컨텍스트를 재설정하며, 같은 역할의 새 멤버를 다음 빈 별칭(`builder-2`, `builder-3`, …)으로 빈 컨텍스트, 주입된 역할 brief, 적용된 역할 라우트와 함께 시작한 뒤 오래된 자식 세션을 보관합니다. 반환된 별칭으로 새 멤버를 호출하고 worklog owner는 역할로 유지합니다. 교체 멤버를 먼저 시작한 뒤 old 멤버를 보관하므로 시작이 실패하면 팀은 그대로 남습니다. 이후 보관만 실패하면 결과에 warning이 붙고 다시 시도할 수 있습니다. 실행 중인 멤버를 퇴역시키지 않고 잠시 멈추려면 `interrupt_agent`를 사용하세요.
 
+![How the Lead routes work through the team](images/lead-flow-en.png)
+
+*The Lead routes assignments to the eight specialist roles; each role returns an artifact to the shared plan, runs, evidence and draft the Lead integrates.*
+
 ### 공유 Zotero 라이브러리
 
 researcher는 사용자의 Zotero 라이브러리를 팀의 공유 문헌 출처로 취급합니다. 공개 웹보다 기존 컬렉션과 항목을 먼저 검색하고, 첨부된 PDF와 주석에서 발췌한 구절을 재사용하며, 빠진 논문은 정식 출판본(version of record)으로만 가져오고 이때 PDF를 첨부해 프로젝트 컬렉션에 정리합니다. 가져올 때는 DOI와 제목으로 중복을 제거하고, 사용자의 태그와 컬렉션은 그대로 두며, `zotero://` 항목 참조를 증거 표와 작업 로그 카드에 기록합니다. 그래서 모든 팀원이 같은 논문을 읽고 reviewer가 같은 페이지를 표본 확인할 수 있습니다. 전문이 유료 장벽 뒤에 있거나 메타데이터만 존재하면, researcher는 대체 문헌을 가져오지 않고 링크를 기록하며 해당 증거를 메타데이터만 있음(metadata-only)으로 표시합니다.
@@ -175,6 +179,10 @@ Lead가 실행을 승인하고, runner는 기록이 없으면 시작을 거부�
 턴을 넘겨 계속되는 실행이나 장기 작업은 작업이나 터미널 핸들, 호스트, 시작 시각, 예상 완료, 그것이 따르는 결정 규칙을 작업 항목 파일이나 PLAN에 남긴다. 재개 시 먼저 생존을 확인하고, 핸들이 사라졌으면 고아 실행으로 표시해 산출물을 대조한 뒤 채택·재시작·중단을 사용자에게 묻는다. 같은 작업을 조용히 두 번 실행하지 않는다. 더 이상 존재하지 않는 세션이 보유한 카드는 인수하지 않고 사용자에게 재개를 요청한다.
 
 ## 연구 사이드바
+
+<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="460">
+
+*The Research sidebar, shown with illustrative data: the objective, team, architecture cards grouped by category, and work items with linked architecture chips.*
 
 이 탭은 팀이 지금 무엇을 하는지, 어디서 막혔는지, 다음이 무엇인지 보여 줍니다: `.research/worklog/plan.json`의 목표, `.research/worklog/items/`의 진행 중 작업 항목(완료된 항목은 「已完成」 토글 뒤), 생애 주기와 승인 상태가 있는 실행(완료된 실행은 같은 토글 뒤; `runs/` 아래 `manifest.json`이 있는 디렉터리만 실행으로 집계), 프로젝트가 정의한 그룹의 아키텍처 카드, 그리고 실행 중인 팀입니다. 작업 항목이나 실행을 클릭하면 행이 펼쳐지고 다시 클릭하면 접힙니다. `parent`로 자신이 따르는 게이트 항목을 지정한 내부 단계는 그 항목 안에 중첩되어 최상위 행처럼 펼치고 접을 수 있으며, 여러 행을 동시에 열 수 있고 실행될 가능성이 높은 순서로 정렬됩니다. 文献 섹션은 팀이 `research_literature`로 유지하는 프로젝트 읽기 목록을 보여 줍니다: 에이전트가 정의한 범주와 Zotero 항목 키마다 하나의 카드(펼치면 markdown 메모)입니다. 아키텍처, 작업 항목, 실험, 문헌 섹션은 제목에서 접었다 펼 수 있으며(펼침은 아래 화살표, 접힘은 오른쪽 화살표), 접힘 상태는 이 컴퓨터에 기억되고, 펼친 목록은 각자 더 높아진 카드 안에서 스크롤됩니다. 문헌 범주는 각각 따로 접히며 기본값은 접힘입니다. 펼친 상태도 이 컴퓨터에 기억됩니다. 작업 항목과 실행 행에는 짧은 참조를 채팅 입력창에 넣는 @ 버튼이 있습니다.
 

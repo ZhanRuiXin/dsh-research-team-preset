@@ -184,7 +184,7 @@ builder 实现该设计，runner 执行该设计，reviewer 在提案关卡检�
 
 ## 研究侧栏
 
-<img src="images/panel-zh.png" alt="研究面板，示意数据" width="460">
+<img src="images/panel-zh.png" alt="研究面板，示意数据" width="100%">
 
 *研究侧栏（示意数据）：目标、团队、按类别分组的架构卡片，以及带有关联架构按钮的工作项。*
 
@@ -399,3 +399,4 @@ MIT。参见 [LICENSE](../LICENSE)。
 「研究面板」显示 `.research/worklog/items/` 里的活动工作项，已完成的项在工作项区的「已完成」开关之后；用 `research_worklog` 登记或更新。
 
 贡献与内部开发说明见 [DEVELOPMENT.md](../DEVELOPMENT.md)。
+

@@ -182,7 +182,7 @@ Uma execução ou job longo que sobrevive ao turno deixa seu identificador de jo
 
 ## Barra lateral de pesquisa
 
-<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="460">
+<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
 
 *The Research sidebar, shown with illustrative data: the objective, team, architecture cards grouped by category, and work items with linked architecture chips.*
 
@@ -393,3 +393,4 @@ MIT. Consulte o arquivo [LICENSE](../LICENSE).
 
 
 As notas de contribuição e desenvolvimento interno estão em [DEVELOPMENT.md](../DEVELOPMENT.md).
+

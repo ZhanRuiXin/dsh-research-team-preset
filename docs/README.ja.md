@@ -180,7 +180,7 @@ Lead が実行を承認し、runner は記録がなければ起動を拒否し�
 
 ## リサーチサイドバー
 
-<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="460">
+<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
 
 *The Research sidebar, shown with illustrative data: the objective, team, architecture cards grouped by category, and work items with linked architecture chips.*
 
@@ -392,3 +392,4 @@ MIT。[LICENSE](../LICENSE) を参照してください。
 「研究パネル」は `.research/worklog/items/` の作業項目を表示します。完了した項目は「完了」トグルに入ります。登録・更新は `research_worklog` で行います。
 
 コントリビューションと内部開発のメモは [DEVELOPMENT.md](../DEVELOPMENT.md) にあります。
+

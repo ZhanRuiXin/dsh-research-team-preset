@@ -180,7 +180,7 @@ Une exécution ou une tâche longue qui dépasse le tour laisse son identifiant 
 
 ## Barre latérale de recherche
 
-<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="460">
+<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
 
 *The Research sidebar, shown with illustrative data: the objective, team, architecture cards grouped by category, and work items with linked architecture chips.*
 
@@ -393,3 +393,4 @@ MIT. Voir [LICENSE](../LICENSE).
 
 
 Les notes de contribution et de développement interne se trouvent dans [DEVELOPMENT.md](../DEVELOPMENT.md).
+

@@ -181,7 +181,7 @@ builder 實作該設計，runner 執行該設計，reviewer 在提案關卡檢�
 
 ## 研究側欄
 
-<img src="images/panel-zh.png" alt="研究面板，示意資料" width="460">
+<img src="images/panel-zh.png" alt="研究面板，示意資料" width="100%">
 
 *研究側欄（示意資料）：目標、團隊、依類別分組的架構卡片，以及帶有關聯架構按鈕的工作項目。*
 
@@ -393,3 +393,4 @@ MIT。參見 [LICENSE](../LICENSE)。
 「研究面板」顯示 `.research/worklog/items/` 裡的作用中工作項，已完成的項目在工作項區的「已完成」開關之後；用 `research_worklog` 登記或更新。
 
 貢獻與內部開發說明見 [DEVELOPMENT.md](../DEVELOPMENT.md)。
+

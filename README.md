@@ -186,7 +186,7 @@ A run or long job that outlives the turn leaves its job or terminal handle, host
 
 ## Research sidebar
 
-<img src="docs/images/panel-en.png" alt="Research panel with illustrative project data" width="460">
+<img src="docs/images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
 
 *The Research sidebar, shown with illustrative data: the objective, team, architecture cards grouped by category, and work items with linked architecture chips.*
 
@@ -401,3 +401,4 @@ MIT. See [LICENSE](LICENSE).
 Built on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) and [Cordis](https://github.com/cordiverse/cordis). The preset records its work in the project worklog; team tools come from the official Agent Teams profile bundle. Thanks to the plugin authors and everyone who tests the mode on real research projects.
 
 Contributing and internal development notes live in [DEVELOPMENT.md](DEVELOPMENT.md).
+

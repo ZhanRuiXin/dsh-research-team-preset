@@ -182,7 +182,7 @@ Lead: summarize -> user acceptance (research_worklog op=update, by="user")
 
 ## الشريط الجانبي للبحث
 
-<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="460">
+<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
 
 *The Research sidebar, shown with illustrative data: the objective, team, architecture cards grouped by category, and work items with linked architecture chips.*
 
@@ -394,3 +394,4 @@ MIT. راجع [LICENSE](../LICENSE).
 تعرض لوحة «البحث» عناصر العمل النشطة من `.research/worklog/items/`، وتبقى العناصر المكتملة خلف مفتاح «مكتمل». سجّلها أو حدّثها عبر `research_worklog`.
 
 ملاحظات المساهمة والتطوير الداخلي في [DEVELOPMENT.md](../DEVELOPMENT.md).
+

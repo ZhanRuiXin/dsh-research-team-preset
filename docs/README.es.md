@@ -180,7 +180,7 @@ Una ejecución o trabajo largo que sobrevive al turno deja su identificador de t
 
 ## Barra lateral de investigación
 
-<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="460">
+<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
 
 *The Research sidebar, shown with illustrative data: the objective, team, architecture cards grouped by category, and work items with linked architecture chips.*
 
@@ -393,3 +393,4 @@ MIT. Consulta [LICENSE](../LICENSE).
 
 
 Las notas de contribución y desarrollo interno están en [DEVELOPMENT.md](../DEVELOPMENT.md).
+

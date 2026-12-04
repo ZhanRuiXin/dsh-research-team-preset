@@ -180,7 +180,7 @@ Lead가 실행을 승인하고, runner는 기록이 없으면 시작을 거부�
 
 ## 연구 사이드바
 
-<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="460">
+<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
 
 *The Research sidebar, shown with illustrative data: the objective, team, architecture cards grouped by category, and work items with linked architecture chips.*
 
@@ -395,3 +395,4 @@ MIT. [LICENSE](../LICENSE)를 참고하십시오.
 "연구 패널"은 `.research/worklog/items/`의 작업 항목을 표시합니다. 완료된 항목은 "완료" 토글 뒤에 있습니다. 등록과 갱신은 `research_worklog`로 합니다.
 
 기여와 내부 개발 노트는 [DEVELOPMENT.md](../DEVELOPMENT.md)에 있습니다.
+

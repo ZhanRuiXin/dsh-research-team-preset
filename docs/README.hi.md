@@ -180,7 +180,7 @@ Lead रन स्वीकार करता है, runner रिकॉर्
 
 ## अनुसंधान साइडबार
 
-<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="460">
+<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
 
 *The Research sidebar, shown with illustrative data: the objective, team, architecture cards grouped by category, and work items with linked architecture chips.*
 
@@ -395,3 +395,4 @@ MIT। [LICENSE](../LICENSE) देखें।
 
 
 योगदान और आंतरिक विकास नोट्स [DEVELOPMENT.md](../DEVELOPMENT.md) में हैं।
+

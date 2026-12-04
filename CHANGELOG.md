@@ -13,6 +13,7 @@ All notable changes to Research Team Mode are documented here. The project uses 
 - Let each literature category fold on its own while the whole 文献 section keeps its existing fold. Each category is a parent card and its entries nest inside it the way work-item steps sit under their item. Categories start collapsed, the open set is stored next to the section folds in `~/.dsh/research-team/panel-ui.json`, and the same set is mirrored to `localStorage` for the first paint.
 - Enforce the work-item hierarchy: every internal work item must name an existing gated item as its `parent`, a gated item cannot take a parent, and a gated item with steps cannot become internal. Existing internal items with a missing, internal or second-level parent are refused until repaired by adding a valid gated parent or converting the item to gated.
 - Document the node `kind` values in the `research_architecture` tool schema: `input`, `data`, `module`, `output`, `loss` and `note`, with `module` as the default. The old card-level `kind` hint was the only documented kind, so agents had no reason to tag a node and every node stayed at the default module.
+- Add English and Chinese research-panel screenshots plus a nine-member overview figure (Lead and eight specialists) to the main READMEs.
 
 ## 0.3.5 — 2026-12-01
 

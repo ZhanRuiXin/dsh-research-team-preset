@@ -140,6 +140,13 @@ test('architecture nodes label their kind and suppress the native title', () => 
   assert.match(source, /hover\.badges/, 'the hover card does not render its badges')
 })
 
+test('dragging the architecture canvas hides the node hover card', () => {
+  assert.match(chunk, /onMoveStart: hideHover/, 'panning does not dismiss the hover card')
+  assert.match(chunk, /onMoveEnd: allowHover/, 'the hover guard is not released after panning')
+  assert.match(chunk, /suppressHoverRef/, 'hover can reappear while the canvas is moving')
+  assert.match(source, /onNodeHoverEnd: closeTip/, 'the canvas has no close callback')
+})
+
 test('work items and experiments carry an @ reference button', () => {
   assert.match(source, /function referenceOfItem\(entry\) \{\s*return tf\('@工作项 #\{id\}「\{title\}」'/, 'the work-item reference text is missing')
   assert.match(source, /function referenceOfRun\(entry\) \{\s*return tf\('@实验 \{name\}'/, 'the experiment reference text is missing')

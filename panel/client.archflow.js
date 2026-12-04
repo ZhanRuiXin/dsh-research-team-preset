@@ -9808,10 +9808,22 @@ function ArchitectureFlow(props) {
   const flowRef = React2.useRef(null);
   const dragRef = React2.useRef(null);
   const marqueeRef = React2.useRef(null);
+  const suppressHoverRef = React2.useRef(false);
   const [zoom3, setZoom] = React2.useState(100);
   const nodes = props.nodes || [];
   const selected = props.selected || [];
   const edges = props.card.edges || [];
+  const hideHover = React2.useCallback(() => {
+    suppressHoverRef.current = true;
+    if (typeof props.onNodeHoverEnd === "function") props.onNodeHoverEnd();
+  }, [props.onNodeHoverEnd]);
+  const allowHover = React2.useCallback(() => {
+    suppressHoverRef.current = false;
+  }, []);
+  const hoverNode = React2.useCallback((event, lines, badges) => {
+    if (suppressHoverRef.current) return;
+    if (typeof props.onNodeHover === "function") props.onNodeHover(event, lines, badges);
+  }, [props.onNodeHover]);
   const flowNodes = React2.useMemo(() => nodes.map((node) => ({
     id: node.id,
     type: "arch",
@@ -9823,10 +9835,10 @@ function ArchitectureFlow(props) {
       accent: props.accent(node.kind),
       kindLabel: props.kindLabel(node.kind),
       onToggle: props.onToggle,
-      onHover: props.onNodeHover,
+      onHover: hoverNode,
       onHoverEnd: props.onNodeHoverEnd
     }
-  })), [nodes, selected, props.accent, props.kindLabel, props.onToggle, props.onNodeHover, props.onNodeHoverEnd]);
+  })), [nodes, selected, props.accent, props.kindLabel, props.onToggle, hoverNode, props.onNodeHoverEnd]);
   const flowEdges = React2.useMemo(() => {
     const boxMap = {};
     for (const node of nodes) boxMap[node.id] = node;
@@ -9863,6 +9875,7 @@ function ArchitectureFlow(props) {
     if (target === null || typeof target.closest !== "function") return;
     if (target.closest(".react-flow__node, .rtp-flow-tools, .react-flow__controls") !== null) return;
     if (target.closest(".react-flow__pane") === null) return;
+    hideHover();
     const point = localPoint(event);
     dragRef.current = { pointerId: event.pointerId, x0: point.x, y0: point.y };
     paintMarquee({ x0: point.x, y0: point.y, x1: point.x, y1: point.y });
@@ -9881,6 +9894,7 @@ function ArchitectureFlow(props) {
     const drag2 = dragRef.current;
     if (drag2 === null) return;
     dragRef.current = null;
+    allowHover();
     paintMarquee(null);
     try {
       wrapRef.current.releasePointerCapture(drag2.pointerId);
@@ -9913,6 +9927,7 @@ function ArchitectureFlow(props) {
     const drag2 = dragRef.current;
     if (drag2 === null) return;
     dragRef.current = null;
+    allowHover();
     paintMarquee(null);
     try {
       wrapRef.current.releasePointerCapture(drag2.pointerId);
@@ -9972,6 +9987,8 @@ function ArchitectureFlow(props) {
         flowRef.current = instance;
         requestAnimationFrame(() => frame2(instance));
       },
+      onMoveStart: hideHover,
+      onMoveEnd: allowHover,
       onMove: (event, viewport) => setZoom(Math.round(viewport.zoom * 100))
     }, [
       h(Background, { key: "bg", gap: 24, size: 1, color: "var(--dsw-alias-border-l1)" })

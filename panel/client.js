@@ -1224,7 +1224,10 @@ function statusLabel(status) {
        user opens a card, so it lives in a package-local lazy chunk. The chunk
        is committed because this repository has no build step. The host lays
        out legacy cards before they reach this component. */
-    let archFlowPromise = null
+    /* The host keys the lazy chunk URL on this file's metadata. Editing the
+       chunk alone keeps the old revision and the old bytes, so every chunk
+       change must touch this file as well. */
+     let archFlowPromise = null
 
     function loadArchFlow() {
       if (archFlowPromise !== null) return archFlowPromise

@@ -182,7 +182,7 @@ Lead가 실행을 승인하고, runner는 기록이 없으면 시작을 거부�
 
 <img src="images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
 
-*The Research sidebar, shown with illustrative data: the objective, team, architecture cards grouped by category, and work items with linked architecture chips.*
+*The Research sidebar with a neutral demo project: all nine roles, architecture cards grouped by category, work items including a completed one, three sample experiments and three synthetic reading-list entries.*
 
 이 탭은 팀이 지금 무엇을 하는지, 어디서 막혔는지, 다음이 무엇인지 보여 줍니다: `.research/worklog/plan.json`의 목표, `.research/worklog/items/`의 진행 중 작업 항목(완료된 항목은 「已完成」 토글 뒤), 생애 주기와 승인 상태가 있는 실행(완료된 실행은 같은 토글 뒤; `runs/` 아래 `manifest.json`이 있는 디렉터리만 실행으로 집계), 프로젝트가 정의한 그룹의 아키텍처 카드, 그리고 실행 중인 팀입니다. 작업 항목이나 실행을 클릭하면 행이 펼쳐지고 다시 클릭하면 접힙니다. `parent`로 자신이 따르는 게이트 항목을 지정한 내부 단계는 그 항목 안에 중첩되어 최상위 행처럼 펼치고 접을 수 있으며, 여러 행을 동시에 열 수 있고 실행될 가능성이 높은 순서로 정렬됩니다. 文献 섹션은 팀이 `research_literature`로 유지하는 프로젝트 읽기 목록을 보여 줍니다: 에이전트가 정의한 범주와 Zotero 항목 키마다 하나의 카드(펼치면 markdown 메모)입니다. 아키텍처, 작업 항목, 실험, 문헌 섹션은 제목에서 접었다 펼 수 있으며(펼침은 아래 화살표, 접힘은 오른쪽 화살표), 접힘 상태는 이 컴퓨터에 기억되고, 펼친 목록은 각자 더 높아진 카드 안에서 스크롤됩니다. 문헌 범주는 각각 따로 접히며 기본값은 접힘입니다. 펼친 상태도 이 컴퓨터에 기억됩니다. 작업 항목과 실행 행에는 짧은 참조를 채팅 입력창에 넣는 @ 버튼이 있습니다.
 
@@ -395,4 +395,5 @@ MIT. [LICENSE](../LICENSE)를 참고하십시오.
 "연구 패널"은 `.research/worklog/items/`의 작업 항목을 표시합니다. 완료된 항목은 "완료" 토글 뒤에 있습니다. 등록과 갱신은 `research_worklog`로 합니다.
 
 기여와 내부 개발 노트는 [DEVELOPMENT.md](../DEVELOPMENT.md)에 있습니다.
+
 

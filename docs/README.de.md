@@ -182,7 +182,7 @@ Ein Lauf oder Langzeitjob, der den Turn überlebt, hinterlässt Job- oder Termin
 
 <img src="images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
 
-*The Research sidebar, shown with illustrative data: the objective, team, architecture cards grouped by category, and work items with linked architecture chips.*
+*The Research sidebar with a neutral demo project: all nine roles, architecture cards grouped by category, work items including a completed one, three sample experiments and three synthetic reading-list entries.*
 
 Der Tab beantwortet, was das Team gerade tut, wo es blockiert ist und was als Nächstes kommt: das Ziel aus `.research/worklog/plan.json`, die aktiven Arbeitseinträge aus `.research/worklog/items/` (erledigte hinter dem Schalter „已完成“), die Läufe mit Lebenszyklus und Genehmigungsstatus (erledigte hinter demselben Schalter; nur ein Verzeichnis unter `runs/` mit `manifest.json` zählt als Lauf), die Architekturkarten in ihren projektdefinierten Gruppen und das laufende Team. Ein Klick auf einen Arbeitseintrag oder Lauf klappt die Zeile auf, ein weiterer Klick klappt sie zu; ein interner Schritt, der mit `parent` auf seinen zugehörigen Gate-Eintrag verweist, ist in diesen eingebettet und lässt sich wie eine oberste Zeile auf- und zuklappen, mit mehreren gleichzeitig offenen Zeilen und in der Reihenfolge der wahrscheinlichen Ausführung. Ein Bereich 文献 zeigt die Leseliste, die das Team mit `research_literature` pflegt: vom Agenten benannte Kategorien und eine Karte pro Zotero-Eintragsschlüssel, deren aufgeklappter Inhalt die Markdown-Notiz ist. Die Abschnitte Architektur, Arbeitseinträge, Läufe und Literatur lassen sich über ihre Überschrift zuklappen (geöffnet ein Pfeil nach unten, geschlossen nach rechts); der Zustand wird auf diesem Rechner gemerkt, und jede geöffnete Liste scrollt in ihrer eigenen, höheren Karte. Jede Literaturkategorie lässt sich einzeln aufklappen und ist standardmäßig zugeklappt; der offene Zustand wird ebenfalls auf diesem Rechner gemerkt. Arbeits- und Laufzeilen tragen einen @-Knopf, der einen kurzen Verweis in das Chat-Eingabefeld einfügt.
 
@@ -393,4 +393,5 @@ MIT. Siehe [LICENSE](../LICENSE).
 
 
 Beiträge und interne Entwicklungsnotizen stehen in [DEVELOPMENT.md](../DEVELOPMENT.md).
+
 

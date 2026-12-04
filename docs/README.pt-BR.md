@@ -184,7 +184,7 @@ Uma execução ou job longo que sobrevive ao turno deixa seu identificador de jo
 
 <img src="images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
 
-*The Research sidebar, shown with illustrative data: the objective, team, architecture cards grouped by category, and work items with linked architecture chips.*
+*The Research sidebar with a neutral demo project: all nine roles, architecture cards grouped by category, work items including a completed one, three sample experiments and three synthetic reading-list entries.*
 
 A aba responde o que a equipe está fazendo agora, onde está travada e o que vem a seguir: o objetivo de `.research/worklog/plan.json`, os itens de trabalho ativos de `.research/worklog/items/` (os concluídos atrás do botão «已完成»), as execuções com seu ciclo de vida e estado de aprovação (as concluídas atrás do mesmo botão; só um diretório em `runs/` com `manifest.json` conta como execução), os cartões de arquitetura em seus grupos definidos pelo projeto e a equipe ativa. Clique em um item de trabalho ou execução para expandir a linha e clique de novo para recolher; um passo interno que nomeia em `parent` o item de gate que serve fica aninhado dentro dele e expande/recolhe como uma linha de topo, com várias linhas abertas ao mesmo tempo e ordenadas pela provável ordem de execução. Uma seção 文献 mostra a lista de leitura que a equipe mantém com `research_literature`: categorias definidas pelo agente e um cartão por chave de item do Zotero, cujo corpo expandido é a nota markdown. As seções de arquitetura, itens de trabalho, execuções e literatura recolhem pelo título (seta para baixo aberta, para a direita fechada), o estado fica lembrado nesta máquina e cada lista aberta rola dentro do próprio cartão, agora mais alto. Cada categoria de literatura recolhe separadamente e começa recolhida, com o estado aberto lembrado também nesta máquina; as linhas de item de trabalho e execução trazem um botão @ que insere uma referência curta no campo de entrada do chat.
 
@@ -393,4 +393,5 @@ MIT. Consulte o arquivo [LICENSE](../LICENSE).
 
 
 As notas de contribuição e desenvolvimento interno estão em [DEVELOPMENT.md](../DEVELOPMENT.md).
+
 

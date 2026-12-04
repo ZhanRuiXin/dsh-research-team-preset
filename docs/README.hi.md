@@ -182,7 +182,7 @@ Lead रन स्वीकार करता है, runner रिकॉर्
 
 <img src="images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
 
-*The Research sidebar, shown with illustrative data: the objective, team, architecture cards grouped by category, and work items with linked architecture chips.*
+*The Research sidebar with a neutral demo project: all nine roles, architecture cards grouped by category, work items including a completed one, three sample experiments and three synthetic reading-list entries.*
 
 यह टैब बताता है कि टीम अभी क्या कर रही है, कहाँ अटकी है और आगे क्या है: `.research/worklog/plan.json` से लक्ष्य, `.research/worklog/items/` से सक्रिय कार्य आइटम (पूर्ण हुए 「已完成」 स्विच के पीछे), जीवनचक्र और स्वीकृति स्थिति वाले रन (पूर्ण हुए उसी स्विच के पीछे; केवल `runs/` के नीचे `manifest.json` वाला फ़ोल्डर रन गिना जाता है), परियोजना-परिभाषित समूहों में आर्किटेक्चर कार्ड, और सक्रिय टीम। किसी कार्य आइटम या रन पर क्लिक करने से पंक्ति खुलती है और दोबारा क्लिक करने से बंद होती है; जो आंतरिक चरण `parent` में अपने गेट आइटम का नाम देता है वह उसी में नेस्ट होता है और शीर्ष पंक्ति की तरह खुलता-बंद होता है, कई पंक्तियाँ एक साथ खुली रह सकती हैं और संभावित निष्पादन क्रम में व्यवस्थित होती हैं। 文献 अनुभाग वह परियोजना पठन-सूची दिखाता है जिसे टीम `research_literature` से बनाए रखती है: एजेंट-परिभाषित श्रेणियाँ और प्रत्येक Zotero आइटम कुंजी के लिए एक कार्ड, जिसका खुला हुआ भाग markdown नोट है। आर्किटेक्चर, कार्य आइटम, रन और साहित्य के खंड अपने शीर्षक से सिकुड़ते और खुलते हैं (खुला होने पर नीचे का तीर, बंद होने पर दायाँ); यह स्थिति इस मशीन पर याद रहती है, और खुली सूची अपने ऊँचे कार्ड के भीतर स्क्रॉल होती है। प्रत्येक साहित्य श्रेणी अलग-अलग सिकुड़ती है और डिफ़ॉल्ट रूप से बंद रहती है; खुली स्थिति भी इस मशीन पर याद रखी जाती है। कार्य आइटम और रन पंक्तियों में एक @ बटन है जो चैट इनपुट में छोटा संदर्भ डालता है।
 
@@ -395,4 +395,5 @@ MIT। [LICENSE](../LICENSE) देखें।
 
 
 योगदान और आंतरिक विकास नोट्स [DEVELOPMENT.md](../DEVELOPMENT.md) में हैं।
+
 

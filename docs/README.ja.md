@@ -182,7 +182,7 @@ Lead が実行を承認し、runner は記録がなければ起動を拒否し�
 
 <img src="images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
 
-*The Research sidebar, shown with illustrative data: the objective, team, architecture cards grouped by category, and work items with linked architecture chips.*
+*The Research sidebar with a neutral demo project: all nine roles, architecture cards grouped by category, work items including a completed one, three sample experiments and three synthetic reading-list entries.*
 
 このタブは、チームが今何をしていて、どこで止まり、次に何が来るかを示します：`.research/worklog/plan.json` の目標、`.research/worklog/items/` の進行中の作業項目（完了したものは「已完成」スイッチの背後）、ライフサイクルと承認状態を持つ実行（完了したものは同じスイッチの背後。`runs/` 配下で `manifest.json` を持つディレクトリだけが実行として数えられます）、プロジェクトが定義したグループごとのアーキテクチャカード、そして稼働中のチームです。作業項目や実行をクリックすると行が展開し、もう一度クリックすると折りたたまれます。`parent` で所属するゲート項目を指す内部ステップはその項目の中に入れ子になり、最上位の行と同じように展開・折りたたみでき、複数の行を同時に開け、実行されそうな順に並びます。文献セクションは、チームが `research_literature` で維持するプロジェクトの読書リストを表示します：エージェントが定義したカテゴリと、Zotero 項目キーごとのカード（展開すると markdown のメモ）です。 アーキテクチャ・作業項目・実験・文献の各セクションは見出しから折りたためます（開いているときは下向きの矢印、閉じているときは右向きの矢印）。折りたたみ状態はこのマシンに記憶され、開いた一覧はそれぞれ高くなったカードの中でスクロールします。 文献のカテゴリはそれぞれ独立して折りたたまれ、既定では閉じています。開いた状態もこのマシンに記憶されます。作業項目と実行の行には @ ボタンがあり、短い参照をチャット入力欄に挿入します。
 
@@ -392,4 +392,5 @@ MIT。[LICENSE](../LICENSE) を参照してください。
 「研究パネル」は `.research/worklog/items/` の作業項目を表示します。完了した項目は「完了」トグルに入ります。登録・更新は `research_worklog` で行います。
 
 コントリビューションと内部開発のメモは [DEVELOPMENT.md](../DEVELOPMENT.md) にあります。
+
 

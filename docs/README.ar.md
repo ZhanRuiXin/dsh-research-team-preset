@@ -184,7 +184,7 @@ Lead: summarize -> user acceptance (research_worklog op=update, by="user")
 
 <img src="images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
 
-*The Research sidebar, shown with illustrative data: the objective, team, architecture cards grouped by category, and work items with linked architecture chips.*
+*The Research sidebar with a neutral demo project: all nine roles, architecture cards grouped by category, work items including a completed one, three sample experiments and three synthetic reading-list entries.*
 
 يعرض علامة التبويب ما يفعله الفريق الآن وأين يتعطّل وما التالي: الهدف من `.research/worklog/plan.json`، وعناصر العمل النشطة من `.research/worklog/items/` (المنتهية خلف مفتاح «已完成»)، والتشغيلات بدورة حياتها وحالة موافقتها (المنتهية خلف المفتاح نفسه؛ ولا يُحتسب تشغيلًا إلا مجلد تحت `runs/` يحمل `manifest.json`)، وبطاقات المعمارية في مجموعاتها التي يعرّفها المشروع، والفريق العامل. بالنقر على عنصر عمل أو تشغيل تُفتح الصفوف، وبالنقر مرة أخرى تُطوى؛ والخطوة الداخلية التي تشير في `parent` إلى عنصر البوابة الذي تخدمه تكون متداخلة داخله وتُفتح وتُطوى كصف أعلى، مع إمكانية فتح عدة صفوف معًا وترتيبها بحسب تسلسل التنفيذ المرجّح. ويعرض قسم 文献 قائمة القراءة التي يصونها الفريق بـ `research_literature`: فئات يعرّفها الوكيل وبطاقة لكل مفتاح عنصر في Zotero يُفتح نصها إلى ملاحظة markdown. يمكن طي أقسام البنية وعناصر العمل والتشغيلات والأدبيات من عنوانها (سهم لأسفل عند الفتح وسهم لليمين عند الطي)، وتُحفظ هذه الحالة على هذا الجهاز، وتتمرّر كل قائمة مفتوحة داخل بطاقتها الأطول. تُطوى كل فئة من فئات الأدبيات على حدة وتكون مطوية افتراضيًا، وتُحفظ حالة الفتح أيضًا على هذا الجهاز؛ وتحمل صفوف عناصر العمل والتشغيلات زر @ يُدرج مرجعًا قصيرًا في حقل إدخال المحادثة.
 
@@ -394,4 +394,5 @@ MIT. راجع [LICENSE](../LICENSE).
 تعرض لوحة «البحث» عناصر العمل النشطة من `.research/worklog/items/`، وتبقى العناصر المكتملة خلف مفتاح «مكتمل». سجّلها أو حدّثها عبر `research_worklog`.
 
 ملاحظات المساهمة والتطوير الداخلي في [DEVELOPMENT.md](../DEVELOPMENT.md).
+
 

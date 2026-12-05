@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.3.5.
+All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.3.6.
 
-## 0.3.6 — unreleased
+## 0.3.6 — 2026-12-05
 
 - Replace the hand-drawn architecture SVG with a React Flow canvas. The server lays cards out with dagre, stores measured node sizes and routed edge points, prefers a left-to-right flow and falls back to top-to-bottom only when that is clearly more legible in the 520×320 sidebar viewport; `op=check` now also reports an edge that passes through a node. Cards saved before this change are laid out the same way when the panel reads them, so old stacked coordinates and missing edge points no longer draw as a tangle. Every node shows its kind as a badge above the title with a distinct border color, then up to three lines of description; edges show labels, hover cards start with the kind and id as two boxed badges, and selection, marquee and quote behavior are preserved. Selecting a chip marks it with its border, background and text color only, so no dot or bold text changes its width or shifts the panel. Card and node descriptions are capped at 120 characters for new saves; longer legacy values still display, with the hover card truncated at the same limit. The canvas is lazy-loaded from `panel/client.archflow.js`, so the first paint does not carry React Flow.
 - Group the architecture chips by their project-defined category. Each category is a bordered card with the category name in a fixed left cell and its chips wrapping to the right, so a multi-row group never pushes the name out of the left column.

@@ -1,8 +1,9 @@
 /**
  * The nine role briefs are injected into agent prompts by the prompt row and
- * are also served as built-in skills: one provider serves
+ * are also served as user-invocable built-in skills: one provider serves
  * `research-role-<role>`, the catalog description says when to load it, and the
- * body is the brief the model gets back from the `skill` tool.
+ * body is the brief a user gets back from the skill surface. The model must not
+ * see them, because the brief is already in its system prompt.
  */
 
 import assert from 'node:assert/strict'
@@ -33,7 +34,8 @@ test('the provider lists one skill per role with a load-when description', async
   assert.deepEqual(candidates.map(candidate => candidate.name), roles.ROLES.map(role => `research-role-${role}`))
   for (const candidate of candidates) {
     assert.equal(candidate.provider, 'research-team-roles')
-    assert.equal(candidate.invocation.modelInvocable, true)
+    assert.equal(candidate.invocation.modelInvocable, false)
+    assert.equal(candidate.invocation.userInvocable, true)
     assert.match(candidate.description, /role brief for the \w+ role\. Load it when/)
     assert.ok(Number.isFinite(candidate.rank))
   }

@@ -3,8 +3,9 @@
  *
  * The preset injects the brief for each agent's role into that agent's system
  * prompt (see `role-context.js` and `prompt.js`). The same briefs are also
- * served here as built-in skills, so a member can reload its brief manually
- * and the catalog keeps working without the prompt row.
+ * served here as user-invocable built-in skills, so the user can reload a
+ * brief manually; the model never sees them, because the brief is already in
+ * its system prompt and a second read would only duplicate it.
  *
  * The provider reads the briefs at apply time and serves them from memory.
  */
@@ -41,7 +42,7 @@ export function roleSkill(role) {
 }
 
 /** Skill bodies and catalog entries, read once when the plugin applies. */
-const INVOCATION = Object.freeze({ modelInvocable: true, userInvocable: true })
+const INVOCATION = Object.freeze({ modelInvocable: false, userInvocable: true })
 const PROVIDER_NAME = 'research-team-roles'
 
 const CANDIDATES = ROLES.map((role, index) => Object.freeze({

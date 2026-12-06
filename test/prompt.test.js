@@ -1,8 +1,8 @@
 /**
  * The preset persona: one shared core for the Lead and every teammate, plus a
- * per-agent role section. The role briefs stay available as skills too, but
- * the injected section is what makes the assignment independent of a first-
- * turn skill load.
+ * per-agent role section. The role briefs are also user-invocable skills, but
+ * the model must not load them: the injected section is what makes the
+ * assignment independent of a first-turn skill load.
  */
 
 import assert from 'node:assert/strict'
@@ -19,7 +19,7 @@ test('the persona is the shared core with no role duties baked in', () => {
   assert.doesNotMatch(core, /You are the advisor/)
   assert.match(core, /## Coordination ledger/)
   assert.match(core, /## Experiment admission/)
-  assert.match(core, /research-role-lead/)
+  assert.doesNotMatch(core, /research-role-/)
   assert.match(core, /role brief is injected/)
   assert.match(core, /candidate research ideas/)
   assert.match(core, /fresh scoped subagent with a review packet/)

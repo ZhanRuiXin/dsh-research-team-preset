@@ -2447,29 +2447,120 @@ function statusLabel(status) {
          registry is optional — an older host, or one whose right sidebar is
          not mounted, must never take the panel down — so it is read as
          defensively as the locale service above. */
+      const NATIVE_TAB_ID = 'research-team#panel'
+      const NATIVE_KIND = 'research-team-panel'
+      const NATIVE_GUIDE_ID = 'research-team-panel'
+      /* Better Sidebar mirrors every tab it hosts into the host registry as a
+         type of its own: `dsh-better-sidebar:<descriptor id>`, whose kind is
+         the descriptor id and whose guide row is the descriptor id. Its start
+         page lists the host's guide rows and one synthetic row per descriptor
+         in a single grid, so a guide row of ours would offer the same page
+         twice — the duplication the plugin avoids for the editor it takes
+         over. Our row therefore exists only while Better Sidebar's mirrored
+         row does not: a host without Better Sidebar keeps the panel reachable,
+         and a host with it keeps exactly one card. */
+      const BETTER_DESCRIPTOR_ID = 'research-team:panel'
+
+      const nativeGuideEntry = () => ({
+        id: NATIVE_GUIDE_ID,
+        order: 40,
+        title: () => t('科研'),
+        description: () => t('团队状态：架构、工作项与实验'),
+        icon: PanelIcon
+      })
+
+      /* Read the question from the registry, not from Better Sidebar's service:
+         a plugin whose native surface failed can still provide its service,
+         and its row is then missing — the exact case our row falls back for. */
+      const hasMirroredRow = (registry) => {
+        if (typeof registry.guide !== 'function') return false
+        try {
+          const rows = registry.guide()
+          return Array.isArray(rows) && rows.some((row) => row !== null && typeof row === 'object'
+            && row.id === BETTER_DESCRIPTOR_ID && row.providerId !== NATIVE_TAB_ID)
+        } catch (error) {
+          return false
+        }
+      }
+
       let nativeAttempt = null
       const registerNativeTab = (registry) => {
         if (registry === undefined || registry === null || typeof registry.register !== 'function') return
         if (nativeAttempt === registry) return
         nativeAttempt = registry
         try {
-          ctx.effect(() => registry.register({
-            /* The id is the key these cells register under, so it stays the one
-               the slots above already use. */
-            id: 'research-team#panel',
-            kind: 'research-team-panel',
-            title: () => t('科研'),
-            guide: [{
-              id: 'research-team-panel',
-              order: 40,
-              title: () => t('科研'),
-              description: () => t('团队状态：架构、工作项与实验'),
-              icon: PanelIcon
-            }]
-          }), 'research-team-panel:native-tab-type')
+          ctx.effect(() => {
+            let disposer = null
+            let withGuide = null
+            let stopped = false
+            let syncing = false
+            let rejected = false
+            const sync = () => {
+              /* Registering notifies the registry's subscribers synchronously,
+                 and we are one of them: re-entering here would race the
+                 half-settled registration and hit its own id. */
+              if (stopped || syncing || rejected) return
+              syncing = true
+              try {
+                const wantsGuide = !hasMirroredRow(registry)
+                if (disposer !== null && withGuide === wantsGuide) return
+                if (disposer !== null) {
+                  disposer()
+                  disposer = null
+                  withGuide = null
+                }
+                try {
+                  disposer = registry.register({
+                    /* The id is the key these cells register under, so it stays
+                       the one the slots above already use. */
+                    id: NATIVE_TAB_ID,
+                    kind: NATIVE_KIND,
+                    title: () => t('科研'),
+                    ...(wantsGuide ? { guide: [nativeGuideEntry()] } : {})
+                  })
+                  withGuide = wantsGuide
+                } catch (error) {
+                  /* One registry gets one attempt: the same instance will not
+                     start admitting the id on a later notification. */
+                  rejected = true
+                  console.warn('research-team-panel: native tab type registration failed', error)
+                }
+              } finally {
+                syncing = false
+              }
+            }
+            sync()
+            /* Better Sidebar's mirror registers after its own service does, so
+               the first sync can still see no row; its registration, and its
+               withdrawal, both notify here. */
+            let unsubscribe = null
+            if (typeof registry.subscribe === 'function') {
+              try {
+                unsubscribe = registry.subscribe(sync)
+              } catch (error) {
+                console.warn('research-team-panel: native sidebar subscription failed', error)
+              }
+            }
+            return () => {
+              stopped = true
+              if (typeof unsubscribe === 'function') {
+                try {
+                  unsubscribe()
+                } catch (error) {
+                  /* the registry's own fiber is going away with ours */
+                }
+              }
+              if (disposer !== null) {
+                try {
+                  disposer()
+                } catch (error) {
+                  /* same: nothing left to release */
+                }
+                disposer = null
+              }
+            }
+          }, 'research-team-panel:native-tab-type')
         } catch (error) {
-          /* One registry gets one attempt: when the same instance already
-             rejected the id, the deferred inject below would only repeat it. */
           console.warn('research-team-panel: native tab type registration failed', error)
         }
       }

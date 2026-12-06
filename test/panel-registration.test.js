@@ -39,21 +39,56 @@ function loadPanel() {
   return loaded.factory(requireStub)
 }
 
-/* A registry faithful to the shipped contract: one id per registration, and a
- * disposer that gives the id back. A duplicate id throws, as the real one does. */
+/* A registry faithful to the shipped contract: one id per registration, a
+ * disposer that gives the id back, guide rows that name the type contributing
+ * them, and a subscription that fires on every commit. A duplicate id throws,
+ * as the real one does. */
 function fakeRegistry() {
   const definitions = []
   const ids = new Set()
+  const listeners = new Set()
+  const notify = () => {
+    for (const listener of [...listeners]) listener()
+  }
   return {
     definitions,
     ids,
+    guide() {
+      return definitions.flatMap((definition) => (definition.guide || [])
+        .map((row) => ({ ...row, kind: definition.kind, providerId: definition.id })))
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
     register(definition) {
       if (ids.has(definition.id)) throw new Error(`tab type id "${definition.id}" is already registered`)
       ids.add(definition.id)
       definitions.push(definition)
-      return () => { ids.delete(definition.id) }
+      notify()
+      let disposed = false
+      return () => {
+        if (disposed) return
+        disposed = true
+        ids.delete(definition.id)
+        const index = definitions.indexOf(definition)
+        if (index >= 0) definitions.splice(index, 1)
+        notify()
+      }
     }
   }
+}
+
+/* Better Sidebar's native mirror of the panel tab, exactly as it lands in the
+ * host registry: a prefixed type whose kind names the descriptor, with one
+ * guide row carrying the descriptor id. */
+function registerMirror(registry, descriptorId = 'research-team:panel') {
+  return registry.register({
+    id: `dsh-better-sidebar:${descriptorId}`,
+    kind: descriptorId,
+    title: () => '科研',
+    guide: [{ id: descriptorId, order: 40, title: () => '科研' }]
+  })
 }
 
 function fakeBetterSidebar() {
@@ -214,4 +249,62 @@ test('a rejected registry registration never takes the panel down', () => {
   }
   assert.equal(betterSidebar.tabs.length, 1, 'the rejected registry dragged the better-sidebar tab down with it')
   assert.equal(warnings.length, 1, 'a registry is warned about once per attempt, not once per acquisition path')
+})
+
+test('a mirrored card keeps the start page down to one 科研 row', () => {
+  const module = loadPanel()
+  const harness = fakeContext()
+  const registry = fakeRegistry()
+  const betterSidebar = fakeBetterSidebar()
+  harness.provide('sidebarRightTabs', registry)
+  harness.provide('betterSidebar', betterSidebar)
+  /* Better Sidebar's mirror can land before the panel applies; the panel's own
+     type then keeps no guide row of its own. */
+  registerMirror(registry)
+
+  module.apply(harness.ctx)
+
+  const ours = registry.definitions.find((definition) => definition.id === 'research-team#panel')
+  assert.ok(ours, 'the native type is missing')
+  assert.equal(ours.guide, undefined, 'the panel offered a second 科研 row beside the mirror')
+  assert.equal(betterSidebar.tabs.length, 1, 'better-sidebar lost its chip')
+})
+
+test('a mirror arriving after the panel takes its own row, and gives it back', () => {
+  const module = loadPanel()
+  const harness = fakeContext()
+  const registry = fakeRegistry()
+  harness.provide('sidebarRightTabs', registry)
+
+  module.apply(harness.ctx)
+  const ourType = () => registry.definitions.find((definition) => definition.id === 'research-team#panel')
+  assert.equal(ourType().guide.length, 1, 'the fallback row is missing on a host without Better Sidebar')
+
+  /* The live symptom: the panel is already up when Better Sidebar's mirror
+     lands; the registry notification takes the duplicate row down. */
+  const disposeMirror = registerMirror(registry)
+  assert.ok(ourType(), 'the type was removed instead of rewritten')
+  assert.equal(ourType().guide, undefined, 'the mirrored card was doubled')
+
+  /* Better Sidebar unloading is the other edge: its row disappears, and the
+     panel's own fallback row must return without a page reload. */
+  disposeMirror()
+  assert.equal(ourType().guide.length, 1, 'the fallback row did not return')
+})
+
+test('a registry without the guide or subscription faces still gets the row', () => {
+  const module = loadPanel()
+  const harness = fakeContext()
+  const registered = []
+  const registry = {
+    register(definition) {
+      registered.push(definition)
+      return () => {}
+    }
+  }
+  harness.provide('sidebarRightTabs', registry)
+
+  module.apply(harness.ctx)
+  assert.equal(registered.length, 1)
+  assert.equal(registered[0].guide.length, 1)
 })

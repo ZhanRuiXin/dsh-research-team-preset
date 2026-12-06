@@ -2439,10 +2439,64 @@ function statusLabel(status) {
         key: 'research-team#panel'
       }, () => t('科研')))
 
+      /* Those two cells are only half of the native registration: the sidebar
+         dispatches a pane's body and title by the id of the tab type in force,
+         and only a type in the registry can ever be opened. With no type the
+         panel is an anonymous body no tab can show, which is exactly why it
+         vanished whenever better-sidebar was not there to own the tabs. The
+         registry is optional — an older host, or one whose right sidebar is
+         not mounted, must never take the panel down — so it is read as
+         defensively as the locale service above. */
+      let nativeAttempt = null
+      const registerNativeTab = (registry) => {
+        if (registry === undefined || registry === null || typeof registry.register !== 'function') return
+        if (nativeAttempt === registry) return
+        nativeAttempt = registry
+        try {
+          ctx.effect(() => registry.register({
+            /* The id is the key these cells register under, so it stays the one
+               the slots above already use. */
+            id: 'research-team#panel',
+            kind: 'research-team-panel',
+            title: () => t('科研'),
+            guide: [{
+              id: 'research-team-panel',
+              order: 40,
+              title: () => t('科研'),
+              description: () => t('团队状态：架构、工作项与实验'),
+              icon: PanelIcon
+            }]
+          }), 'research-team-panel:native-tab-type')
+        } catch (error) {
+          /* One registry gets one attempt: when the same instance already
+             rejected the id, the deferred inject below would only repeat it. */
+          console.warn('research-team-panel: native tab type registration failed', error)
+        }
+      }
+
+      try {
+        const immediateTabs = typeof ctx.get === 'function' ? ctx.get('sidebarRightTabs') : undefined
+        registerNativeTab(immediateTabs)
+        /* Same reason as better-sidebar below: the right sidebar may mount after
+           this module, and this callback then runs when its registry appears.
+           Read the service through `get`, as the sidebar's own consumers do:
+           the injected bag is a context, and a bare property read can hand back
+           the declaration rather than the provided face. */
+        if (typeof ctx.inject === 'function') {
+          ctx.inject(['sidebarRightTabs'], (inner) => {
+            const injected = typeof inner.get === 'function' ? inner.get('sidebarRightTabs') : undefined
+            registerNativeTab(injected !== undefined ? injected : inner.sidebarRightTabs)
+          })
+        }
+      } catch (error) {
+        console.warn('research-team-panel: native sidebar registry unavailable', error)
+      }
+
       /* better-sidebar may activate after this module does, so wait for its service
          instead of deciding once at apply time: an immediate ctx.get() misses it on
          a cold start and the tab only reappears when the module is toggled. Any
-         failure here is contained: the native slots above already carry the panel. */
+         failure here is contained: the native type and slots above already carry
+         the panel. */
       let registeredFor = null
       const registerBetterTab = (service) => {
         if (service === undefined || service === null || typeof service.registerTab !== 'function') return

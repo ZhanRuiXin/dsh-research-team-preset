@@ -25,7 +25,7 @@
 | **الإنجاز** | عنصر العمل الذي يحتاج موافقة يتوقف عند `in_review` ولا ينقله إلى `done` إلا المستخدم؛ والخطوة الداخلية يغلقها صاحبها |
 | **توجيه النماذج** | provider وmodel وقوة الاستدلال لكل دور من نموذج إعدادات في صفحة Plugins |
 | **Git** | يهيّئه الوكيل عند بدء العمل الجوهري؛ التغييرات المدمِّرة على فرع؛ الدمج بعد القبول فقط |
-| **Worklog** | مخزن JSON في `.research/worklog/`؛ `PLAN.md` و`INDEX.md` عرضان مولّدان؛ الاستئناف يبدأ بـ`research_state`؛ وتبدأ كل جولة أيضًا بتذكير قصير بالعناصر المفتوحة والبطاقات النشطة والتجارب غير المكتملة |
+| **Worklog** | JSON store under `.research/worklog/` plus an append-only `PROGRESS.md`; no generated Markdown views; resume reads `research_state` first; each turn also opens with a short reminder of open items, live cards and unfinished runs |
 | **بيئة التشغيل** | PTC (`run_code` + SDK المولَّد)، وطبقة subagent واحدة لكل عضو |
 
 ## لمن هذا الوضع
@@ -100,7 +100,7 @@ dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.5
 ```text
 list_agents                    # create only the roles the task needs
 research_project               # resolve the current project root
-research_workspace_init        # seed .research/worklog/ and render the views if missing
+research_workspace_init        # seed .research/worklog/ JSON, no views
 ```
 
 مهمة أولى نموذجية:
@@ -158,7 +158,7 @@ Lead: summarize -> user acceptance (research_worklog op=update, by="user")
 
 ## نطاق الكتابة
 
-يكتب كل دور داخل نطاقه فقط. لا يكتب advisor وreviewer شيئًا؛ يملك researcher المسارات `literature/` و`notes/` و`docs/evidence`؛ ويملك data المسارات `data/` و`manifests/` وسكربتات التنزيل ضمن `scripts/` و`reports/`؛ ويملك designer المسار `docs/design/`؛ ويملك builder المسارات `src/` و`configs/` و`tests/`؛ ويملك runner المسارات `runs/` و`logs/` و`checkpoints/`؛ ويملك writer المسارين `paper/` و`figures/`؛ ولا يملك Lead أدوات للملفات أو الأوامر، ويسجّل عمله التكاملي عبر سجل العمل. تبقى القراءة والبحث والتعليق على البطاقات متاحة للجميع.
+Each role writes only inside its own envelope. Advisor and reviewer write nothing; researcher owns `literature/`, `notes/`, `.research/docs/`; data owns `data/`, `manifests/`, download scripts under `scripts/`, `reports/`, and `docs/reports/` for user-facing reports; designer owns `docs/design/`, `.research/designs/`, `.research/architecture/`; builder owns `src/`, `configs/`, `tests/`; runner owns `runs/`, `logs/`, `checkpoints/`; writer owns `docs/paper/` and `docs/figures/` (old `paper/` and `figures/` remain accepted); the Lead has no file or command tools and records integration work through the ledger. Reading, searching and card comments stay open to everyone. `docs/` holds user-facing deliverables only; internal state lives under `.research/`.
 
 النطاق عقد لا تفضيل: التغيير الذي يخص دورًا آخر يُبلَّغ لمالكه بدل أن يكتبه العضو الخطأ. يبدأ advisor وreviewer للقراءة فقط، لذا تبلغ المراجعة بما يجب تغييره بدل تغييره بنفسها؛ وأي زميل يحتاج فعلًا إلى الكتابة خارج نطاقه يحصل على استثناء صريح من Lead يُسجَّل على البطاقة قبل بدء العمل. كل دور آخر يرث صلاحية sandbox الخاصة بـ Lead؛ لكن بوابة الأدوات استثناء: تحتفظ الأدوار المتخصصة بأدوات الملفات والأوامر التي تُسحب من Lead لأنها تؤدي العمل المتخصص.
 
@@ -174,7 +174,7 @@ Lead: summarize -> user acceptance (research_worklog op=update, by="user")
 
 ## استمرارية العمل عبر الجلسات
 
-العمل الذي قد يمتد عبر الجلسات يُحفظ كـ JSON في `.research/worklog/`: `plan.json` للهدف والمعالم والخطوة التالية والقرارات، وملف `items/<id>.json` لكل بند. الملفات `PLAN.md` و`INDEX.md` والبطاقات تُولَّد بالأدوات، ولا تُحرَّر يدويًا.
+Work that may span sessions is stored as JSON under `.research/worklog/`: `plan.json` for objective, milestones, next step and decisions, and one `items/<id>.json` per item. JSON is the only state; no `PLAN.md`, `INDEX.md` or card views are generated. `.research/worklog/PROGRESS.md` is the append-only English progress log, written with `research_worklog op=note` and read with `op=progress`; do not edit it by hand.
 
 الجلسة محادثة وليست المشروع: `.research/worklog/` وgit وبطاقات المعمار تحمل العمل؛ الدردشة والفريق والمهام الخلفية لا تبقى مع الجلسة. عند الاستئناف استدعِ `research_state` أولًا.
 
@@ -210,7 +210,7 @@ Lead:  research_project -> research_state
        -> research_worklog op=update (status=todo, next) + send_message
 Member: research_worklog op=claim -> work
         -> research_worklog op=gate (evidence, summary, base..head, next)
-Internal steps stay index rows; only items waiting for the user get a card view
+Internal steps stay JSON items; no markdown mirror is generated
 Reviewer: independent PASS/FAIL with evidence
 Advisor: optional independent recommendation at key decisions or final review
 Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when a gate needs the user

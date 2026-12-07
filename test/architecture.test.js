@@ -30,21 +30,11 @@ import { upsertItem, writePlan } from '../plugin/worklog.js'
 
 function makeRoot() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'research-team-arch-'))
-  fs.mkdirSync(path.join(root, 'worklog'), { recursive: true })
-  fs.writeFileSync(path.join(root, 'worklog', 'PLAN.md'), [
-    '# PLAN',
-    '',
-    '- objective: Prove the lattice representation transfers across datasets',
-    '- milestone: E2 reproduction',
-    '- blocked: none',
-    '- next: align the fourth seed'
-  ].join('\n'))
-  fs.writeFileSync(path.join(root, 'worklog', 'INDEX.md'), [
-    '| id | title | owner | status | updated | next |',
-    '| --- | --- | --- | --- | --- | --- |',
-    '| e2 | E2 reproduction | runner | in_progress | 2026-11-10 | fourth seed |',
-    '| e3 | E3 ablation | designer | todo | 2026-11-09 | draft the protocol |'
-  ].join('\n'))
+  writePlan(root, {
+    objective: 'Prove the lattice representation transfers across datasets',
+    milestone: 'E2 reproduction',
+    next: 'align the fourth seed'
+  })
   return root
 }
 
@@ -159,11 +149,12 @@ test('buildPanelState reads the worklog, design docs and architecture cards', ()
     title: 'Method',
     nodes: [{ id: 'input', label: 'vitals' }]
   })
+  upsertItem(root, { id: 'e2', title: 'E2 reproduction', owner: 'runner', status: 'in_progress', kind: 'gated', next: 'fourth seed' })
 
   const state = buildPanelState(root)
   assert.equal(state.worklog.objective, 'Prove the lattice representation transfers across datasets')
   assert.equal(state.worklog.milestone, 'E2 reproduction')
-  assert.equal(state.cards.length, 2)
+  assert.equal(state.cards.length, 1)
   assert.equal(state.cards[0].id, 'e2')
   assert.equal(state.cards[0].status, 'in_progress')
   assert.equal(state.designs.length, 1)

@@ -57,6 +57,31 @@ test('the default table keeps every standard role', () => {
   )
 })
 
+test('user deliverables live under docs/ for data, designer and writer', () => {
+  assert.equal(checkScope('data', ['data/raw.csv', 'reports/source-audit.md', 'docs/reports/001-baseline/README.md']).ok, true)
+  assert.equal(checkScope('designer', ['docs/design/anchor.md', '.research/designs/anchor.json']).ok, true)
+  assert.equal(checkScope('writer', ['docs/paper/main.tex', 'docs/figures/fig1.tex', 'paper/main.tex']).ok, true)
+  // The pre-0.4 internal locations are no longer inside a role envelope.
+  const researcher = checkScope('researcher', ['docs/evidence.md'])
+  assert.equal(researcher.ok, false)
+  assert.deepEqual(researcher.violations, ['docs/evidence.md'])
+})
+
+test('tool-written ledger state never fails a handoff', () => {
+  const value = checkScope('researcher', [
+    'literature/notes.md',
+    '.research/worklog/plan.json',
+    '.research/worklog/items/t-1.json',
+    '.research/worklog/PROGRESS.md',
+    '.research/decisions.jsonl',
+    '.research/evidence.jsonl',
+    '.research/schema.json',
+    '.research/migration-report.json'
+  ])
+  assert.equal(value.ok, true)
+  assert.deepEqual(value.allowed, ['literature/notes.md'])
+})
+
 test('the plugin registers research_scope_check and reports a failing handoff', async () => {
   const tools = {}
   const ctx = {

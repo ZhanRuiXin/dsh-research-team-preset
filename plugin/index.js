@@ -6,13 +6,13 @@
  *    project and workspace ids are random.
  * 2. An English coordination-ledger section registered at this preset's
  *    scope: the worklog store under `.research/worklog/` is the record, and
- *    the rendered `worklog/` views are what a human reads.
+ *    `.research/worklog/PROGRESS.md` is the team's internal narrative log.
  * 3. `research_workspace_init` — idempotent durable-tracking bootstrap for a
- *    workspace: seed `.research/worklog/` and render `worklog/PLAN.md` and
- *    `worklog/INDEX.md` when missing, and initialize a git repository when the
- *    workspace is not already inside one. The agent decides when to call it; it writes at the registered
- *    project root so every session on the project shares one worklog, never
- *    creates a nested repository, and never commits.
+ *    workspace: seed `.research/worklog/` when missing, and initialize a git
+ *    repository when the workspace is not already inside one. The agent
+ *    decides when to call it; it writes at the registered project root so
+ *    every session on the project shares one worklog, never creates a nested
+ *    repository, and never commits.
  * 4. `research_scope_check` — compare a role's changed files (explicit paths or
  *    a `git diff`) with that role's default write envelope, so an out-of-scope
  *    handoff fails before the work item reaches review.
@@ -29,20 +29,19 @@ import dagre from '@dagrejs/dagre'
 import {
   appendDecision,
   appendEvidence,
+  appendProgress,
   claimItem,
   gateItem,
-  itemCardPath,
   listDecisions,
   listDesigns,
   listEvidence,
   listItems,
   decideItem,
-  migrateLegacy,
+  readProgress,
   readDesign,
   readItem,
   readPlan,
   readWorklogSettings,
-  renderViews,
   saveDesign,
   upsertItem,
   worklogDirs,
@@ -50,6 +49,14 @@ import {
   writePlan,
   writeWorklogSettings
 } from './worklog.js'
+import {
+  SCHEMA_VERSION,
+  applyMigration,
+  planMigration,
+  rollbackMigration,
+  scanProject,
+  verifyMigration
+} from './migrate.js'
 import { modelForRole } from './settings-store.js'
 import {
   installLeadGate,
@@ -102,7 +109,8 @@ __pycache__/
 `
 
 /** The coordination ledger: worklog files are the record (see `## Coordination ledger`). */
-const WORKLOG_PROTOCOL_EN = `The team records its work in the project worklog. Its machine state is JSON under .research/worklog/: plan.json (objective, milestones, next) and one items/<id>.json per work item (id, title, owner, status, kind, next, blocked, evidence, checklist, architectures). worklog/PLAN.md, worklog/INDEX.md and worklog/<id>.md are generated views of that state; read and write the ledger with research_worklog, never by editing the views.
+const WORKLOG_PROTOCOL_EN = `The team records its work in the project worklog. Its machine state is JSON under .research/worklog/: plan.json (objective, milestones, next) and one items/<id>.json per work item (id, title, owner, status, kind, next, blocked, evidence, checklist, architectures). .research/worklog/PROGRESS.md is the team's append-only progress log: add one English line with research_worklog op=note and read its tail through research_state. Read and write the ledger with the tools, never by editing its files.
+docs/ holds user-facing deliverables only. Do not put internal work items, evidence tables, or process notes there: .research/ is the team's internal root, and topology/data/logs stay in the role directories (src/, data/, runs/, logs/, checkpoints/).
 An internal step must name an existing gated item as its parent, and a gated item cannot have a parent, so the hierarchy is at most one level; claiming the step also starts its still-todo parent, an item enters in_review only when every step that names it as parent is done or canceled, and an internal item with no valid gated parent is refused until repaired by adding one or converting it to gated. Status moves follow one table: todo -> in_progress -> in_review -> done; blocked and canceled are side states. blocked needs its reason, canceled may carry one, a gate needs at least one evidence entry or a noted checklist item, and every move is kept in the item history.
 Discipline:
 1. Read before acting: call research_state (or research_worklog op=list) before starting, then read the one item you are taking. Do not scan every file in the worklog.
@@ -111,11 +119,11 @@ Discipline:
 4. Handoff: before moving an item to in_review, run research_scope_check on the changed paths, then record the checklist items with evidence, the execution summary (changed files, self-checks, risks), the base..head commit range when the project uses git, and the next action with research_worklog op=gate.
 5. Review: the reviewer independently re-checks the item and records a PASS/FAIL verdict with evidence through research_worklog op=update; the Lead decides reopen or rework.
 6. Acceptance belongs to the user: never mark an item done. done means the user accepted it (op=update with by="user" after they do); blocked means the work cannot continue; canceled means it will not.
-7. Record decisions with research_decision and architecture cards with research_architecture; the owning member records evidence with research_evidence, design fields with research_design, and literature/library writes. The tools render PLAN.md and docs/evidence.md, so those files are never edited by hand.
+7. Record decisions with research_decision and architecture cards with research_architecture; the owning member records evidence with research_evidence, design fields with research_design, and literature/library writes. There is no generated PLAN/INDEX/card mirror and no docs/evidence.md: the JSON store and the append-only logs are the record.
 8. Report at gates only: when a gate is reached or the user must act, report the item id, status and evidence. Do not narrate ledger bookkeeping between gates.
 9. Ask the user with ask_user_question when you need input, a login, or a decision, and record the wait on the item itself (status plus the question in its next field) instead of inventing a status elsewhere. If the answer does not arrive within the wait timeout, ask the advisor for an independent recommendation, record it with research_decision, and keep the work moving; the advisor's reply is advice, not the user's approval.
 10. The Lead has no file-writing or command-execution tools. write/edit/apply_patch, shells, terminal control and the write operations of the specialist tools are intentionally withheld; dispatch the step to the role that owns it and do not look for another write path. The Lead keeps read, the ledger, dispatch, integration and delivery. In the PTC tool form, run_code is the program wrapper for the tools the Lead may call, not a direct write or command tool; use it only for those tool bindings, never for process, filesystem, or child-process APIs.
-The worklog lives at the project root returned by research_project and is the record.`
+The worklog lives at the project root returned by research_project and is the record. A project still on the pre-0.4 layout has worklog/ at its root; run research_migrate op=scan before trusting the JSON store.`
 
 async function runGit(cwd, args) {
   return execFileAsync('git', args, { cwd, windowsHide: true, maxBuffer: 1024 * 1024 })
@@ -128,10 +136,9 @@ function oneLine(value) {
 /**
  * Idempotently bootstrap durable work tracking in one workspace.
  *
- * - Seeds `.research/worklog/plan.json` with the objective and renders the
- *   `worklog/PLAN.md` and `worklog/INDEX.md` views; an existing store is kept
- *   and only its views are regenerated, and a legacy markdown worklog is
- *   imported once into the JSON store.
+ * - Seeds `.research/worklog/plan.json` with the objective; an existing store
+ *   is kept unchanged. A legacy markdown worklog is reported, never imported:
+ *   research_migrate is the reviewed path that also recovers card bodies.
  * - Initializes a git repository only when the workspace is not already inside
  *   one; a nested repository is never created and nothing is committed.
  * - Adds a minimal `.gitignore` only when it created the repository and the
@@ -168,23 +175,22 @@ export async function initWorkspace(cwd, objective = '') {
   }
 
   const dirs = worklogDirs(cwd)
-  const planPath = dirs.planView
-  const indexPath = dirs.indexView
   if (!fs.existsSync(dirs.planFile)) {
     const goal = oneLine(objective)
-    const legacyPlan = fs.existsSync(path.join(cwd, 'worklog', 'PLAN.md'))
-    const legacyIndex = fs.existsSync(path.join(cwd, 'worklog', 'INDEX.md'))
-    if (legacyPlan || legacyIndex) {
-      const imported = migrateLegacy(cwd)
-      notes.push(...imported.notes)
-      if (imported.items > 0) notes.push(`worklog: imported ${imported.items} item(s) from the legacy markdown index`)
-    } else {
-      writePlan(cwd, { objective: goal.length > 0 ? goal : 'TODO' })
-    }
-    created.push('worklog/PLAN.md', 'worklog/INDEX.md')
+    writePlan(cwd, { objective: goal.length > 0 ? goal : 'TODO' })
+    created.push('.research/worklog/plan.json')
   } else {
-    renderViews(cwd)
-    notes.push('worklog: PLAN.md and INDEX.md already present')
+    notes.push('worklog: the JSON store already exists; nothing was overwritten')
+  }
+  // A pre-0.4 project still has the generated markdown mirror. Never import it
+  // silently here: it is a lossy read, and research_migrate is the reviewed,
+  // backed-up path that also recovers card bodies and the evidence table.
+  const legacy = ['PLAN.md', 'INDEX.md']
+    .filter((name) => fs.existsSync(path.join(cwd, 'worklog', name)))
+  if (legacy.length > 0) {
+    notes.push(
+      'legacy worklog detected at worklog/: run research_migrate op=scan, then op=plan, then op=apply with confirm after the user approves; nothing was imported here'
+    )
   }
 
   if (gitState === 'created') {
@@ -211,15 +217,38 @@ export async function initWorkspace(cwd, objective = '') {
  */
 export const WRITE_ENVELOPES = Object.freeze({
   advisor: Object.freeze([]),
-  researcher: Object.freeze(['literature/', 'notes/', 'docs/evidence']),
-  data: Object.freeze(['data/', 'manifests/', 'scripts/', 'reports/']),
-  designer: Object.freeze(['docs/design/', '.research/architecture/']),
+  researcher: Object.freeze(['literature/', 'notes/', '.research/docs/', '.research/literature.json']),
+  data: Object.freeze(['data/', 'manifests/', 'scripts/', 'reports/', 'docs/reports/']),
+  designer: Object.freeze(['docs/design/', '.research/designs/', '.research/architecture/']),
   builder: Object.freeze(['src/', 'configs/', 'tests/']),
   runner: Object.freeze(['runs/', 'logs/', 'checkpoints/']),
   reviewer: Object.freeze([]),
-  writer: Object.freeze(['paper/', 'figures/']),
+  writer: Object.freeze(['docs/paper/', 'docs/figures/', 'paper/', 'figures/']),
   lead: null
 })
+
+/**
+ * Paths the tools write themselves. They are not a role's work, so a handoff
+ * that includes them must not fail the envelope check; a role-owned path under
+ * `.research/` (docs/, designs/, literature.json, architecture/) is still
+ * checked normally.
+ */
+const INTERNAL_STATE_PATHS = Object.freeze([
+  '.research/worklog/',
+  '.research/decisions.jsonl',
+  '.research/evidence.jsonl',
+  '.research/schema.json',
+  '.research/migration-report.json',
+  '.research/experiment-settings.json',
+  '.research/team/'
+])
+
+function isInternalStatePath(file) {
+  const normalized = normalizeRepoPath(file)
+  return INTERNAL_STATE_PATHS.some((entry) => (
+    entry.endsWith('/') ? normalized === entry.slice(0, -1) || normalized.startsWith(entry) : normalized === entry
+  ))
+}
 
 function normalizeRepoPath(file) {
   return String(file).replace(/\\/g, '/').replace(/^\.\//, '')
@@ -243,6 +272,7 @@ export function checkScope(role, files, envelopes = WRITE_ENVELOPES) {
   for (const file of Array.isArray(files) ? files : []) {
     const normalized = normalizeRepoPath(file)
     if (normalized === '') continue
+    if (isInternalStatePath(normalized)) continue
     const inside = envelope === null || envelope.some((root) => {
       const prefix = root.endsWith('/') ? root : `${root}/`
       return normalized === root || normalized.startsWith(prefix)
@@ -1186,7 +1216,7 @@ export function openProjectFile(root, target, spawn = spawnProcess) {
 export function worklogItem(root, id) {
   const item = readItem(root, id)
   if (item === undefined) return { error: `no work item "${String(id)}"` }
-  return item.kind === 'gated' ? { ...item, card: itemCardPath(root, item.id) } : { ...item }
+  return { item: { ...item } }
 }
 
 const FOLDED_SECTIONS = ['arch', 'cards', 'runs', 'literature']
@@ -1536,6 +1566,48 @@ function renderWorklog(value) {
   if (value !== null && typeof value === 'object' && typeof value.error === 'string') {
     return [{ type: 'text', text: value.error }]
   }
+  if (value !== null && typeof value === 'object' && value.item !== undefined) {
+    const item = value.item
+    const lines = [
+      `${item.id} · ${item.status} · ${item.owner || 'unowned'} · ${item.title}`,
+      `kind: ${item.kind}${item.parent === '' ? '' : ` · step of ${item.parent}`}`,
+      `updated: ${item.updated || '—'}`,
+      `next: ${item.next || '—'}`
+    ]
+    if (item.blocked !== '') lines.push(`blocked: ${item.blocked}`)
+    if (item.summary !== '') lines.push('', 'Summary:', item.summary)
+    if (item.checklist.length > 0) {
+      lines.push('', 'Checklist:')
+      for (const entry of item.checklist) {
+        lines.push(`- [${entry.done ? 'x' : ' '}] ${entry.text}${entry.note === '' ? '' : ` — ${entry.note}`}`)
+      }
+    }
+    if (item.evidence.length > 0) {
+      lines.push('', 'Evidence:')
+      for (const entry of item.evidence) lines.push(`- ${entry}`)
+    }
+    if (item.deliverables.length > 0) {
+      lines.push('', 'Deliverables:')
+      for (const entry of item.deliverables) lines.push(`- ${entry.label || entry.path || entry.url}`)
+    }
+    if (item.history.length > 0) {
+      lines.push('', 'History:')
+      for (const entry of item.history.slice(-10)) lines.push(`- ${entry.at} ${entry.from} -> ${entry.to}${entry.by === '' ? '' : ` (${entry.by})`}`)
+    }
+    return [{ type: 'text', text: lines.join(NL) }]
+  }
+  if (value !== null && typeof value === 'object' && value.entry !== undefined) {
+    const entry = value.entry
+    return [{ type: 'text', text: `Recorded progress: ${entry.at} · ${entry.item || 'team'}${entry.by === '' ? '' : ` · ${entry.by}`} · ${entry.note}` }]
+  }
+  if (value !== null && typeof value === 'object' && Array.isArray(value.progress)) {
+    return [{
+      type: 'text',
+      text: value.progress.length === 0
+        ? 'No progress entries yet. Record one with research_worklog op=note.'
+        : value.progress.join(NL)
+    }]
+  }
   const plan = value?.plan ?? {}
   const items = Array.isArray(value?.items) ? value.items : []
   const counts = value?.counts ?? {}
@@ -1600,6 +1672,76 @@ function renderDesign(value) {
   }]
 }
 
+function renderMigrate(value) {
+  if (value !== null && typeof value === 'object' && typeof value.error === 'string') {
+    return [{ type: 'text', text: value.error }]
+  }
+  // op=scan
+  if (value !== null && typeof value === 'object' && value.legacy !== undefined && value.state !== undefined) {
+    const legacy = value.legacy
+    const lines = [
+      `schema: ${value.schemaVersion} -> ${value.migratesTo}${value.needsMigration ? ' (migration needed)' : ' (current)'}`,
+      `legacy plan: ${legacy.plan ? 'yes' : 'no'}, index: ${legacy.index ? `${legacy.indexRows} row(s)` : 'no'}, cards: ${legacy.cards}, evidence view: ${legacy.evidenceView ? `${legacy.evidenceRows} row(s)` : 'no'}`,
+      `state: items ${value.state.items}, evidence ${value.state.evidence}, plan ${value.state.plan ? 'yes' : 'no'}`
+    ]
+    if (value.strayTopLevel.length > 0) lines.push(`top-level directories kept in place: ${value.strayTopLevel.join(', ')}`)
+    if (value.risks.length > 0) {
+      lines.push('', 'Risks:')
+      for (const risk of value.risks) lines.push(`- ${risk}`)
+    }
+    return [{ type: 'text', text: lines.join(NL) }]
+  }
+  // op=plan
+  if (value !== null && typeof value === 'object' && value.changes !== undefined && value.items !== undefined) {
+    const changes = value.changes
+    const lines = [
+      `dry run: ${changes.items} item(s), ${changes.evidence} evidence row(s), ${changes.bodies} card body/bodies, plan ${changes.planJson ? 'yes' : 'no'}, ${changes.skipped} skipped`,
+      `legacy files (copied to .research/worklog/legacy/<timestamp>/, originals kept): ${value.legacyFiles.length}`
+    ]
+    if (value.items.length > 0) {
+      lines.push('', 'Items:')
+      for (const item of value.items.slice(0, 30)) {
+        lines.push(`- ${item.id} · ${item.status} · ${item.title}${item.body === '' ? '' : ' (has body)'} — ${item.source}`)
+      }
+      if (value.items.length > 30) lines.push(`- … and ${value.items.length - 30} more`)
+    }
+    if (value.skipped.length > 0) {
+      lines.push('', 'Skipped:')
+      for (const entry of value.skipped) lines.push(`- ${entry.file}: ${entry.reason}`)
+    }
+    lines.push('', 'Nothing has been written. Apply with confirm: true after the user approves this dry run.')
+    return [{ type: 'text', text: lines.join(NL) }]
+  }
+  // op=apply
+  if (value !== null && typeof value === 'object' && value.report !== undefined) {
+    const report = value.report
+    const lines = [
+      `migrated: ${report.imported.items} item(s), ${report.imported.evidence} evidence row(s), plan ${report.imported.plan ? 'imported' : 'not present'}`,
+      `backup: ${report.backup}`,
+      'originals were copied, never deleted; remove worklog/ and docs/evidence.md by hand once verify passes'
+    ]
+    for (const note of Array.isArray(value.notes) ? value.notes : []) lines.push(`- ${note}`)
+    return [{ type: 'text', text: lines.join(NL) }]
+  }
+  if (value !== null && typeof value === 'object' && value.migrated === false) {
+    return [{ type: 'text', text: (Array.isArray(value.notes) ? value.notes : ['nothing to migrate']).join(NL) }]
+  }
+  // op=verify
+  if (value !== null && typeof value === 'object' && value.problems !== undefined) {
+    const lines = [
+      `${value.ok ? 'verify: PASS' : 'verify: FAIL'} · schema ${value.schemaVersion} · items ${value.items} (${value.migratedItems} imported, ${value.bodies} with body) · evidence ${value.evidence}`,
+      `report expected: items ${value.expected.items}, evidence ${value.expected.evidence}${value.backup === '' ? '' : ` · backup ${value.backup}`}`
+    ]
+    for (const problem of value.problems) lines.push(`- ${problem}`)
+    return [{ type: 'text', text: lines.join(NL) }]
+  }
+  // op=rollback
+  if (value !== null && typeof value === 'object' && value.rolledBack !== undefined) {
+    return [{ type: 'text', text: `rolled back from ${value.backup}: ${value.restored.join(', ') || 'nothing to restore'}` }]
+  }
+  return [{ type: 'text', text: JSON.stringify(value, null, 2) }]
+}
+
 export function renderState(value) {
   if (value !== null && typeof value === 'object' && typeof value.error === 'string') {
     return [{ type: 'text', text: value.error }]
@@ -1608,6 +1750,11 @@ export function renderState(value) {
   const finished = runs.filter((run) => ['completed', 'stopped', 'failed'].includes(run?.state)).slice(0, 3)
   const lines = [renderWorklog(value.worklog)[0]?.text ?? '']
   lines.push('', `Runs: ${runs.length}${finished.length > 0 ? ` (${finished.length} finished)` : ''}, designs: ${(value.designs ?? []).length}, architecture cards: ${(value.architectures ?? []).length}`)
+  const progress = Array.isArray(value?.progress) ? value.progress : []
+  if (progress.length > 0) {
+    lines.push('', 'Progress (newest last):')
+    for (const line of progress.slice(-10)) lines.push(line)
+  }
   if (finished.length > 0) {
     lines.push('Finished experiments (newest first):')
     for (const run of finished) {
@@ -1986,7 +2133,7 @@ export function apply(ctx) {
   const disposeInit = ctx.tools.register({
     name: 'research_workspace_init',
     description:
-      'Bootstrap durable work tracking in the session workspace when the agent judges that substantive work is starting: seed .research/worklog/plan.json (importing a legacy markdown worklog once when one exists), render worklog/PLAN.md and worklog/INDEX.md from that store, and initialize a git repository when the workspace is not already inside one. Writes at the registered project root so every session on the project shares one worklog; the session directory is used when the directory is not a registered project. Idempotent, never nested, never commits. Simple questions and one-off reads do not need it.',
+      'Bootstrap durable work tracking in the session workspace when the agent judges that substantive work is starting: seed .research/worklog/plan.json, and initialize a git repository when the workspace is not already inside one. A legacy worklog/ found at the root is reported but never imported here; research_migrate handles that with a dry run, a backup and a rollback. Writes at the registered project root so every session on the project shares one worklog; the session directory is used when the directory is not a registered project. Idempotent, never nested, never commits. Simple questions and one-off reads do not need it.',
     parameters: {
       type: 'object',
       properties: {
@@ -2031,7 +2178,7 @@ export function apply(ctx) {
   const disposeScope = ctx.tools.register({
     name: 'research_scope_check',
     description:
-      'Check the files a teammate changed against that role\'s write envelope before a work item handoff. Pass paths, or a base commit (with an optional head) to read `git diff --name-only base..head`. Returns PASS or FAIL with every file outside the envelope; a violation is fixed by moving the change to its owning role, or by recording an approved exception on the work item. The envelope is a default table; a project may narrow or extend it in AGENTS.md or on the work item.',
+      'Check the files a teammate changed against that role\'s write envelope before a work item handoff. Pass paths, or a base commit (with an optional head) to read `git diff --name-only base..head`. Returns PASS or FAIL with every file outside the envelope; a violation is fixed by moving the change to its owning role. Tool-written state under .research/worklog/, .research/decisions.jsonl, .research/evidence.jsonl and the migration report is ignored, so ledger bookkeeping does not fail a handoff. The envelope table is the default; a role-owned path under .research/ (docs/, designs/, literature.json, architecture/) is checked normally.',
     parameters: {
       type: 'object',
       properties: {
@@ -2440,12 +2587,14 @@ export function apply(ctx) {
   const disposeWorklog = ctx.tools.register({
     name: 'research_worklog',
     description:
-      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json and one items/<id>.json per item); worklog/PLAN.md, worklog/INDEX.md and worklog/<id>.md are generated views that this tool rewrites, so do not hand-edit them. ops: init (create the store, importing a legacy markdown worklog once), list, get, update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar; architectures: an array of architecture-card ids shown under 关联 on the expanded item, and clicking one opens that card), claim (take an item as owner and set in_progress; only the owner named on the item may claim it, and the Lead can claim only owner=lead items; claiming a step also starts its still-todo parent), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. Every kind=internal item must pass parent with the id of an existing kind=gated top-level item; a gated item cannot take a parent, and the hierarchy is at most one level. An existing internal item with no valid gated parent is refused until updated with one or converted to gated; the panel shows that step inside the item. The project decision mode (op=decision-mode) either leaves blockers to the user (human) or sends every new blocker to the advisor (advisor): in advisor mode a move into blocked is refused, so message the advisor with the question and its options, record the answer with research_decision, and set the agreed next step instead.',
+      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json, one items/<id>.json per item, and PROGRESS.md, an append-only English progress log); this is the only copy, there is no generated markdown mirror, so edit nothing by hand. ops: init (create the store; a legacy worklog/ at the root is reported, and research_migrate imports it), list, get (one item with its history), note (append one progress line: pass note, plus optional id and by; never rewrite earlier lines), progress (read the newest lines, default 20), update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar; architectures: an array of architecture-card ids shown under 关联 on the expanded item, and clicking one opens that card), claim (take an item as owner and set in_progress; only the owner named on the item may claim it, and the Lead can claim only owner=lead items; claiming a step also starts its still-todo parent), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. Every kind=internal item must pass parent with the id of an existing kind=gated top-level item; a gated item cannot take a parent, and the hierarchy is at most one level. An existing internal item with no valid gated parent is refused until updated with one or converted to gated; the panel shows that step inside the item. The project decision mode (op=decision-mode) either leaves blockers to the user (human) or sends every new blocker to the advisor (advisor): in advisor mode a move into blocked is refused, so message the advisor with the question and its options, record the answer with research_decision, and set the agreed next step instead.',
     parameters: {
       type: 'object',
       properties: {
-        op: { type: 'string', enum: ['init', 'list', 'get', 'update', 'claim', 'gate', 'plan', 'decision-mode'] },
+        op: { type: 'string', enum: ['init', 'list', 'get', 'note', 'progress', 'update', 'claim', 'gate', 'plan', 'decision-mode'] },
         id: { type: 'string', description: 'Work item id, [A-Za-z0-9][A-Za-z0-9._-]{0,63}.' },
+        note: { type: 'string', description: 'op=note: one English line of internal progress, at most 600 characters.' },
+        limit: { type: 'number', description: 'op=progress: how many trailing lines to return; default 20.' },
         title: { type: 'string' },
         owner: { type: 'string', description: 'Role name of the owner, one of the eight standard teammate roles (advisor, researcher, data, designer, builder, runner, reviewer, writer).' },
         status: { type: 'string', enum: ['todo', 'in_progress', 'in_review', 'blocked', 'done', 'canceled'] },
@@ -2504,13 +2653,13 @@ export function apply(ctx) {
       const root = workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0 ? workspace.path : cwd
       const op = typeof args.op === 'string' ? args.op : ''
       if (op === 'init') {
-        const imported = migrateLegacy(root)
         if (!fs.existsSync(worklogDirs(root).planFile)) writePlan(root, { objective: args.objective })
-        renderViews(root)
-        return { ...worklogSummary(root), notes: imported.notes, migrated: imported.migrated }
+        return worklogSummary(root)
       }
       if (op === 'list') return worklogSummary(root)
       if (op === 'get') return worklogItem(root, args.id)
+      if (op === 'note') return appendProgress(root, { note: args.note, item: args.id, by: args.by })
+      if (op === 'progress') return { progress: readProgress(root, typeof args.limit === 'number' ? args.limit : 20) }
       if (op === 'plan') return { plan: writePlan(root, { objective: args.objective, milestone: args.milestone, milestones: args.milestones, next: args.next }) }
       if (op === 'decision-mode') {
         if (args.blockedMode === 'human' || args.blockedMode === 'advisor') {
@@ -2526,9 +2675,7 @@ export function apply(ctx) {
         return claimItem(root, { id: args.id, owner: args.owner, actor: worker ? 'member' : 'lead' })
       }
       if (op === 'gate') {
-        const result = gateItem(root, args)
-        if (result.error === undefined) renderViews(root)
-        return result
+        return gateItem(root, args)
       }
       if (op === 'update') {
         // Claim is the single entry into in_progress: it records the owner and
@@ -2542,14 +2689,43 @@ export function apply(ctx) {
         const result = upsertItem(root, args)
         return result
       }
-      return { error: `Unknown op "${op}"; expected init, list, get, update, claim, gate or plan.` }
+      return { error: `Unknown op "${op}"; expected init, list, get, note, progress, update, claim, gate, plan or decision-mode.` }
+    }
+  })
+
+  const disposeMigrate = ctx.tools.register({
+    name: 'research_migrate',
+    description:
+      'Move a project from the pre-0.4 layout onto the current one, or check it: ops scan, plan, apply, verify, rollback. Pre-0.4 projects kept a generated markdown mirror at worklog/ (PLAN.md, INDEX.md and one card per gated item) and a generated docs/evidence.md; this tool is the only importer, and it recovers what the old op=init import dropped: card bodies, checklist notes, evidence rows and the plan fields. scan reports what exists and what a run would recover, plus the risks. plan is a dry run: the exact id/title/status mapping, which records are skipped and why, and how many legacy files will be copied; it writes nothing. apply needs confirm: true, copies every legacy file to .research/worklog/legacy/<timestamp>/ before importing anything, keeps the card body verbatim on the JSON item, writes .research/schema.json and .research/migration-report.json, and is idempotent. It never deletes a legacy file: worklog/ and docs/evidence.md stay where they are until the user removes them. verify compares the store against the report; rollback with confirm: true restores the JSON state captured in that backup and removes the schema and report files. A top-level paper/, figures/ or reports/ directory is reported but never moved: docs/paper/, docs/figures/ and reports/ keep working. Show the dry run to the user and get their approval before apply.',
+    parameters: {
+      type: 'object',
+      properties: {
+        op: { type: 'string', enum: ['scan', 'plan', 'apply', 'verify', 'rollback'], description: 'What to do.' },
+        confirm: { type: 'boolean', description: 'apply and rollback only: true after the user reviewed the dry run and approved the change.' },
+        backup: { type: 'string', description: 'rollback: the backup directory name under .research/worklog/legacy/; default the newest one.' }
+      },
+      required: ['op'],
+      additionalProperties: false
+    },
+    output: { schema: {}, render(_args, value) { return renderMigrate(value) } },
+    async execute(args, exec) {
+      await ensureTeamMode(ctx, exec?.agent)
+      const root = await projectRootOf(ctx, exec)
+      if (root === undefined) return { error: 'cannot resolve the project directory' }
+      const op = typeof args.op === 'string' ? args.op : ''
+      if (op === 'scan') return scanProject(root)
+      if (op === 'plan') return planMigration(root)
+      if (op === 'apply') return applyMigration(root, { confirm: args.confirm === true })
+      if (op === 'verify') return verifyMigration(root)
+      if (op === 'rollback') return rollbackMigration(root, { confirm: args.confirm === true, backup: args.backup })
+      return { error: `Unknown op "${op}"; expected scan, plan, apply, verify or rollback.` }
     }
   })
 
   const disposeState = ctx.tools.register({
     name: 'research_state',
     description:
-      'Read the whole team state in one call: the worklog plan, work items with owners and status, decisions, evidence count, design documents, experiments and architecture cards. Use it instead of parsing the worklog by hand; it returns the same records the Research sidebar reads, plus the design documents the sidebar does not render.',
+      'Read the whole team state in one call: the worklog plan, work items with owners and status, the newest progress lines, decisions, design documents, experiments and architecture cards. Use it instead of parsing the worklog by hand; it returns the same records the Research sidebar reads, plus the design documents the sidebar does not render.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     output: { schema: {}, render(_args, value) { return renderState(value) } },
     async execute(_args, exec) {
@@ -2564,14 +2740,15 @@ export function apply(ctx) {
         runs: panel.runs,
         designs: panel.designs,
         architectures: panel.architectures,
-        decisions: listDecisions(root, 5)
+        decisions: listDecisions(root, 5),
+        progress: readProgress(root, 20)
       }
     }
   })
 
   const disposeDecision = ctx.tools.register({
     name: 'research_decision',
-    description: 'Append a dated decision to the project decision log (.research/decisions.jsonl) or list the recent ones. The PLAN view renders them; do not edit PLAN.md by hand.',
+    description: 'Append a dated decision to the project decision log (.research/decisions.jsonl) or list the recent ones. The log is the record; it is not mirrored into a rendered plan file.',
     parameters: {
       type: 'object',
       properties: {
@@ -2598,7 +2775,7 @@ export function apply(ctx) {
 
   const disposeEvidence = ctx.tools.register({
     name: 'research_evidence',
-    description: 'Record or list evidence claims for the paper and the worklog: claim, source, locator, strength. Stored in .research/evidence.jsonl and rendered to docs/evidence.md.',
+    description: 'Record or list evidence claims for the paper and the worklog: claim, source, locator, strength. Stored in .research/evidence.jsonl, which is the record; no markdown evidence table is generated, so cite the file or the claim directly.',
     parameters: {
       type: 'object',
       properties: {
@@ -2664,6 +2841,7 @@ export function apply(ctx) {
     disposeDesign()
     disposeEvidence()
     disposeDecision()
+    disposeMigrate()
     disposeState()
     disposeWorklog()
     disposeExperiment()

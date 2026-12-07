@@ -4,7 +4,7 @@
 
 **A DSH agent preset that turns one session into a small, coordinated research team.**
 
-**Version 0.3.6** · **Updated 2026-12-05**
+**Version 0.4.0** · **Updated 2026-12-08**
 
 <p align="center"><strong>English</strong> · <a href="docs/README.zh-CN.md">简体中文</a> · <a href="docs/README.zh-TW.md">繁體中文</a> · <a href="docs/README.ja.md">日本語</a> · <a href="docs/README.ko.md">한국어</a> · <a href="docs/README.de.md">Deutsch</a> · <a href="docs/README.fr.md">Français</a> · <a href="docs/README.es.md">Español</a> · <a href="docs/README.pt-BR.md">Português (Brasil)</a> · <a href="docs/README.ru.md">Русский</a> · <a href="docs/README.ar.md">العربية</a> · <a href="docs/README.hi.md">हिन्दी</a></p>
 
@@ -23,11 +23,11 @@ The preset has one shared core for the whole team. `prompt/core.md` holds the sh
 | | |
 | --- | --- |
 | **Default roles** | 8: advisor, designer, researcher, data, builder, runner, reviewer, writer |
-| **Workflow** | Gate-based: every piece of work is a work item; only steps that need your review carry a card view; create, claim, execute, report, review, user acceptance |
+| **Workflow** | Gate-based: every piece of work is a work item; the JSON ledger is the only state, with an append-only English progress log; create, claim, execute, report, review, user acceptance |
 | **Completion** | A gated item stops at `in_review` and only the user closes it; an internal step is closed by its owner |
 | **Model routing** | Per-role provider, model, and reasoning effort from a Plugins-page settings form |
 | **Git** | Initialized by the agent when substantive work starts; branches for destructive changes; merged only after acceptance |
-| **Worklog** | `.research/worklog/` JSON store with generated `PLAN.md` and `INDEX.md` views; resume reads `research_state` first; each turn also opens with a short ledger reminder of open items, live cards and unfinished runs |
+| **Worklog** | `.research/worklog/` JSON store plus an append-only `PROGRESS.md`; no generated markdown views; resume reads `research_state` first; each turn also opens with a short ledger reminder of open items, live cards and unfinished runs |
 | **Continuity** | One store per project at its root; a resumed session calls `research_state` and reads the one item it needs; the store and git carry state across sessions |
 | **Runtime** | PTC (`run_code` + generated SDK), one subagent layer per member |
 
@@ -79,20 +79,20 @@ This preset ships as a DSH bundle and is published on npm as `dsh-research-team-
 
 1. **Enable the required bundles** in the target profile: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). The optional integrations above can be added now or later.
 2. Open **Settings → Plugins** and click **Add**.
-3. Paste the install spec: `dsh-research-team-preset@0.3.6` for the npm package, `github:ZhanRuiXin/dsh-research-team-preset#v0.3.6` to pin the source, or `link:/absolute/path/to/dsh-research-team-preset` for a local checkout.
+3. Paste the install spec: `dsh-research-team-preset@0.4.0` for the npm package, `github:ZhanRuiXin/dsh-research-team-preset#v0.4.0` to pin the source, or `link:/absolute/path/to/dsh-research-team-preset` for a local checkout.
 4. **Restart DSH.** Preset rows and the client half of the bundle load at startup.
 5. **Check the bundle is enabled** in the same profile, then **open a new session** and select **Research Team Mode** in the mode selector.
 
 ### Install from the CLI
 
 ```text
-dsh plugin add dsh-research-team-preset@0.3.6
+dsh plugin add dsh-research-team-preset@0.4.0
 ```
 
 To pin the source instead of the registry:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.6
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.4.0
 ```
 
 > The mode is a profile-level bundle: installing it in one profile does not enable it in another. Repeat the install and prerequisite steps per profile.
@@ -104,7 +104,7 @@ Ask the Lead to check the environment and the worklog before starting real work:
 ```text
 list_agents                    # create only the roles the task needs
 research_project               # resolve the current project root
-research_workspace_init        # seed .research/worklog/ and render PLAN.md and INDEX.md if missing
+research_workspace_init        # seed .research/worklog/ JSON, no views
 ```
 
 A typical first task:
@@ -162,7 +162,7 @@ At a final or high-stakes gate, the reviewer may start one fresh, read-only, one
 
 ## Write envelope
 
-Each role writes only inside its own envelope. The advisor and the reviewer write nothing; the researcher owns `literature/`, `notes/`, and `docs/evidence`; data owns `data/`, `manifests/`, download scripts under `scripts/`, and `reports/`; the designer owns `docs/design/`; the builder owns `src/`, `configs/`, and `tests/`; the runner owns `runs/`, `logs/`, and `checkpoints/`; the writer owns `paper/` and `figures/`; the Lead has no file or command tools and records its integration work through the ledger. Reading, searching, and the annotation note on an architecture card stay open to everyone.
+Each role writes only inside its own envelope. The advisor and the reviewer write nothing; the researcher owns `literature/`, `notes/`, and `.research/docs/`; data owns `data/`, `manifests/`, download scripts under `scripts/`, `reports/`, and `docs/reports/`; the designer owns `docs/design/`, `.research/designs/`, and `.research/architecture/`; the builder owns `src/`, `configs/`, and `tests/`; the runner owns `runs/`, `logs/`, and `checkpoints/`; the writer owns `docs/paper/` and `docs/figures/` (with the old `paper/` and `figures/` accepted for existing projects); the Lead has no file or command tools and records its integration work through the ledger. Reading, searching, and the annotation note on an architecture card stay open to everyone. `docs/` holds user-facing deliverables only; internal state belongs under `.research/`.
 
 The envelope is a contract rather than a preference: a change that belongs to another role is reported to that owner instead of written by the wrong member. The advisor and the reviewer are spawned read-only, so a review reports what must change instead of changing it; any teammate that genuinely needs to write outside its envelope gets an explicit exception from the Lead, recorded on the card before the work starts. Every other role inherits the Lead's sandbox permission; the tool gate is the exception: teammates keep the file and command tools the Lead is denied because they do the specialist work.
 
@@ -180,7 +180,7 @@ The Lead admits the run, the runner refuses to launch without the pre-flight rec
 
 A session is a conversation, not the project: the worklog and git carry the work, while the chat, the team, and background jobs do not survive the session. Before the first substantive action in a project that already has a worklog, the agent calls `research_state` and reads the one item it is taking before planning or spending compute.
 
-The worklog lives at the project root returned by `research_project`, not in a session subdirectory, so every session on the project shares one store. The `.research/` store, git, and memory are durable; the PLAN, INDEX and card files are generated views, and teammate conversations and background jobs live only in the session. Anything a later session must know is recorded through the tools before the session ends.
+The worklog lives at the project root returned by `research_project`, not in a session subdirectory, so every session on the project shares one store. The `.research/` store, git, and memory are durable; `.research/worklog/PROGRESS.md` is the append-only narrative, and teammate conversations and background jobs live only in the session. Anything a later session must know is recorded through the tools before the session ends.
 
 A run or long job that outlives the turn leaves its job or terminal handle, host, start time, expected completion, and decision rule in the item's `next` and `evidence` fields. On resume the agent checks liveness first, and an orphaned run is reconciled and put to the user as adopt, restart, or stop rather than silently run twice. A work item held by a session that no longer exists is reported to the user for reopening, never taken over.
 
@@ -203,12 +203,12 @@ The experiment section lists runs newest first and shows how long each has been 
 
 ## Worklog and coordination
 
-The worklog is the record. Its machine state is JSON under `.research/worklog/`: `plan.json` and one `items/<id>.json` per work item. The tools write it — `research_worklog` (init, list, get, update, claim, gate, plan), `research_decision`, `research_evidence`, `research_design`, and `research_state` for one read of the whole team state — and `worklog/PLAN.md`, `worklog/INDEX.md` and `worklog/<id>.md` are generated views, so nobody edits them by hand.
+The worklog is the record. Its state is JSON under `.research/worklog/`: `plan.json` and one `items/<id>.json` per work item. The tools write it — `research_worklog` (init, list, get, note, progress, update, claim, gate, plan), `research_decision`, `research_evidence`, `research_design`, and `research_state` for one read of the whole team state. `.research/worklog/PROGRESS.md` is the append-only English progress log written by `op=note`; the JSON is canonical and there is no PLAN/INDEX/card mirror to edit.
 
 A work item carries an owner, a status (`todo`, `in_progress`, `in_review`, `blocked`, `done`, `canceled`), a next action, optional evidence and checklist items, and a kind: internal steps and gated deliverables. Every internal step must name an existing gated item as its `parent`; a gated item is top-level and cannot take a parent, so the hierarchy is at most one level. An existing internal item without a valid gated parent is refused until it is repaired with one or converted to gated. Claiming is `op=claim`, and it refuses to take over an item another owner holds. Status moves follow one table: `todo -> in_progress -> in_review -> done`, with `blocked` and `canceled` as side states; `blocked` requires a reason, a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. At a gate the owner records the checklist with evidence, the execution summary and the `base..head` range, and the item moves to `in_review`; A work item can carry deliverables: the panel shows one button per file, and a click opens it in the right sidebar. Register them with `research_worklog` op=update and `deliverables: [{ label, path }]`, where `path` is relative to the project root (or use `url` for an http(s) link). the reviewer records PASS/FAIL; `done` stays the user's acceptance action: the sidebar shows 确认完成 / 退回 on every `in_review` item, and the model never writes it.
 
 ```text
-research_worklog op=init                 # plan.json + views
+research_worklog op=init                 # plan.json, no views
 research_worklog op=update kind=gated    # a gate that needs the user
 research_worklog op=claim                # take it as your role
 research_worklog op=gate                 # in_review with evidence
@@ -221,7 +221,7 @@ The full discipline lives in the preset prompt and in `AGENTS.md` of the project
 
 ## Git workflow
 
-The mode initializes durable tracking when substantive work starts, and the agent judges whether a request is real work or a simple question. In a workspace that is not already inside a repository, the agent calls `research_workspace_init`, which seeds `.research/worklog/` and renders `worklog/PLAN.md` and `worklog/INDEX.md`, and runs `git init`. It never creates a nested repository and never commits the scaffold.
+The mode initializes durable tracking when substantive work starts, and the agent judges whether a request is real work or a simple question. In a workspace that is not already inside a repository, the agent calls `research_workspace_init`, which seeds `.research/worklog/` with `plan.json` and runs `git init`. It never creates a nested repository and never commits the scaffold.
 
 Destructive or risky changes run on a branch named after the step, for example `task/<title>+<id>` (the work item id, gated or internal alike), instead of editing the default branch in place. The item records the base and head commits, and the reviewer reads `git diff <base>..<head>` as the code-review basis and still re-runs the acceptance checks.
 
@@ -229,9 +229,9 @@ A branch is merged only after the item is accepted, then deleted. Generated arti
 
 ## Worklog
 
-Work that may span sessions keeps a small, bounded record next to the code, at the project root. `worklog/PLAN.md` holds the objective, current milestone, active cards, blockers, and dated decisions; `worklog/INDEX.md` holds one line per active card. Each card gets `worklog/<task-id>.md` with a current-state block at the top and short append-only entries below.
+Work that may span sessions keeps a small, bounded record next to the code, at the project root. `.research/worklog/plan.json` holds the objective, current milestone, next action, blockers, and dated decisions; one `items/<id>.json` holds each work item. `.research/worklog/PROGRESS.md` adds a short, append-only English narrative that an agent reads to resume, without duplicating the item state.
 
-On resume the agent calls `research_state`, then reads the one item it is taking, never the whole store; `session_search` is a fallback when the session history is available, not the record. The generated PLAN stays under about 100 lines and card views under about 200, with finished items trimmed from the index. The tools write the views, so no session has to copy a template.
+On resume the agent calls `research_state`, then reads the one item it is taking, never the whole store; `session_search` is a fallback when the session history is available, not the record. The progress log is bounded by the reader's tail limit, not by rewriting history. The tools write the store, so no session has to copy a template.
 
 ## Team model profiles
 
@@ -368,7 +368,7 @@ Enable [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-h
 
 ### A work item is missing from the sidebar
 
-The Research panel lists `worklog/INDEX.md` rows. Add or update the row in `INDEX.md` (id, title, owner, status, updated, next) and the panel picks it up within five seconds.
+The Research panel reads the work items from `.research/worklog/items/`. Register or update an item with `research_worklog`; the panel picks it up within five seconds.
 
 ### `spawn_teammate_with_model` is unavailable
 
@@ -389,7 +389,7 @@ Open the working directory as a DSH project/workspace in the GUI or pass a known
 - Team model profiles live in a standalone JSON file under `$DSH_HOME`; they are not part of DSH's standard config export/backup. Copy the file if you move machines.
 - The model menu is a native `<select>` with provider groups, not a searchable custom picker.
 - The mode does not auto-spawn eight teammates on session start. The Lead creates roles as the task requires.
-- The mode never initializes a repository inside an existing repository, and it never commits the worklog or repository scaffold on its own.
+- The mode never initializes a repository inside an existing repository, and it never commits the repository scaffold on its own.
 - Members may use one subagent layer; deeper delegation is intentionally disabled.
 
 ## License
@@ -401,4 +401,3 @@ MIT. See [LICENSE](LICENSE).
 Built on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) and [Cordis](https://github.com/cordiverse/cordis). The preset records its work in the project worklog; team tools come from the official Agent Teams profile bundle. Thanks to the plugin authors and everyone who tests the mode on real research projects.
 
 Contributing and internal development notes live in [DEVELOPMENT.md](DEVELOPMENT.md).
-

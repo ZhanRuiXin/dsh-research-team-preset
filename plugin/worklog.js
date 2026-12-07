@@ -1,17 +1,22 @@
 /**
  * Worklog store.
  *
- * The machine state of a research project lives in `.research/`:
+ * The machine state of a research project lives in `.research/`, the single
+ * internal root the team writes:
  *
  *   .research/worklog/plan.json            plan header (objective, milestone, next, …)
  *   .research/worklog/items/<id>.json      one work item per file
+ *   .research/worklog/PROGRESS.md          append-only progress log, English
  *   .research/decisions.jsonl              append-only decision log
  *   .research/evidence.jsonl               append-only evidence log
  *   .research/designs/<id>.json            machine fields of a design document
  *
- * `worklog/PLAN.md`, `worklog/INDEX.md` and `worklog/<id>.md` are generated
- * views of that state: humans read them, the tools write them, and nobody
- * hand-edits them. Every function here takes the project root.
+ * There is no generated mirror any more: an earlier release wrote
+ * `worklog/PLAN.md`, `worklog/INDEX.md` and one card per gated item, and those
+ * files were a lossy second copy of this state. `docs/` holds user-facing
+ * deliverables only, so nothing here is projected into it.
+ *
+ * Every function takes the project root.
  */
 
 import fs from 'node:fs'
@@ -60,11 +65,11 @@ const STATE_DIR = '.research'
 const WORKLOG_REL = path.join(STATE_DIR, 'worklog')
 const ITEMS_REL = path.join(WORKLOG_REL, 'items')
 const PLAN_REL = path.join(WORKLOG_REL, 'plan.json')
+const PROGRESS_REL = path.join(WORKLOG_REL, 'PROGRESS.md')
 const DECISIONS_REL = path.join(STATE_DIR, 'decisions.jsonl')
 const EVIDENCE_REL = path.join(STATE_DIR, 'evidence.jsonl')
 const DESIGNS_REL = path.join(STATE_DIR, 'designs')
 
-const BODY_MARKER = '<!-- research-worklog:body -->'
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 
 function nowDay() {
@@ -113,6 +118,11 @@ function appendJsonl(file, value) {
   fs.appendFileSync(file, `${JSON.stringify(value)}\n`, 'utf8')
 }
 
+/** Append one JSON line to an internal log; used by the migration importer too. */
+export function appendJsonlLine(file, value) {
+  appendJsonl(file, value)
+}
+
 function readJsonl(file, limit = 0) {
   const rows = []
   for (const line of readText(file).split(/\r?\n/)) {
@@ -144,51 +154,24 @@ export function worklogDirs(root) {
     worklog: path.join(root, WORKLOG_REL),
     items: path.join(root, ITEMS_REL),
     planFile: path.join(root, PLAN_REL),
-    planView: path.join(root, 'worklog', 'PLAN.md'),
-    indexView: path.join(root, 'worklog', 'INDEX.md'),
+    progress: path.join(root, PROGRESS_REL),
+    legacy: path.join(root, WORKLOG_REL, 'legacy'),
     decisions: path.join(root, DECISIONS_REL),
     evidence: path.join(root, EVIDENCE_REL),
-    designs: path.join(root, DESIGNS_REL),
-    evidenceView: path.join(root, 'docs', 'evidence.md')
+    designs: path.join(root, DESIGNS_REL)
   }
 }
 
 export function readPlan(root) {
   const dirs = worklogDirs(root)
   const plan = readJson(dirs.planFile, null)
-  if (plan === null) {
-    const legacy = legacyPlan(root)
-    return { ...legacy, root, source: 'legacy' }
-  }
+  if (plan === null) return { objective: '', milestone: '', milestones: [], next: '', updated: '' }
   return {
     objective: typeof plan.objective === 'string' ? plan.objective : '',
     milestone: typeof plan.milestone === 'string' ? plan.milestone : '',
     milestones: Array.isArray(plan.milestones) ? plan.milestones.map((m) => short(m, 200)) : [],
     next: typeof plan.next === 'string' ? plan.next : '',
     updated: typeof plan.updated === 'string' ? plan.updated : ''
-  }
-}
-
-function legacyPlan(root) {
-  const text = readText(path.join(root, 'worklog', 'PLAN.md'))
-  const pick = (key) => {
-    const match = text.match(new RegExp(`^\\s*-?\\s*${key}\\s*:\\s*(.*)$`, 'm'))
-    return match === null ? '' : match[1].trim()
-  }
-  const milestones = []
-  const section = text.match(/##+\s*Milestones?\s*\n([\s\S]*?)(?:\n##+|\s*$)/i)
-  if (section !== null) {
-    for (const line of section[1].split(/\r?\n/)) {
-      const match = line.match(/^\s*[-*]\s+(.+)$/)
-      if (match !== null && milestones.length < 20) milestones.push(short(match[1], 200))
-    }
-  }
-  return {
-    objective: pick('objective'),
-    milestone: pick('milestone'),
-    milestones,
-    next: pick('next'),
-    updated: ''
   }
 }
 
@@ -204,7 +187,6 @@ export function listItems(root) {
     if (parsed === null || typeof parsed.id !== 'string') continue
     items.push(normalizeItem(parsed))
   }
-  if (items.length === 0) return legacyItems(root)
   items.sort((a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) || String(b.updated).localeCompare(String(a.updated)))
   return items
 }
@@ -265,27 +247,6 @@ function normalizeItem(input) {
   }
 }
 
-function legacyItems(root) {
-  const rows = []
-  for (const line of readText(path.join(root, 'worklog', 'INDEX.md')).split(/\r?\n/)) {
-    const trimmed = line.trim()
-    if (!trimmed.startsWith('|')) continue
-    const cells = trimmed.split('|').map((part) => part.trim())
-    if (cells.length < 7) continue
-    if (cells[1] === '' || cells[1] === 'id' || /^-{2,}$/.test(cells[1])) continue
-    rows.push(normalizeItem({
-      id: cells[1],
-      title: cells[2],
-      owner: cells[3],
-      status: cells[4],
-      updated: cells[5],
-      next: cells[6],
-      kind: /^t-/.test(cells[1]) ? 'gated' : 'internal'
-    }))
-  }
-  return rows.slice(0, 60)
-}
-
 export function readItem(root, id) {
   const safe = validItemId(id)
   if (safe === undefined) return undefined
@@ -293,99 +254,45 @@ export function readItem(root, id) {
   return parsed === null ? undefined : normalizeItem(parsed)
 }
 
-function cardFile(root, item) {
-  return path.join(root, 'worklog', `${item.id}.md`)
+const PROGRESS_HEADER = `# Progress
+
+Append-only log of what the team did, in English, one line per entry. The
+machine state in plan.json and items/ is the record; this file is the running
+narrative an agent reads to resume. Written by research_worklog op=note, never
+hand-edited, never rewritten.
+`
+
+/**
+ * Append one line to the team's internal progress log. The log is the only
+ * markdown file the tools write: it is not a projection of the worklog (no
+ * PLAN/INDEX/card mirror exists any more), it records process the JSON fields
+ * do not carry, and it is never rewritten, so reading its tail is cheap and it
+ * diffs cleanly.
+ */
+export function appendProgress(root, input = {}) {
+  const note = short(input.note, 600)
+  if (note === '') return { error: 'note is required' }
+  const item = validItemId(input.item) ?? ''
+  const entry = {
+    at: nowIso(),
+    item,
+    by: short(input.by, 40),
+    note
+  }
+  const file = worklogDirs(root).progress
+  ensureDir(path.dirname(file))
+  const line = `- ${entry.at} · ${item === '' ? 'team' : item}${entry.by === '' ? '' : ` · ${entry.by}`} · ${note.replace(/\s+/g, ' ').trim()}\n`
+  if (!fs.existsSync(file)) fs.writeFileSync(file, `${PROGRESS_HEADER}\n`, 'utf8')
+  fs.appendFileSync(file, line, 'utf8')
+  return { entry }
 }
 
-function renderCard(root, item) {
-  const file = cardFile(root, item)
-  const previous = readText(file)
-  const markerAt = previous.indexOf(BODY_MARKER)
-  const body = markerAt === -1 ? '' : previous.slice(markerAt + BODY_MARKER.length).trim()
-  const lines = [
-    `# ${item.id} — ${item.title}`,
-    '',
-    `- owner: ${item.owner || 'unowned'}`,
-    `- status: ${item.status}`,
-    `- updated: ${item.updated}`,
-    `- next: ${item.next || '—'}`
-  ]
-  if (item.blocked !== '') lines.push(`- blocked: ${item.blocked}`)
-  lines.push('', '## Current state', '', item.summary || item.next || 'TODO', '')
-  if (item.checklist.length > 0) {
-    lines.push('## Checklist', '')
-    for (const entry of item.checklist) {
-      lines.push(`- [${entry.done ? 'x' : ' '}] ${entry.text}${entry.note === '' ? '' : ` — ${entry.note}`}`)
-    }
-    lines.push('')
-  }
-  if (item.evidence.length > 0) {
-    lines.push('## Evidence', '')
-    for (const entry of item.evidence) lines.push(`- ${entry}`)
-    lines.push('')
-  }
-  if (item.architectures.length > 0) {
-    lines.push('## Architecture cards', '')
-    for (const id of item.architectures) lines.push(`- ${id}`)
-    lines.push('')
-  }
-  lines.push(BODY_MARKER, '', body, '')
-  writeAtomic(file, lines.join('\n'))
-}
-
-export function renderViews(root) {
-  const dirs = worklogDirs(root)
-  const plan = readPlan(root)
-  const items = listItems(root)
-  const active = items.filter((item) => item.status === 'in_progress' || item.status === 'in_review')
-  const blocked = items.filter((item) => item.status === 'blocked')
-  const decisions = readJsonl(dirs.decisions)
-
-  const planLines = [
-    '# PLAN',
-    '',
-    `- objective: ${plan.objective || 'TODO'}`,
-    `- milestone: ${plan.milestone || 'TODO'}`,
-    `- active: ${active.length === 0 ? 'none' : active.map((item) => item.id).join(', ')}`,
-    `- blocked: ${blocked.length === 0 ? 'none' : blocked.map((item) => `${item.id} (${item.blocked || item.next || 'blocked'})`).join('; ')}`,
-    `- decisions: ${decisions.length === 0 ? 'none' : `${decisions.length} recorded, see below`}`,
-    `- next: ${plan.next || 'TODO'}`,
-    `- updated: ${plan.updated || nowDay()}`,
-    ''
-  ]
-  if (plan.milestones.length > 0) {
-    planLines.push('## Milestones', '')
-    for (const milestone of plan.milestones) planLines.push(`- ${milestone}`)
-    planLines.push('')
-  }
-  planLines.push('## Decisions', '')
-  if (decisions.length === 0) {
-    planLines.push('- none')
-  } else {
-    for (const entry of decisions.slice(-20)) {
-      const head = entry.commit === undefined || entry.commit === '' ? '' : `, ${entry.commit}`
-      planLines.push(`- ${entry.at.slice(0, 10)} ${entry.decision} (${entry.reason || 'no reason recorded'}${head})`)
-    }
-  }
-  planLines.push('', '<!-- Generated from .research/worklog by research_worklog; edit with the tools, not by hand. -->', '')
-  writeAtomic(dirs.planView, planLines.join('\n'))
-
-  const indexLines = [
-    '# Work log index',
-    '',
-    '| id | title | owner | status | updated | next |',
-    '| --- | --- | --- | --- | --- | --- |'
-  ]
-  for (const item of items) {
-    indexLines.push(`| ${item.id} | ${cell(item.title)} | ${cell(item.owner)} | ${cell(item.status)} | ${cell(item.updated)} | ${cell(item.next)} |`)
-  }
-  indexLines.push('', '<!-- Generated from .research/worklog by research_worklog; edit with the tools, not by hand. -->', '')
-  writeAtomic(dirs.indexView, indexLines.join('\n'))
-
-  for (const item of items) {
-    if (item.kind === 'gated') renderCard(root, item)
-  }
-  return { plan, items }
+/** The last `limit` progress lines, in file order, without the header. */
+export function readProgress(root, limit = 40) {
+  const lines = readText(worklogDirs(root).progress)
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('- '))
+  return limit > 0 ? lines.slice(-limit) : lines
 }
 
 export function writePlan(root, patch = {}) {
@@ -399,7 +306,6 @@ export function writePlan(root, patch = {}) {
     updated: nowDay()
   }
   writeJson(dirs.planFile, plan)
-  renderViews(root)
   return plan
 }
 
@@ -509,10 +415,7 @@ export function upsertItem(root, input = {}) {
   })
   if (item.title === '') return { error: 'title is required when creating an item' }
   writeJson(path.join(dirs.items, `${id}.json`), item)
-  renderViews(root)
-  const result = { item, created: previous === undefined }
-  if (item.kind === 'gated') result.card = cardFile(root, item)
-  return result
+  return { item, created: previous === undefined }
 }
 
 export function claimItem(root, input = {}) {
@@ -618,7 +521,6 @@ export function appendDecision(root, input = {}) {
     by: short(input.by, 40)
   }
   appendJsonl(worklogDirs(root).decisions, entry)
-  renderViews(root)
   return { decision: entry }
 }
 
@@ -638,29 +540,11 @@ export function appendEvidence(root, input = {}) {
     by: short(input.by, 40)
   }
   appendJsonl(worklogDirs(root).evidence, entry)
-  renderEvidence(root)
   return { evidence: entry }
 }
 
 export function listEvidence(root, limit = 40) {
   return readJsonl(worklogDirs(root).evidence, limit)
-}
-
-function renderEvidence(root) {
-  const dirs = worklogDirs(root)
-  const rows = readJsonl(dirs.evidence)
-  if (rows.length === 0) return
-  const lines = [
-    '# Evidence',
-    '',
-    '| claim | source | locator | strength | recorded |',
-    '| --- | --- | --- | --- | --- |'
-  ]
-  for (const row of rows) {
-    lines.push(`| ${cell(row.claim)} | ${cell(row.source)} | ${cell(row.locator)} | ${cell(row.strength)} | ${String(row.at).slice(0, 10)} |`)
-  }
-  lines.push('', '<!-- Generated from .research/evidence.jsonl by research_evidence. -->', '')
-  writeAtomic(dirs.evidenceView, lines.join('\n'))
 }
 
 export function readDesign(root, id) {
@@ -715,51 +599,6 @@ export function saveDesign(root, input = {}) {
   return design
 }
 
-/** Import a legacy markdown worklog once, keeping the originals under .research/worklog/legacy/. */
-export function migrateLegacy(root) {
-  const dirs = worklogDirs(root)
-  const hasItems = (() => {
-    try {
-      return fs.readdirSync(dirs.items).some((name) => name.endsWith('.json'))
-    } catch {
-      return false
-    }
-  })()
-  if (hasItems) return { migrated: false, items: 0, notes: ['json worklog already exists'] }
-  const legacyPlanFile = path.join(root, 'worklog', 'PLAN.md')
-  const legacyIndexFile = path.join(root, 'worklog', 'INDEX.md')
-  const rows = legacyItems(root)
-  const plan = legacyPlan(root)
-  if (rows.length === 0 && plan.objective === '' && !fs.existsSync(legacyPlanFile)) {
-    return { migrated: false, items: 0, notes: ['no legacy worklog to import'] }
-  }
-  const notes = []
-  if (fs.existsSync(legacyPlanFile)) {
-    ensureDir(path.join(dirs.worklog, 'legacy'))
-    fs.copyFileSync(legacyPlanFile, path.join(dirs.worklog, 'legacy', 'PLAN.md'))
-    notes.push('copied the legacy PLAN.md to .research/worklog/legacy/PLAN.md')
-  }
-  if (fs.existsSync(legacyIndexFile)) {
-    ensureDir(path.join(dirs.worklog, 'legacy'))
-    fs.copyFileSync(legacyIndexFile, path.join(dirs.worklog, 'legacy', 'INDEX.md'))
-    notes.push('copied the legacy INDEX.md to .research/worklog/legacy/INDEX.md')
-  }
-  writeJson(dirs.planFile, {
-    objective: plan.objective,
-    milestone: plan.milestone,
-    milestones: plan.milestones,
-    next: plan.next,
-    updated: nowDay()
-  })
-  for (const row of rows) {
-    if (row.title === '') continue
-    writeJson(path.join(dirs.items, `${row.id}.json`), { ...row, updated: row.updated || nowDay() })
-  }
-  renderViews(root)
-  notes.push(`imported ${rows.length} work item(s) from worklog/INDEX.md`)
-  return { migrated: true, items: rows.length, notes }
-}
-
 export function worklogSummary(root) {
   const items = listItems(root)
   const counts = {}
@@ -772,8 +611,4 @@ export function worklogSummary(root) {
     evidenceCount: listEvidence(root).length,
     designs: listDesigns(root)
   }
-}
-
-export function itemCardPath(root, id) {
-  return path.join(root, 'worklog', `${id}.md`)
 }

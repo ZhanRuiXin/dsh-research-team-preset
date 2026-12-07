@@ -1,6 +1,14 @@
 # Changelog
 
-All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.3.6.
+All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.4.0.
+
+## 0.4.0 — 2026-12-08
+
+- Split the two audiences: `docs/` now holds user-facing deliverables only (`docs/design/`, `docs/paper/`, `docs/figures/`, and `docs/reports/` for reports the user should read), while every internal record lives under `.research/`. The old top-level `paper/`, `figures/` and `reports/` paths remain accepted for existing projects.
+- Stop generating the `worklog/` markdown mirror. The JSON store under `.research/worklog/` is the only worklog state; `PLAN.md`, `INDEX.md`, item cards and `docs/evidence.md` are no longer written. A new append-only `.research/worklog/PROGRESS.md` holds the English narrative an agent reads to resume, written with `research_worklog op=note` and read with `op=progress`.
+- Add `research_migrate` (`scan`, `plan`, `apply`, `verify`, `rollback`) for pre-0.4 projects. It reads the old generated plan, index, card bodies and evidence table; `apply` needs `confirm: true`, copies every legacy file into `.research/worklog/legacy/<timestamp>/`, imports card bodies/checklist notes/evidence/plan fields into JSON, writes `.research/schema.json` and `.research/migration-report.json`, is idempotent and never deletes a legacy file. `rollback` restores the captured JSON state.
+- Teach `research_scope_check` to exempt the preset's own `.research` state paths while still checking role envelopes, and narrow researcher/data/designer/writer envelopes to the new user-deliverable paths.
+- Update the shared prompt, role briefs and all READMEs to the new layout, and add migration coverage to the test suite.
 
 ## 0.3.6 — 2026-12-05
 

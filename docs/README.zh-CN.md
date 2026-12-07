@@ -25,7 +25,7 @@ Research Team Mode 是一个 DSH agent preset，用于以团队而非单个聊�
 | **完成** | 需要你验收的工作项停在 `in_review`，只有用户能把它移到 `done`，面板只对这类工作项显示「确认完成 / 退回」；内部步骤由负责人自行关闭 |
 | **模型路由** | 通过「插件」页的设置表单，按角色配置 provider、model 和推理强度 |
 | **Git** | 实质性工作开始时由 agent 初始化；破坏性改动走分支；验收通过后才合并 |
-| **工作日志** | `.research/worklog/` 下的 JSON 存储；`PLAN.md` 与 `INDEX.md` 是生成视图；恢复时先读 `research_state`；每轮开始还会注入一条简短提醒：未完成的工作项、未归档的架构卡和未结束的实验；工作项标题栏还有「阻塞项决策方式」下拉：人工决策把新的阻塞留给你，智能决策交给 advisor 决策后直接落到下一步 |
+| **工作日志** | `.research/worklog/` 下的 JSON 存储，另有只追加的 `PROGRESS.md`；不再生成 Markdown 视图；恢复时先读 `research_state`；每轮开始还会注入一条简短提醒：未完成的工作项、未归档的架构卡和未结束的实验；工作项标题栏还有「阻塞项决策方式」下拉：人工决策把新的阻塞留给你，智能决策交给 advisor 决策后直接落到下一步 |
 | **运行时** | PTC（`run_code` + 生成的 SDK），每名成员一层 subagent |
 
 ## 适用对象
@@ -98,7 +98,7 @@ dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.5
 ```text
 list_agents                    # create only the roles the task needs
 research_project               # resolve the current project root
-research_workspace_init        # seed .research/worklog/ and render the views if missing
+research_workspace_init        # seed .research/worklog/ JSON, no views
 ```
 
 一个典型的第一项任务：
@@ -160,7 +160,7 @@ builder 实现该设计，runner 执行该设计，reviewer 在提案关卡检�
 
 ## 写入范围
 
-每个角色只在自己的写入范围内写文件：advisor 和 reviewer 不写任何文件；researcher 拥有 `literature/`、`notes/` 和 `docs/evidence`；data 拥有 `data/`、`manifests/`、`scripts/` 下的下载脚本和 `reports/`；designer 拥有 `docs/design/`；builder 拥有 `src/`、`configs/` 和 `tests/`；runner 拥有 `runs/`、`logs/` 和 `checkpoints/`；writer 拥有 `paper/` 和 `figures/`；Lead 没有文件和命令工具，自己的集成工作通过工作日志记录。读取、检索和卡片评论对所有人开放。
+每个角色只在自己的写入范围内写文件：advisor 和 reviewer 不写任何文件；researcher 拥有 `literature/`、`notes/` 和 `.research/docs/`；data 拥有 `data/`、`manifests/`、`scripts/` 下的下载脚本、`reports/` 和交付给用户的 `docs/reports/`；designer 拥有 `docs/design/`、`.research/designs/` 和 `.research/architecture/`；builder 拥有 `src/`、`configs/` 和 `tests/`；runner 拥有 `runs/`、`logs/` 和 `checkpoints/`；writer 拥有 `docs/paper/` 和 `docs/figures/`（旧项目的 `paper/`、`figures/` 仍接受）；Lead 没有文件和命令工具，自己的集成工作通过工作日志记录。读取、检索和卡片评论对所有人开放。`docs/` 只放给用户看的交付物；内部状态放在 `.research/`。
 
 写入范围是契约而不是偏好：属于其他角色的改动要报告给该所有者，而不是由错误的成员直接写。advisor 和 reviewer 以只读方式启动，所以评审只报告需要改什么，而不去改；确实需要越界写入的队友，必须在开工前拿到 Lead 的明确豁免，并记录在卡片上。 其他所有角色继承 Lead 的 sandbox 权限；但工具门禁是例外：专业角色保留 Lead 被收回的文件和命令工具，因为具体工作由他们完成。
 
@@ -202,7 +202,7 @@ builder 实现该设计，runner 执行该设计，reviewer 在提案关卡检�
 
 ## 工作日志与协作
 
-可能跨会话的工作记录在 `.research/worklog/` 的 JSON 存储里：`plan.json` 存目标、里程碑、下一步与决策，`items/<id>.json` 一项一个文件。`PLAN.md`、`INDEX.md` 与卡片视图由工具生成，不要手工编辑。
+可能跨会话的工作记录在 `.research/worklog/` 的 JSON 存储里：`plan.json` 存目标、里程碑、下一步与决策，`items/<id>.json` 一项一个文件。JSON 是唯一状态，不再生成 `PLAN.md`、`INDEX.md` 或卡片镜像。`.research/worklog/PROGRESS.md` 是只追加的英文进度日志，用 `research_worklog op=note` 写入、`op=progress` 读尾部，不要手工编辑。
 
 状态迁移遵循固定表（`todo → in_progress → in_review → done`），`blocked` 与 `canceled` 是旁路状态；`blocked` 必须写明原因，进入 `in_review` 至少要有一条证据，每次迁移都记录在该项的历史里。
 
@@ -215,7 +215,7 @@ Lead:  research_project -> research_state
        -> research_worklog op=update (status=todo, next) + send_message
 Member: research_worklog op=claim -> work
         -> research_worklog op=gate (evidence, summary, base..head, next)
-Internal steps stay index rows; only items waiting for the user get a card view
+Internal steps stay JSON items; no markdown mirror is generated
 Reviewer: independent PASS/FAIL with evidence
 Advisor: optional independent recommendation at key decisions or final review
 Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when a gate needs the user
@@ -234,7 +234,7 @@ User:  accept -> research_worklog op=update with by="user" (agents can never do 
 ## 工作日志
 
 
-恢复时先调用 `research_state`，再按需 `research_worklog op=get` 读目标项与最新证据。视图只是给人看的镜像，以 JSON 为准。
+恢复时先调用 `research_state`，再读 `PROGRESS.md` 尾部，并视需要 `research_worklog op=get` 读目标项与最新证据。JSON 是唯一状态，`PROGRESS.md` 只是过程记录。
 
 ## 团队模型配置
 
@@ -399,5 +399,4 @@ MIT。参见 [LICENSE](../LICENSE)。
 「研究面板」显示 `.research/worklog/items/` 里的活动工作项，已完成的项在工作项区的「已完成」开关之后；用 `research_worklog` 登记或更新。
 
 贡献与内部开发说明见 [DEVELOPMENT.md](../DEVELOPMENT.md)。
-
 

@@ -25,7 +25,7 @@ Research Team Mode एक DSH agent preset है जो अंत-से-अं
 | **पूर्णता** | मंजूरी वाला कार्य आइटम `in_review` पर रुकता है और उसे केवल उपयोगकर्ता `done` करता है; आंतरिक चरण अपने मालिक द्वारा बंद होता है |
 | **मॉडल रूटिंग** | Plugins पृष्ठ के सेटिंग्स फ़ॉर्म से प्रति भूमिका provider, model और reasoning effort |
 | **Git** | ठोस काम शुरू होने पर एजेंट इसे आरंभ करता है; विनाशकारी बदलाव ब्रांच पर; स्वीकृति के बाद ही मर्ज |
-| **Worklog** | `.research/worklog/` में JSON संग्रह; `PLAN.md` और `INDEX.md` जनरेटेड दृश्य हैं; फिर से शुरू करते समय पहले `research_state`; हर टर्न की शुरुआत खुले कार्य आइटम, सक्रिय कार्ड और अधूरे प्रयोगों की छोटी याददेहानी से भी होती है |
+| **Worklog** | JSON store under `.research/worklog/` plus an append-only `PROGRESS.md`; no generated Markdown views; resume reads `research_state` first; each turn also opens with a short reminder of open items, live cards and unfinished runs |
 | **रनटाइम** | PTC (`run_code` + जनरेट किया गया SDK), प्रति सदस्य एक subagent परत |
 
 ## किसके लिए है
@@ -98,7 +98,7 @@ dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.5
 ```text
 list_agents                    # create only the roles the task needs
 research_project               # resolve the current project root
-research_workspace_init        # seed .research/worklog/ and render the views if missing
+research_workspace_init        # seed .research/worklog/ JSON, no views
 ```
 
 एक विशिष्ट पहला कार्य:
@@ -156,7 +156,7 @@ builder डिज़ाइन लागू करता है, runner उसे
 
 ## लेखन सीमा
 
-हर भूमिका केवल अपनी सीमा के भीतर लिखती है। advisor और reviewer कुछ नहीं लिखते; researcher के पास `literature/`, `notes/` और `docs/evidence` है; data के पास `data/`, `manifests/`, `scripts/` में डाउनलोड स्क्रिप्ट और `reports/` है; designer के पास `docs/design/` है; builder के पास `src/`, `configs/` और `tests/` है; runner के पास `runs/`, `logs/` और `checkpoints/` है; writer के पास `paper/` और `figures/` है; Lead के पास फ़ाइल या कमांड उपकरण नहीं हैं और वह अपना एकीकरण कार्य वर्कलॉग में दर्ज करता है। पढ़ना, खोजना और कार्ड पर टिप्पणी सबके लिए खुली है।
+Each role writes only inside its own envelope. Advisor and reviewer write nothing; researcher owns `literature/`, `notes/`, `.research/docs/`; data owns `data/`, `manifests/`, download scripts under `scripts/`, `reports/`, and `docs/reports/` for user-facing reports; designer owns `docs/design/`, `.research/designs/`, `.research/architecture/`; builder owns `src/`, `configs/`, `tests/`; runner owns `runs/`, `logs/`, `checkpoints/`; writer owns `docs/paper/` and `docs/figures/` (old `paper/` and `figures/` remain accepted); the Lead has no file or command tools and records integration work through the ledger. Reading, searching and card comments stay open to everyone. `docs/` holds user-facing deliverables only; internal state lives under `.research/`.
 
 सीमा वरीयता नहीं, अनुबंध है: दूसरी भूमिका का बदलाव उसके मालिक को बताया जाता है, गलत सदस्य उसे लिखता नहीं। advisor और reviewer केवल-पढ़ने के रूप में शुरू होते हैं, इसलिए समीक्षा बताती है कि क्या बदलना है, स्वयं नहीं बदलती; जिस साथी को वास्तव में अपनी सीमा से बाहर लिखना हो, उसे काम शुरू होने से पहले Lead से स्पष्ट छूट मिलती है, जो कार्ड पर दर्ज होती है। हर अन्य भूमिका Lead की sandbox अनुमति विरासत में लेती है; उपकरण द्वार अपवाद है: विशेषज्ञ भूमिकाएँ वे फ़ाइल और कमांड उपकरण रखती हैं जो Lead से हटाए गए हैं, क्योंकि विशेषज्ञ कार्य वही करती हैं।
 
@@ -186,7 +186,7 @@ Lead रन स्वीकार करता है, runner रिकॉर्
 
 यह टैब बताता है कि टीम अभी क्या कर रही है, कहाँ अटकी है और आगे क्या है: `.research/worklog/plan.json` से लक्ष्य, `.research/worklog/items/` से सक्रिय कार्य आइटम (पूर्ण हुए 「已完成」 स्विच के पीछे), जीवनचक्र और स्वीकृति स्थिति वाले रन (पूर्ण हुए उसी स्विच के पीछे; केवल `runs/` के नीचे `manifest.json` वाला फ़ोल्डर रन गिना जाता है), परियोजना-परिभाषित समूहों में आर्किटेक्चर कार्ड, और सक्रिय टीम। किसी कार्य आइटम या रन पर क्लिक करने से पंक्ति खुलती है और दोबारा क्लिक करने से बंद होती है; जो आंतरिक चरण `parent` में अपने गेट आइटम का नाम देता है वह उसी में नेस्ट होता है और शीर्ष पंक्ति की तरह खुलता-बंद होता है, कई पंक्तियाँ एक साथ खुली रह सकती हैं और संभावित निष्पादन क्रम में व्यवस्थित होती हैं। 文献 अनुभाग वह परियोजना पठन-सूची दिखाता है जिसे टीम `research_literature` से बनाए रखती है: एजेंट-परिभाषित श्रेणियाँ और प्रत्येक Zotero आइटम कुंजी के लिए एक कार्ड, जिसका खुला हुआ भाग markdown नोट है। आर्किटेक्चर, कार्य आइटम, रन और साहित्य के खंड अपने शीर्षक से सिकुड़ते और खुलते हैं (खुला होने पर नीचे का तीर, बंद होने पर दायाँ); यह स्थिति इस मशीन पर याद रहती है, और खुली सूची अपने ऊँचे कार्ड के भीतर स्क्रॉल होती है। प्रत्येक साहित्य श्रेणी अलग-अलग सिकुड़ती है और डिफ़ॉल्ट रूप से बंद रहती है; खुली स्थिति भी इस मशीन पर याद रखी जाती है। कार्य आइटम और रन पंक्तियों में एक @ बटन है जो चैट इनपुट में छोटा संदर्भ डालता है।
 
-सत्रों के पार चलने वाला काम `.research/worklog/` में JSON के रूप में रहता है: `plan.json` में लक्ष्य, माइलस्टोन, अगला कदम और निर्णय, और हर आइटम के लिए `items/<id>.json`। `PLAN.md`, `INDEX.md` और कार्ड उपकरणों से बनते हैं; उन्हें हाथ से न बदलें।
+Work that may span sessions is stored as JSON under `.research/worklog/`: `plan.json` for objective, milestones, next step and decisions, and one `items/<id>.json` per item. JSON is the only state; no `PLAN.md`, `INDEX.md` or card views are generated. `.research/worklog/PROGRESS.md` is the append-only English progress log, written with `research_worklog op=note` and read with `op=progress`; do not edit it by hand.
 
 आर्किटेक्चर कार्ड `.research/architecture/` के अंतर्गत JSON के रूप में संग्रहीत नोड-एज आरेख हैं, प्रति कार्ड एक फ़ाइल। एजेंट उन्हें `research_architecture` टूल से पढ़ता और अद्यतन करता है, ताकि आरेख डिज़ाइन के साथ चले, स्लाइड में पुराना न पड़ा रहे। कार्ड पैनल में SVG के रूप में प्रदर्शित होता है; नोड्स पर बॉक्स खींचकर उन्हें चुना जाता है, और चयन को बातचीत में उद्धृत किया जा सकता है; जो बात रखने योग्य हो वह कार्ड पर नोट के रूप में सहेजी जाती है जिसे एजेंट उत्तर देने से पहले पढ़ता है। जब `dsh-better-sidebar` स्थापित हो तो टैब उसके माध्यम से पंजीकृत होता है, अन्यथा मूल दाएँ साइडबार में।
 
@@ -202,7 +202,6 @@ Lead रन स्वीकार करता है, runner रिकॉर्
 
 स्थिति परिवर्तन एक निश्चित तालिका का पालन करते हैं (`todo → in_progress → in_review → done`); `blocked` और `canceled` पार्श्व स्थितियाँ हैं। `blocked` में कारण आवश्यक है, गेट के लिए कम से कम एक साक्ष्य प्रविष्टि चाहिए, और हर परिवर्तन आइटम के इतिहास में दर्ज होता है।
 
-सत्रों के पार चलने वाला काम `.research/worklog/` में JSON के रूप में रहता है: `plan.json` में लक्ष्य, माइलस्टोन, अगला कदम और निर्णय, और हर आइटम के लिए `items/<id>.json`। `PLAN.md`, `INDEX.md` और कार्ड उपकरणों से बनते हैं; हाथ से न बदलें।
 
 गेट पर ज़िम्मेदार व्यक्ति साक्ष्य के साथ चेकलिस्ट, निष्पादन सारांश, कमिट रेंज और अगला कदम कार्ड फ़ाइल में लिखता है, बदले हुए पाथ पर `research_scope_check` चलाता है, फिर स्थिति `in_review` करता है। reviewer साक्ष्य के साथ PASS/FAIL लिखता है; Lead केवल गेट पर या जब उपयोगकर्ता को कार्रवाई करनी हो, कार्ड आईडी, स्थिति और साक्ष्य बताता है। `done` केवल उपयोगकर्ता की स्वीकृति है; `blocked` अर्थ है आगे नहीं बढ़ सकते, `canceled` अर्थ है आगे नहीं बढ़ेंगे।
 
@@ -212,7 +211,7 @@ Lead:  research_project -> research_state
        -> research_worklog op=update (status=todo, next) + send_message
 Member: research_worklog op=claim -> work
         -> research_worklog op=gate (evidence, summary, base..head, next)
-Internal steps stay index rows; only items waiting for the user get a card view
+Internal steps stay JSON items; no markdown mirror is generated
 Reviewer: independent PASS/FAIL with evidence
 Advisor: optional independent recommendation at key decisions or final review
 Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when a gate needs the user
@@ -229,7 +228,7 @@ User:  accept -> research_worklog op=update with by="user" (agents can never do 
 
 ## Worklog
 
-फिर से शुरू करते समय पहले `research_state`, फिर आइटम और नवीनतम साक्ष्य के लिए `research_worklog op=get`। दृश्य केवल प्रतिबिंब हैं; स्रोत JSON है।
+On resume call `research_state` first, then read the tail of `PROGRESS.md`; use `research_worklog op=get` for the item and latest evidence. JSON is the only state; `PROGRESS.md` is the narrative.
 
 ## टीम मॉडल प्रोफ़ाइलें
 

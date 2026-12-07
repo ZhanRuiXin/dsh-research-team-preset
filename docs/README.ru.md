@@ -25,7 +25,7 @@ Research Team Mode - это пресет агента DSH для сквозно�
 | **Завершение** | Элемент с воротами останавливается на `in_review`, и только пользователь переводит его в `done`; внутренний шаг закрывает его владелец |
 | **Маршрутизация моделей** | Провайдер, модель и усилие рассуждения для каждой роли через форму настроек на странице Plugins |
 | **Git** | Инициализируется агентом при начале существенной работы; разрушительные изменения — в ветке; слияние только после приёмки |
-| **Worklog** | JSON-хранилище в `.research/worklog/`; `PLAN.md` и `INDEX.md` — сгенерированные представления; при возобновлении сначала `research_state`; каждый ход также начинается с короткого напоминания об открытых рабочих элементах, активных карточках и незавершённых экспериментах |
+| **Worklog** | JSON store under `.research/worklog/` plus an append-only `PROGRESS.md`; no generated Markdown views; resume reads `research_state` first; each turn also opens with a short reminder of open items, live cards and unfinished runs |
 | **Среда выполнения** | PTC (`run_code` + сгенерированный SDK), один уровень subagent на участника |
 
 ## Для кого
@@ -98,7 +98,7 @@ dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.5
 ```text
 list_agents                    # create only the roles the task needs
 research_project               # resolve the current project root
-research_workspace_init        # seed .research/worklog/ and render the views if missing
+research_workspace_init        # seed .research/worklog/ JSON, no views
 ```
 
 Типичная первая задача:
@@ -156,7 +156,7 @@ Builder реализует дизайн, runner выполняет его, а re
 
 ## Область записи
 
-Каждая роль пишет только внутри своей области. Advisor и reviewer не пишут ничего; researcher владеет `literature/`, `notes/` и `docs/evidence`; data владеет `data/`, `manifests/`, скриптами загрузки в `scripts/` и `reports/`; designer владеет `docs/design/`; builder владеет `src/`, `configs/` и `tests/`; runner владеет `runs/`, `logs/` и `checkpoints/`; writer владеет `paper/` и `figures/`; у Lead нет инструментов для файлов и команд, а свою интеграционную работу он записывает в worklog. Чтение, поиск и комментарии к карточкам открыты всем.
+Each role writes only inside its own envelope. Advisor and reviewer write nothing; researcher owns `literature/`, `notes/`, `.research/docs/`; data owns `data/`, `manifests/`, download scripts under `scripts/`, `reports/`, and `docs/reports/` for user-facing reports; designer owns `docs/design/`, `.research/designs/`, `.research/architecture/`; builder owns `src/`, `configs/`, `tests/`; runner owns `runs/`, `logs/`, `checkpoints/`; writer owns `docs/paper/` and `docs/figures/` (old `paper/` and `figures/` remain accepted); the Lead has no file or command tools and records integration work through the ledger. Reading, searching and card comments stay open to everyone. `docs/` holds user-facing deliverables only; internal state lives under `.research/`.
 
 Область — это договор, а не предпочтение: изменение, принадлежащее другой роли, передаётся её владельцу, а не пишется не тем участником. Advisor и reviewer запускаются только для чтения, поэтому ревью сообщает, что нужно изменить, вместо того чтобы менять самому; участник, которому действительно нужно писать вне своей области, получает явное исключение от Lead, записанное в карточку до начала работы. Все остальные роли наследуют разрешение sandbox Lead; исключение — шлюз инструментов: специализированные роли сохраняют инструменты файлов и команд, которых лишён Lead, потому что именно они выполняют специализированную работу.
 
@@ -172,7 +172,7 @@ Builder реализует дизайн, runner выполняет его, а re
 
 ## Непрерывность между сессиями
 
-Работа, которая длится дольше сессии, хранится в JSON в `.research/worklog/`: `plan.json` с целью, вехами, следующим шагом и решениями, и `items/<id>.json` на каждый элемент. Файлы `PLAN.md`, `INDEX.md` и карточки создают инструменты; не правьте их вручную.
+Work that may span sessions is stored as JSON under `.research/worklog/`: `plan.json` for objective, milestones, next step and decisions, and one `items/<id>.json` per item. JSON is the only state; no `PLAN.md`, `INDEX.md` or card views are generated. `.research/worklog/PROGRESS.md` is the append-only English progress log, written with `research_worklog op=note` and read with `op=progress`; do not edit it by hand.
 
 Сессия — это разговор, а не проект: `.research/worklog/`, git и карточки архитектуры несут работу; чат, команда и фоновые задачи не переживают сессию. При возобновлении сначала вызовите `research_state`.
 
@@ -208,7 +208,7 @@ Lead:  research_project -> research_state
        -> research_worklog op=update (status=todo, next) + send_message
 Member: research_worklog op=claim -> work
         -> research_worklog op=gate (evidence, summary, base..head, next)
-Internal steps stay index rows; only items waiting for the user get a card view
+Internal steps stay JSON items; no markdown mirror is generated
 Reviewer: independent PASS/FAIL with evidence
 Advisor: optional independent recommendation at key decisions or final review
 Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when a gate needs the user
@@ -225,7 +225,7 @@ User:  accept -> research_worklog op=update with by="user" (agents can never do 
 
 ## Worklog
 
-При возобновлении сначала `research_state`, затем `research_worklog op=get` для элемента и свежих доказательств. Представления — только зеркала; источник — JSON.
+On resume call `research_state` first, then read the tail of `PROGRESS.md`; use `research_worklog op=get` for the item and latest evidence. JSON is the only state; `PROGRESS.md` is the narrative.
 
 ## Профили моделей команды
 

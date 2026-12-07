@@ -3,8 +3,9 @@
  * tells a session to run, so two properties matter across sessions: the
  * scaffold appears once, and a second call never overwrites the stored record.
  *
- * The stored record is `.research/worklog/plan.json`; `worklog/PLAN.md` and
- * `worklog/INDEX.md` are generated views, so they may be rewritten at any time.
+ * The stored record is `.research/worklog/plan.json`. There is no generated
+ * markdown mirror, and a legacy `worklog/` is reported for research_migrate
+ * rather than imported here, because that import is lossy.
  */
 
 import assert from 'node:assert/strict'
@@ -15,16 +16,17 @@ import test from 'node:test'
 
 const { initWorkspace } = await import('../plugin/index.js')
 
-test('initWorkspace creates the worklog scaffold and seeds the objective', async () => {
+test('initWorkspace creates the worklog store and seeds the objective', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-worklog-'))
   try {
     const result = await initWorkspace(dir, 'settle the pilot question')
-    assert.ok(result.created.includes('worklog/PLAN.md'), `created: ${result.created.join(', ')}`)
-    assert.ok(result.created.includes('worklog/INDEX.md'), `created: ${result.created.join(', ')}`)
-    assert.ok(fs.existsSync(path.join(dir, '.research', 'worklog', 'plan.json')))
-    const plan = fs.readFileSync(path.join(dir, 'worklog', 'PLAN.md'), 'utf8')
-    assert.match(plan, /objective: settle the pilot question/)
-    assert.ok(fs.existsSync(path.join(dir, 'worklog', 'INDEX.md')))
+    assert.ok(result.created.includes('.research/worklog/plan.json'), `created: ${result.created.join(', ')}`)
+    const planFile = path.join(dir, '.research', 'worklog', 'plan.json')
+    assert.ok(fs.existsSync(planFile))
+    assert.equal(JSON.parse(fs.readFileSync(planFile, 'utf8')).objective, 'settle the pilot question')
+    // No second surface: nothing is rendered beside the store.
+    assert.equal(fs.existsSync(path.join(dir, 'worklog')), false)
+    assert.equal(fs.existsSync(path.join(dir, 'docs')), false)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -39,15 +41,15 @@ test('a second call keeps the stored plan and does not reset it', async () => {
 
     const second = await initWorkspace(dir, 'second objective')
     assert.deepEqual(second.created, [])
-    assert.ok(second.notes.includes('worklog: PLAN.md and INDEX.md already present'))
+    assert.ok(second.notes.includes('worklog: the JSON store already exists; nothing was overwritten'))
     assert.equal(fs.readFileSync(planFile, 'utf8'), before)
-    assert.match(fs.readFileSync(path.join(dir, 'worklog', 'PLAN.md'), 'utf8'), /objective: first objective/)
+    assert.equal(JSON.parse(fs.readFileSync(planFile, 'utf8')).objective, 'first objective')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
 
-test('initWorkspace imports a legacy markdown worklog once', async () => {
+test('initWorkspace reports a legacy worklog instead of importing it lossily', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-worklog-'))
   try {
     fs.mkdirSync(path.join(dir, 'worklog'), { recursive: true })
@@ -59,14 +61,12 @@ test('initWorkspace imports a legacy markdown worklog once', async () => {
     )
 
     const result = await initWorkspace(dir, 'ignored')
-    assert.ok(result.created.includes('worklog/PLAN.md'))
-    const items = fs.readdirSync(path.join(dir, '.research', 'worklog', 'items'))
-    assert.deepEqual(items, ['t-abc.json'])
-    const item = JSON.parse(fs.readFileSync(path.join(dir, '.research', 'worklog', 'items', 't-abc.json'), 'utf8'))
-    assert.equal(item.owner, 'lead')
-    assert.equal(item.kind, 'gated')
-    assert.match(fs.readFileSync(path.join(dir, 'worklog', 'PLAN.md'), 'utf8'), /objective: legacy goal/)
-    assert.ok(fs.existsSync(path.join(dir, '.research', 'worklog', 'legacy', 'INDEX.md')))
+    assert.ok(result.notes.some((note) => note.includes('research_migrate op=scan')), `notes: ${result.notes.join(' | ')}`)
+    // The legacy files are untouched and the JSON store holds only the seed.
+    assert.ok(fs.existsSync(path.join(dir, 'worklog', 'PLAN.md')))
+    assert.ok(fs.existsSync(path.join(dir, 'worklog', 'INDEX.md')))
+    assert.equal(fs.existsSync(path.join(dir, '.research', 'worklog', 'items')), false)
+    assert.ok(!fs.existsSync(path.join(dir, '.research', 'worklog', 'legacy')))
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }

@@ -17,7 +17,9 @@ dsh-research-team-preset/
 │   ├── core.md               # Shared persona every member loads
 │   └── roles/                # One brief per role (lead, advisor, researcher, …)
 ├── plugin/
-│   ├── index.js              # research_project, research_workspace_init, research_scope_check, worklog protocol
+│   ├── index.js              # research_project, research_workspace_init, research_scope_check, research_migrate, worklog protocol
+│   ├── worklog.js            # JSON worklog store, PROGRESS.md, decisions, evidence, designs
+│   ├── migrate.js            # research_migrate: scan, plan, apply, verify, rollback
 │   ├── modeled-teammates.js  # spawn_teammate_with_model, research_team_routes, permission handling
 │   ├── prompt.js             # Mounts prompt/core.md and the per-agent role brief section
 │   ├── role-context.js       # Maps spawned teammates to the role brief injected for them
@@ -31,15 +33,7 @@ dsh-research-team-preset/
 ├── locale/                   # Plugin-page title and description (en, zh)
 ├── docs/                     # Translated READMEs and translation notes
 ├── icon.svg                  # 36×36 plugin-page artwork (also panel/icon.svg)
-└── test/
-    ├── modeled-teammates.test.js
-    ├── prompt.test.js
-    ├── roles.test.js
-    ├── literature.test.js
-    ├── reminder.test.js
-    ├── scope-check.test.js
-    ├── plugin-metadata.test.js
-    └── workspace-init.test.js
+└── test/                     # 22 Node test files, including migrate.test.js and worklog.test.js
 ```
 
 ## Development loop
@@ -58,6 +52,8 @@ node --check settings/index.js
 node --check panel/index.js
 node --check panel/client.js
 node --check plugin/index.js
+node --check plugin/worklog.js
+node --check plugin/migrate.js
 node --check plugin/modeled-teammates.js
 node --check plugin/prompt.js
 node --check plugin/roles.js
@@ -70,7 +66,7 @@ node --check client/index.js
 npm test
 ```
 
-`npm test` runs the twenty test files: spawn routing, permission inheritance and automatic team mode, the Lead tool gate, write-envelope scope checks, worklog scaffolding, the JSON worklog store, architecture cards and the experiment lifecycle, the shared persona and per-agent role injection, the role-brief provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, settings-route mounting, and the bundle's plugin-page display metadata plus the sidebar's in-bundle mount.
+`npm test` runs the twenty-two test files: spawn routing, permission inheritance and automatic team mode, the Lead tool gate, write-envelope scope checks, worklog scaffolding, the JSON worklog store and its progress log, the pre-0.4 migration, architecture cards and the experiment lifecycle, the shared persona and per-agent role injection, the role-brief provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, settings-route mounting, and the bundle's plugin-page display metadata plus the sidebar's in-bundle mount.
 
 Parse `cordis.patch.yml` with the `yaml` package after stripping `!!js` tags, confirm the single `research-team` preset carries the prompt row, the role-brief row and the `research-modeled-teammates` row, then check `prompt/core.md` and every `prompt/roles/*.md` (`node tmp/val-prompt.cjs`). Keep the 12 READMEs structurally in sync (same `## ` and `### ` headings in each).
 
@@ -94,4 +90,4 @@ research_scope_check                     # envelope check on a card handoff
 
 ## Versioning
 
-Semantic versioning. The current release is **0.3.6**; see [CHANGELOG.md](CHANGELOG.md). Releases are tagged from `main` as `vX.Y.Z` and published to npm as `dsh-research-team-preset`.
+Semantic versioning. The current release is **0.4.0**; see [CHANGELOG.md](CHANGELOG.md). Releases are tagged from `main` as `vX.Y.Z` and published to npm as `dsh-research-team-preset`.

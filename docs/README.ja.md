@@ -25,7 +25,7 @@ Research Team Mode は、単一のチャットではなくチームとしてエ�
 | **完了** | 承認が必要な作業項目は `in_review` で止まり、`done` にできるのはユーザーだけ。内部ステップは担当者が自身で閉じる |
 | **モデルルーティング** | Plugins ページの設定フォームから、役割ごとに provider、model、reasoning effort を指定 |
 | **Git** | 実質的な作業の開始時にエージェントが初期化。破壊的な変更はブランチで行い、受け入れ後にのみマージ |
-| **Worklog** | `.research/worklog/` の JSON ストア。`PLAN.md` と `INDEX.md` は生成されたビュー。再開時はまず `research_state`。各ターンは未完了の作業項目・未アーカイブのアーキテクチャカード・未完了の実験の短いリマインダーから始まる |
+| **Worklog** | JSON store under `.research/worklog/` plus an append-only `PROGRESS.md`; no generated Markdown views; resume reads `research_state` first; each turn also opens with a short reminder of open items, live cards and unfinished runs |
 | **ランタイム** | PTC（`run_code` + 生成 SDK）。メンバーごとにサブエージェント 1 層 |
 
 ## 対象となるユーザー
@@ -98,7 +98,7 @@ dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.5
 ```text
 list_agents                    # create only the roles the task needs
 research_project               # resolve the current project root
-research_workspace_init        # seed .research/worklog/ and render the views if missing
+research_workspace_init        # seed .research/worklog/ JSON, no views
 ```
 
 典型的な最初のタスク:
@@ -156,7 +156,7 @@ builder がその設計を実装し、runner がそれを実行し、reviewer �
 
 ## 書き込み範囲
 
-各ロールは自分の書き込み範囲の中だけに書く。advisor と reviewer は何も書かない。researcher は `literature/`、`notes/`、`docs/evidence` を、data は `data/`、`manifests/`、`scripts/` 配下のダウンロードスクリプトと `reports/` を、designer は `docs/design/` を、builder は `src/`、`configs/`、`tests/` を、runner は `runs/`、`logs/`、`checkpoints/` を、writer は `paper/`、`figures/` を持つ。Lead にはファイルやコマンドのツールがなく、統合作業はワークログに記録します。読み取り、検索、カードへのコメントは全員に開かれている。
+Each role writes only inside its own envelope. Advisor and reviewer write nothing; researcher owns `literature/`, `notes/`, `.research/docs/`; data owns `data/`, `manifests/`, download scripts under `scripts/`, `reports/`, and `docs/reports/` for user-facing reports; designer owns `docs/design/`, `.research/designs/`, `.research/architecture/`; builder owns `src/`, `configs/`, `tests/`; runner owns `runs/`, `logs/`, `checkpoints/`; writer owns `docs/paper/` and `docs/figures/` (old `paper/` and `figures/` remain accepted); the Lead has no file or command tools and records integration work through the ledger. Reading, searching and card comments stay open to everyone. `docs/` holds user-facing deliverables only; internal state lives under `.research/`.
 
 範囲は嗜好ではなく契約である。他ロールに属する変更は、誤ったメンバーが書くのではなく、その所有者に報告する。advisor と reviewer は読み取り専用で起動するため、レビューは何を変えるべきかを報告し、自分では変えない。範囲外への書き込みが本当に必要なチームメイトは、作業開始前に Lead の明示的な例外を得て、カードに記録する。 他のすべてのロールは Lead の sandbox 権限を継承する。ただしツールのゲートは例外で、専門ロールは Lead から取り除かれたファイルやコマンドのツールを保持する（専門作業を担うため）。
 
@@ -172,7 +172,7 @@ Lead が実行を承認し、runner は記録がなければ起動を拒否し�
 
 ## セッションの継続性
 
-セッションをまたぐ仕事は `.research/worklog/` の JSON に保存します：`plan.json` に目標・マイルストーン・次の一手・決定、項目ごとに `items/<id>.json`。`PLAN.md`・`INDEX.md`・カードはツールが生成するもので、手で編集しません。
+Work that may span sessions is stored as JSON under `.research/worklog/`: `plan.json` for objective, milestones, next step and decisions, and one `items/<id>.json` per item. JSON is the only state; no `PLAN.md`, `INDEX.md` or card views are generated. `.research/worklog/PROGRESS.md` is the append-only English progress log, written with `research_worklog op=note` and read with `op=progress`; do not edit it by hand.
 
 セッションは会話であり、プロジェクトそのものではありません。`.research/worklog/`、git、アーキテクチャカードが仕事を保持し、チャット・チーム・バックグラウンドジョブはセッションとともに消えます。再開時はまず `research_state` を呼びます。
 
@@ -208,7 +208,7 @@ Lead:  research_project -> research_state
        -> research_worklog op=update (status=todo, next) + send_message
 Member: research_worklog op=claim -> work
         -> research_worklog op=gate (evidence, summary, base..head, next)
-Internal steps stay index rows; only items waiting for the user get a card view
+Internal steps stay JSON items; no markdown mirror is generated
 Reviewer: independent PASS/FAIL with evidence
 Advisor: optional independent recommendation at key decisions or final review
 Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when a gate needs the user
@@ -225,7 +225,7 @@ User:  accept -> research_worklog op=update with by="user" (agents can never do 
 
 ## ワークログ
 
-再開時はまず `research_state`、次に `research_worklog op=get` で項目と最新の証拠を読みます。ビューは鏡像で、正は JSON です。
+On resume call `research_state` first, then read the tail of `PROGRESS.md`; use `research_worklog op=get` for the item and latest evidence. JSON is the only state; `PROGRESS.md` is the narrative.
 
 ## チームモデルプロファイル
 

@@ -25,7 +25,7 @@ Research Team Mode는 단일 채팅이 아니라 팀으로 연구를 끝까지 �
 | **완료** | 승인이 필요한 작업 항목은 `in_review`에서 멈추고 사용자만 `done`으로 옮길 수 있습니다. 내부 단계는 담당자가 직접 닫습니다 |
 | **모델 라우팅** | Plugins 페이지 설정 폼에서 역할별 provider, model, 추론 강도(reasoning effort)를 지정합니다 |
 | **Git** | 실질적 작업이 시작될 때 에이전트가 초기화. 파괴적 변경은 브랜치에서 진행하고 수락 후에만 병합 |
-| **Worklog** | `.research/worklog/`의 JSON 저장소. `PLAN.md`와 `INDEX.md`는 생성된 보기. 재개 시 먼저 `research_state`. 각 턴은 미완료 작업 항목, 보관되지 않은 아키텍처 카드, 미완료 실험을 담은 짧은 알림으로 시작한다 |
+| **Worklog** | JSON store under `.research/worklog/` plus an append-only `PROGRESS.md`; no generated Markdown views; resume reads `research_state` first; each turn also opens with a short reminder of open items, live cards and unfinished runs |
 | **런타임** | PTC(`run_code` + 생성된 SDK), 멤버당 하위 에이전트 계층 1개 |
 
 ## 대상 사용자
@@ -98,7 +98,7 @@ dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.5
 ```text
 list_agents                    # create only the roles the task needs
 research_project               # resolve the current project root
-research_workspace_init        # seed .research/worklog/ and render the views if missing
+research_workspace_init        # seed .research/worklog/ JSON, no views
 ```
 
 일반적인 첫 작업:
@@ -156,7 +156,7 @@ builder는 설계를 구현하고 runner는 이를 실행하며, reviewer는 제
 
 ## 쓰기 범위
 
-각 역할은 자기 쓰기 범위 안에서만 쓴다. advisor와 reviewer는 아무것도 쓰지 않는다. researcher는 `literature/`, `notes/`, `docs/evidence`를, data는 `data/`, `manifests/`, `scripts/` 아래 다운로드 스크립트와 `reports/`를, designer는 `docs/design/`을, builder는 `src/`, `configs/`, `tests/`를, runner는 `runs/`, `logs/`, `checkpoints/`를, writer는 `paper/`, `figures/`를 소유한다. Lead에게는 파일이나 명령 도구가 없으며 통합 작업은 워크로그에 기록합니다. 읽기, 검색, 카드 댓글은 모두에게 열려 있다.
+Each role writes only inside its own envelope. Advisor and reviewer write nothing; researcher owns `literature/`, `notes/`, `.research/docs/`; data owns `data/`, `manifests/`, download scripts under `scripts/`, `reports/`, and `docs/reports/` for user-facing reports; designer owns `docs/design/`, `.research/designs/`, `.research/architecture/`; builder owns `src/`, `configs/`, `tests/`; runner owns `runs/`, `logs/`, `checkpoints/`; writer owns `docs/paper/` and `docs/figures/` (old `paper/` and `figures/` remain accepted); the Lead has no file or command tools and records integration work through the ledger. Reading, searching and card comments stay open to everyone. `docs/` holds user-facing deliverables only; internal state lives under `.research/`.
 
 범위는 선호가 아니라 계약이다. 다른 역할에 속한 변경은 잘못된 구성원이 쓰는 대신 그 소유자에게 보고한다. advisor와 reviewer는 읽기 전용으로 시작하므로 리뷰는 무엇을 바꿔야 하는지 보고할 뿐 직접 바꾸지 않는다. 범위 밖 쓰기가 정말 필요한 팀원은 작업 시작 전에 Lead의 명시적 예외를 받아 카드에 기록한다. 다른 모든 역할은 Lead의 sandbox 권한을 상속한다. 다만 도구 게이트는 예외로, 전문 역할은 Lead에게서 회수된 파일과 명령 도구를 유지한다.
 
@@ -186,7 +186,7 @@ Lead가 실행을 승인하고, runner는 기록이 없으면 시작을 거부�
 
 이 탭은 팀이 지금 무엇을 하는지, 어디서 막혔는지, 다음이 무엇인지 보여 줍니다: `.research/worklog/plan.json`의 목표, `.research/worklog/items/`의 진행 중 작업 항목(완료된 항목은 「已完成」 토글 뒤), 생애 주기와 승인 상태가 있는 실행(완료된 실행은 같은 토글 뒤; `runs/` 아래 `manifest.json`이 있는 디렉터리만 실행으로 집계), 프로젝트가 정의한 그룹의 아키텍처 카드, 그리고 실행 중인 팀입니다. 작업 항목이나 실행을 클릭하면 행이 펼쳐지고 다시 클릭하면 접힙니다. `parent`로 자신이 따르는 게이트 항목을 지정한 내부 단계는 그 항목 안에 중첩되어 최상위 행처럼 펼치고 접을 수 있으며, 여러 행을 동시에 열 수 있고 실행될 가능성이 높은 순서로 정렬됩니다. 文献 섹션은 팀이 `research_literature`로 유지하는 프로젝트 읽기 목록을 보여 줍니다: 에이전트가 정의한 범주와 Zotero 항목 키마다 하나의 카드(펼치면 markdown 메모)입니다. 아키텍처, 작업 항목, 실험, 문헌 섹션은 제목에서 접었다 펼 수 있으며(펼침은 아래 화살표, 접힘은 오른쪽 화살표), 접힘 상태는 이 컴퓨터에 기억되고, 펼친 목록은 각자 더 높아진 카드 안에서 스크롤됩니다. 문헌 범주는 각각 따로 접히며 기본값은 접힘입니다. 펼친 상태도 이 컴퓨터에 기억됩니다. 작업 항목과 실행 행에는 짧은 참조를 채팅 입력창에 넣는 @ 버튼이 있습니다.
 
-세션을 넘는 작업은 `.research/worklog/`의 JSON으로 저장합니다. `plan.json`에 목표·마일스톤·다음 단계·결정, 항목마다 `items/<id>.json`. `PLAN.md`, `INDEX.md`, 카드는 도구가 생성하며 손으로 고치지 않습니다.
+Work that may span sessions is stored as JSON under `.research/worklog/`: `plan.json` for objective, milestones, next step and decisions, and one `items/<id>.json` per item. JSON is the only state; no `PLAN.md`, `INDEX.md` or card views are generated. `.research/worklog/PROGRESS.md` is the append-only English progress log, written with `research_worklog op=note` and read with `op=progress`; do not edit it by hand.
 
 아키텍처 카드는 `.research/architecture/` 아래에 JSON으로 저장되는 노드-엣지 다이어그램이며 카드마다 한 파일입니다. 에이전트는 `research_architecture` 도구로 읽고 갱신하므로 다이어그램이 슬라이드 속에서 낡지 않고 설계와 함께 움직입니다. 카드는 패널 안에서 SVG로 렌더링되고, 노드 위를 드래그해 상자로 선택할 수 있으며, 선택한 노드는 대화로 인용할 수 있고, 남길 만한 내용은 카드에 메모로 저장되어 에이전트가 답하기 전에 읽습니다. `dsh-better-sidebar`가 설치되어 있으면 이를 통해 등록하고, 아니면 네이티브 오른쪽 사이드바에 등록합니다.
 
@@ -210,7 +210,7 @@ Lead:  research_project -> research_state
        -> research_worklog op=update (status=todo, next) + send_message
 Member: research_worklog op=claim -> work
         -> research_worklog op=gate (evidence, summary, base..head, next)
-Internal steps stay index rows; only items waiting for the user get a card view
+Internal steps stay JSON items; no markdown mirror is generated
 Reviewer: independent PASS/FAIL with evidence
 Advisor: optional independent recommendation at key decisions or final review
 Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when a gate needs the user
@@ -228,7 +228,7 @@ User:  accept -> research_worklog op=update with by="user" (agents can never do 
 ## 워크로그
 
 
-재개 시 먼저 `research_state`, 그다음 `research_worklog op=get`으로 항목과 최신 증거를 읽습니다. 보기는 거울일 뿐이며 원본은 JSON입니다.
+On resume call `research_state` first, then read the tail of `PROGRESS.md`; use `research_worklog op=get` for the item and latest evidence. JSON is the only state; `PROGRESS.md` is the narrative.
 
 ## 팀 모델 프로필
 

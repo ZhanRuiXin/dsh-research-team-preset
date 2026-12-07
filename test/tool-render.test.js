@@ -89,3 +89,76 @@ test('research_experiment executes and renders blocks', async () => {
   assert.equal(blocks[0].type, 'text')
   assert.match(blocks[0].text, /research_experiment/)
 })
+
+test('research_worklog note, progress and get render blocks', async () => {
+  const fs = await import('node:fs')
+  const os = await import('node:os')
+  const path = await import('node:path')
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-render-log-'))
+  try {
+    const tools = []
+    apply(fakeContext(tools))
+    const tool = tools.find((entry) => entry.name === 'research_worklog')
+    assert.ok(tool, 'research_worklog is registered')
+    const exec = { agent: { session: { header: { cwd } } } }
+
+    const empty = await tool.execute({ op: 'progress' }, exec)
+    assert.deepEqual(empty.progress, [])
+    assert.match(tool.output.render({}, empty)[0].text, /No progress entries yet/)
+
+    const noted = await tool.execute({ op: 'note', note: 'read the baseline paper', by: 'researcher' }, exec)
+    assert.match(tool.output.render({}, noted)[0].text, /Recorded progress: .*read the baseline paper/)
+
+    const tail = await tool.execute({ op: 'progress', limit: 5 }, exec)
+    assert.equal(tail.progress.length, 1)
+    assert.match(tool.output.render({}, tail)[0].text, /read the baseline paper/)
+
+    await tool.execute({ op: 'update', id: 't-render', title: 'Render item', kind: 'gated', next: 'review it' }, exec)
+    const item = await tool.execute({ op: 'get', id: 't-render' }, exec)
+    const lines = tool.output.render({}, item)[0].text
+    assert.match(lines, /t-render · todo · unowned · Render item/)
+    assert.match(lines, /kind: gated/)
+    assert.match(lines, /next: review it/)
+    // The removed mirror is not referenced anywhere in the rendered output.
+    assert.doesNotMatch(lines, /worklog\/t-render\.md/)
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true })
+  }
+})
+
+test('research_migrate scan and plan render blocks and write nothing', async () => {
+  const fs = await import('node:fs')
+  const os = await import('node:os')
+  const path = await import('node:path')
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-render-migrate-'))
+  try {
+    fs.mkdirSync(path.join(cwd, 'worklog'), { recursive: true })
+    fs.writeFileSync(
+      path.join(cwd, 'worklog', 'INDEX.md'),
+      '| id | title | owner | status | updated | next |\n| --- | --- | --- | --- | --- | --- |\n| t-legacy | Legacy gate | lead | todo | 2026-11-01 | go |\n',
+      'utf8'
+    )
+    const tools = []
+    apply(fakeContext(tools))
+    const tool = tools.find((entry) => entry.name === 'research_migrate')
+    assert.ok(tool, 'research_migrate is registered')
+    const exec = { agent: { session: { header: { cwd } } } }
+
+    const scan = await tool.execute({ op: 'scan' }, exec)
+    const scanText = tool.output.render({}, scan)[0].text
+    assert.match(scanText, /schema: 0 -> 2 \(migration needed\)/)
+    assert.match(scanText, /index: 1 row\(s\)/)
+
+    const plan = await tool.execute({ op: 'plan' }, exec)
+    const planText = tool.output.render({}, plan)[0].text
+    assert.match(planText, /dry run: 1 item\(s\)/)
+    assert.match(planText, /t-legacy · todo · Legacy gate/)
+    assert.match(planText, /Nothing has been written/)
+    assert.equal(fs.existsSync(path.join(cwd, '.research')), false)
+
+    const refused = await tool.execute({ op: 'apply' }, exec)
+    assert.match(tool.output.render({}, refused)[0].text, /confirm: true/)
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true })
+  }
+})

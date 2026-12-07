@@ -25,7 +25,7 @@ El modo está pensado para investigaciones que abarcan días o semanas, que nece
 | **Finalización** | Un elemento con puerta termina en `in_review` y solo el usuario lo pasa a `done`; un paso interno lo cierra su responsable |
 | **Enrutamiento de modelos** | Proveedor, modelo y esfuerzo de razonamiento por rol desde un formulario de ajustes de la página de Plugins |
 | **Git** | El agente lo inicializa al empezar el trabajo sustantivo; cambios destructivos en una rama; fusión solo tras la aceptación |
-| **Worklog** | Almacén JSON en `.research/worklog/`; `PLAN.md` e `INDEX.md` son vistas generadas; al reanudar, primero `research_state`; cada turno empieza además con un recordatorio breve de los elementos abiertos, las tarjetas activas y los experimentos sin terminar |
+| **Worklog** | JSON store under `.research/worklog/` plus an append-only `PROGRESS.md`; no generated Markdown views; resume reads `research_state` first; each turn also opens with a short reminder of open items, live cards and unfinished runs |
 | **Runtime** | PTC (`run_code` + SDK generado), una capa de subagente por miembro |
 
 ## Para quién es
@@ -98,7 +98,7 @@ Pide al Lead que compruebe el entorno y el worklog antes de empezar el trabajo r
 ```text
 list_agents                    # create only the roles the task needs
 research_project               # resolve the current project root
-research_workspace_init        # seed .research/worklog/ and render the views if missing
+research_workspace_init        # seed .research/worklog/ JSON, no views
 ```
 
 Una primera tarea típica:
@@ -156,7 +156,7 @@ En una puerta final o de alto riesgo, el reviewer puede iniciar un subagent de �
 
 ## Ámbito de escritura
 
-Cada rol escribe solo dentro de su propio ámbito. Advisor y reviewer no escriben nada; researcher posee `literature/`, `notes/` y `docs/evidence`; data posee `data/`, `manifests/`, scripts de descarga bajo `scripts/` y `reports/`; designer posee `docs/design/`; builder posee `src/`, `configs/` y `tests/`; runner posee `runs/`, `logs/` y `checkpoints/`; writer posee `paper/` y `figures/`; el Lead no tiene herramientas de archivo ni de comandos y registra su trabajo de integración mediante el worklog. Leer, buscar y comentar tarjetas sigue abierto a todos.
+Each role writes only inside its own envelope. Advisor and reviewer write nothing; researcher owns `literature/`, `notes/`, `.research/docs/`; data owns `data/`, `manifests/`, download scripts under `scripts/`, `reports/`, and `docs/reports/` for user-facing reports; designer owns `docs/design/`, `.research/designs/`, `.research/architecture/`; builder owns `src/`, `configs/`, `tests/`; runner owns `runs/`, `logs/`, `checkpoints/`; writer owns `docs/paper/` and `docs/figures/` (old `paper/` and `figures/` remain accepted); the Lead has no file or command tools and records integration work through the ledger. Reading, searching and card comments stay open to everyone. `docs/` holds user-facing deliverables only; internal state lives under `.research/`.
 
 El ámbito es un contrato, no una preferencia: un cambio que pertenece a otro rol se reporta a su dueño en lugar de escribirlo el miembro equivocado. Advisor y reviewer se lanzan en solo lectura, así que una revisión reporta qué debe cambiar en vez de cambiarlo; un compañero que de verdad necesite escribir fuera de su ámbito recibe una excepción explícita del Lead, registrada en la tarjeta antes de empezar. Cualquier otro rol hereda el permiso de sandbox del Lead; la puerta de herramientas es la excepción: los roles especialistas conservan las herramientas de archivo y comandos que se retiran al Lead porque hacen el trabajo especializado.
 
@@ -174,7 +174,7 @@ El Lead admite la ejecución, el runner se niega a lanzarla sin el registro prev
 
 Una sesión es una conversación, no el proyecto: `.research/worklog/`, git y las tarjetas de arquitectura llevan el trabajo; el chat, el equipo y los trabajos en segundo plano no sobreviven a la sesión. Al reanudar, llama primero a `research_state` y luego lee el elemento y su evidencia.
 
-El trabajo que cruza sesiones vive como JSON en `.research/worklog/`: `plan.json` con objetivo, hitos, siguiente paso y decisiones, y un `items/<id>.json` por elemento. `PLAN.md`, `INDEX.md` y las tarjetas los generan las herramientas; no se editan a mano.
+Work that may span sessions is stored as JSON under `.research/worklog/`: `plan.json` for objective, milestones, next step and decisions, and one `items/<id>.json` per item. JSON is the only state; no `PLAN.md`, `INDEX.md` or card views are generated. `.research/worklog/PROGRESS.md` is the append-only English progress log, written with `research_worklog op=note` and read with `op=progress`; do not edit it by hand.
 
 Una ejecución o trabajo largo que sobrevive al turno deja su identificador de trabajo o terminal, host, hora de inicio, finalización esperada y la regla de decisión que sirve en el archivo de tarjeta o en PLAN. Al reanudar se comprueba primero que siga vivo; una ejecución huérfana se concilia y se plantea al usuario como adoptar, reiniciar o detener, en lugar de ejecutarla dos veces en silencio. Una tarjeta retenida por una sesión que ya no existe se reporta al usuario para reabrirla y nunca se asume.
 
@@ -186,7 +186,6 @@ Una ejecución o trabajo largo que sobrevive al turno deja su identificador de t
 
 La pestaña responde qué está haciendo el equipo ahora, qué está bloqueado y qué viene después: el objetivo de `.research/worklog/plan.json`, los elementos de trabajo activos de `.research/worklog/items/` (los terminados detrás del conmutador «已完成»), las ejecuciones con su ciclo de vida y estado de aprobación (las terminadas detrás del mismo conmutador; solo un directorio bajo `runs/` con `manifest.json` cuenta como ejecución), las tarjetas de arquitectura en sus grupos definidos por el proyecto y el equipo en vivo. Haz clic en un elemento de trabajo o en una ejecución para expandir la fila y otra vez para contraerla; un paso interno que nombra con `parent` el elemento con puerta al que sirve se anida dentro de ese elemento y se expande y contrae como una fila de primer nivel, con varias filas abiertas a la vez y ordenadas según el orden probable de ejecución. Una sección 文献 muestra la lista de lectura que el equipo mantiene con `research_literature`: categorías definidas por el agente y una tarjeta por clave de elemento de Zotero, cuyo cuerpo expandido es la nota en markdown. Las secciones de arquitectura, elementos de trabajo, ejecuciones y literatura se pliegan desde su encabezado (flecha hacia abajo abierta, hacia la derecha cerrada), el estado se recuerda en esta máquina y cada lista abierta se desplaza dentro de su propia tarjeta, ahora más alta. Cada categoría de literatura se pliega por separado y empieza plegada, con el estado abierto recordado también en esta máquina; las filas de elemento de trabajo y ejecución llevan un botón @ que inserta una referencia breve en el campo de entrada del chat.
 
-El trabajo que puede cruzar sesiones vive como JSON en `.research/worklog/`: `plan.json` con objetivo, hitos, siguiente paso y decisiones, y un `items/<id>.json` por elemento. Los archivos `PLAN.md`, `INDEX.md` y las tarjetas los generan las herramientas; no se editan a mano.
 
 Las tarjetas de arquitectura son diagramas de nodos y aristas guardados como JSON en `.research/architecture/`, un archivo por tarjeta. El agente las lee y actualiza con la herramienta `research_architecture`, de modo que el diagrama siga al diseño en lugar de derivar en una diapositiva. La tarjeta se representa en SVG dentro del panel; al arrastrar un recuadro sobre los nodos se seleccionan, y la selección se puede citar en la conversación; lo que merezca conservarse se guarda en la tarjeta como nota que el agente lee antes de responder. La pestaña se registra mediante `dsh-better-sidebar` cuando ese plugin está instalado y, si no, en la barra lateral derecha nativa.
 
@@ -210,7 +209,7 @@ Lead:  research_project -> research_state
        -> research_worklog op=update (status=todo, next) + send_message
 Member: research_worklog op=claim -> work
         -> research_worklog op=gate (evidence, summary, base..head, next)
-Internal steps stay index rows; only items waiting for the user get a card view
+Internal steps stay JSON items; no markdown mirror is generated
 Reviewer: independent PASS/FAIL with evidence
 Advisor: optional independent recommendation at key decisions or final review
 Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when a gate needs the user
@@ -227,7 +226,7 @@ Una rama solo se fusiona después de que la tarjeta sea aceptada, y luego se eli
 
 ## Worklog
 
-Al reanudar, primero `research_state` y después `research_worklog op=get` para el elemento y su evidencia más reciente. Las vistas son solo espejos; la fuente es el JSON.
+On resume call `research_state` first, then read the tail of `PROGRESS.md`; use `research_worklog op=get` for the item and latest evidence. JSON is the only state; `PROGRESS.md` is the narrative.
 
 ## Perfiles de modelo del equipo
 

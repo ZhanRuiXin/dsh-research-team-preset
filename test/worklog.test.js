@@ -1,7 +1,8 @@
 /**
- * The worklog store: JSON is the machine state, markdown is a generated view.
- * These tests hold the parts tools depend on: status rules, claim ownership,
- * the generated views, and the append-only logs.
+ * The worklog store: JSON is the machine state, PROGRESS.md is the append-only
+ * narrative, and no generated PLAN/INDEX/card/evidence mirror exists. These
+ * tests hold the parts tools depend on: status rules, claim ownership, the
+ * progress log, and the append-only logs.
  */
 
 import assert from 'node:assert/strict'
@@ -13,6 +14,7 @@ import test from 'node:test'
 const {
   appendDecision,
   appendEvidence,
+  appendProgress,
   claimItem,
   decideItem,
   gateItem,
@@ -21,6 +23,8 @@ const {
   listItems,
   readDesign,
   readItem,
+  readPlan,
+  readProgress,
   readWorklogSettings,
   saveDesign,
   upsertItem,
@@ -33,7 +37,7 @@ function project(t) {
   return dir
 }
 
-test('an item moves through todo, claim and gate with generated views', (t) => {
+test('an item moves through todo, claim and gate and leaves no markdown mirror', (t) => {
   const dir = project(t)
   const created = upsertItem(dir, { id: 't-gate1', title: 'Pilot gate', owner: 'builder', next: 'run the pilot' })
   assert.equal(created.created, true)
@@ -54,14 +58,13 @@ test('an item moves through todo, claim and gate with generated views', (t) => {
   assert.equal(gated.item.status, 'in_review')
   assert.equal(gated.item.head, 'bbb222')
 
-  const index = fs.readFileSync(path.join(dir, 'worklog', 'INDEX.md'), 'utf8')
-  assert.match(index, /\| t-gate1 \| Pilot gate \| builder \| in_review \|/)
-  const card = fs.readFileSync(path.join(dir, 'worklog', 't-gate1.md'), 'utf8')
-  assert.match(card, /- owner: builder/)
-  assert.match(card, /- \[x\] pilot ran — one seed/)
-  assert.match(card, /reports\/pilot\.md/)
+  // The store is the only copy: nothing is rendered next to it.
+  assert.equal(fs.existsSync(path.join(dir, 'worklog')), false)
+  assert.equal(fs.existsSync(path.join(dir, 'docs')), false)
   const item = JSON.parse(fs.readFileSync(path.join(dir, '.research', 'worklog', 'items', 't-gate1.json'), 'utf8'))
   assert.equal(item.status, 'in_review')
+  assert.equal(item.checklist[0].note, 'one seed')
+  assert.deepEqual(item.evidence, ['reports/pilot.md'])
 })
 
 test('claim refuses to take over another owner', (t) => {
@@ -218,20 +221,48 @@ test('a gate refuses to run without evidence', (t) => {
   assert.equal(ok.item.status, 'in_review')
 })
 
-test('decisions render into PLAN and evidence into docs/evidence.md', (t) => {
+test('decisions and evidence stay in their append-only logs with no markdown render', (t) => {
   const dir = project(t)
   appendDecision(dir, { decision: 'drop variant C', reason: 'no effect', commit: 'abc1234' })
   appendDecision(dir, { decision: 'keep the pilot' })
-  const plan = fs.readFileSync(path.join(dir, 'worklog', 'PLAN.md'), 'utf8')
-  assert.match(plan, /drop variant C \(no effect, abc1234\)/)
-  assert.match(plan, /keep the pilot/)
-  assert.equal(listDecisions(dir).length, 2)
+  const decisions = listDecisions(dir)
+  assert.equal(decisions.length, 2)
+  assert.equal(decisions[1].decision, 'keep the pilot')
+  assert.match(fs.readFileSync(path.join(dir, '.research', 'decisions.jsonl'), 'utf8'), /drop variant C/)
 
   appendEvidence(dir, { claim: 'paired ECG raises AUC', source: 'doi:10.1/x', locator: 'Table 3', strength: 'moderate' })
   assert.equal(listEvidence(dir).length, 1)
-  const evidence = fs.readFileSync(path.join(dir, 'docs', 'evidence.md'), 'utf8')
+  const evidence = fs.readFileSync(path.join(dir, '.research', 'evidence.jsonl'), 'utf8')
   assert.match(evidence, /paired ECG raises AUC/)
   assert.match(evidence, /Table 3/)
+  assert.equal(fs.existsSync(path.join(dir, 'worklog')), false)
+  assert.equal(fs.existsSync(path.join(dir, 'docs')), false)
+})
+
+test('the progress log appends English lines and reads back its tail', (t) => {
+  const dir = project(t)
+  assert.deepEqual(readProgress(dir), [])
+  assert.match(appendProgress(dir, { note: '   ' }).error, /note is required/)
+
+  const first = appendProgress(dir, { note: 'read the baseline paper', by: 'researcher' })
+  assert.equal(first.entry.by, 'researcher')
+  assert.equal(first.entry.item, '')
+  appendProgress(dir, { note: 'ran the pilot', item: 't-gate1', by: 'builder' })
+  const file = fs.readFileSync(path.join(dir, '.research', 'worklog', 'PROGRESS.md'), 'utf8')
+  assert.match(file, /^# Progress/)
+  assert.match(file, /never rewritten/)
+  assert.match(file, /- .* · team · researcher · read the baseline paper/)
+  assert.match(file, /- .* · t-gate1 · builder · ran the pilot/)
+
+  const tail = readProgress(dir, 1)
+  assert.equal(tail.length, 1)
+  assert.match(tail[0], /ran the pilot/)
+  // Appending never rewrites earlier lines: the header and the first entry stay.
+  appendProgress(dir, { note: 'third' })
+  const after = fs.readFileSync(path.join(dir, '.research', 'worklog', 'PROGRESS.md'), 'utf8')
+  assert.equal(after.split('- ').length - 1, 3)
+  assert.match(after, /read the baseline paper/)
+  assert.equal(readProgress(dir, 0).length, 3)
 })
 
 test('design records keep their machine fields and create the document once', (t) => {
@@ -253,13 +284,15 @@ test('design records keep their machine fields and create the document once', (t
   assert.equal(readDesign(dir, 'anchor-migration').metrics[0], 'F1')
 })
 
-test('items list in status order and legacy rows are readable without JSON', (t) => {
+test('items list in status order and a legacy markdown store is not read as state', (t) => {
   const dir = project(t)
   upsertItem(dir, { id: 'task-3', title: 'todo one', kind: 'gated' })
   upsertItem(dir, { id: 'task-4', title: 'running one', owner: 'lead', status: 'in_progress', kind: 'gated' })
   const ids = listItems(dir).map((item) => item.id)
   assert.deepEqual(ids, ['task-4', 'task-3'])
 
+  // A pre-0.4 project is migrated by research_migrate, not read implicitly:
+  // without the JSON store the list is empty instead of a lossy INDEX read.
   const legacy = fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-legacy-'))
   t.after(() => fs.rmSync(legacy, { recursive: true, force: true }))
   fs.mkdirSync(path.join(legacy, 'worklog'), { recursive: true })
@@ -268,9 +301,8 @@ test('items list in status order and legacy rows are readable without JSON', (t)
     '| id | title | owner | status | updated | next |\n| --- | --- | --- | --- | --- | --- |\n| t-old | old gate | lead | blocked | 2026-10-01 | unblock |\n',
     'utf8'
   )
-  const rows = listItems(legacy)
-  assert.equal(rows[0].id, 't-old')
-  assert.equal(rows[0].status, 'blocked')
+  assert.deepEqual(listItems(legacy), [])
+  assert.deepEqual(readPlan(legacy), { objective: '', milestone: '', milestones: [], next: '', updated: '' })
 })
 
 test('only the user accepts a gated item, and a return sends it back with the reason', (t) => {
@@ -396,8 +428,7 @@ test('an item keeps its architecture card links', (t) => {
   })
   const item = listItems(dir).find((entry) => entry.id === 't-links')
   assert.deepEqual(item.architectures, ['method', 'method2'])
-  const view = fs.readFileSync(path.join(dir, 'worklog', 't-links.md'), 'utf8')
-  assert.match(view, /## Architecture cards\n\n- method\n- method2/)
+  assert.equal(fs.existsSync(path.join(dir, 'worklog', 't-links.md')), false)
 })
 
 test('advisor mode sends new blockers to the advisor and leaves old ones alone', (t) => {

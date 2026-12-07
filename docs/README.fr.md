@@ -25,7 +25,7 @@ Le mode est conçu pour des recherches qui s'étalent sur des jours ou des semai
 | **Achèvement** | Un élément soumis à validation s'arrête à `in_review` et seul l'utilisateur le passe à `done` ; une étape interne est clôturée par son responsable |
 | **Routage des modèles** | Provider, model et effort de raisonnement par rôle, depuis un formulaire de réglages de la page Plugins |
 | **Git** | Initialisé par l'agent au début du travail substantiel ; changements destructifs sur une branche ; fusion après acceptation seulement |
-| **Worklog** | Stockage JSON dans `.research/worklog/` ; `PLAN.md` et `INDEX.md` sont des vues générées ; à la reprise, d’abord `research_state` ; chaque tour s’ouvre aussi sur un bref rappel des tâches ouvertes, des cartes actives et des expériences inachevées |
+| **Worklog** | JSON store under `.research/worklog/` plus an append-only `PROGRESS.md`; no generated Markdown views; resume reads `research_state` first; each turn also opens with a short reminder of open items, live cards and unfinished runs |
 | **Runtime** | PTC (`run_code` + SDK généré), une couche de sous-agent par membre |
 
 ## À qui s'adresse ce mode
@@ -98,7 +98,7 @@ Demandez au Lead de vérifier l'environnement et le worklog avant de commencer l
 ```text
 list_agents                    # create only the roles the task needs
 research_project               # resolve the current project root
-research_workspace_init        # seed .research/worklog/ and render the views if missing
+research_workspace_init        # seed .research/worklog/ JSON, no views
 ```
 
 Une première tâche typique :
@@ -156,7 +156,7 @@ Lors d'une porte finale ou à haut risque, le reviewer peut lancer un subagent l
 
 ## Périmètre d’écriture
 
-Chaque rôle n’écrit que dans son propre périmètre. Advisor et reviewer n’écrivent rien ; researcher possède `literature/`, `notes/` et `docs/evidence` ; data possède `data/`, `manifests/`, les scripts de téléchargement sous `scripts/` et `reports/` ; designer possède `docs/design/` ; builder possède `src/`, `configs/` et `tests/` ; runner possède `runs/`, `logs/` et `checkpoints/` ; writer possède `paper/` et `figures/` ; le Lead n’a pas d’outils de fichier ni de commande et consigne son travail d’intégration dans le worklog. Lire, chercher et commenter les cartes reste ouvert à tous.
+Each role writes only inside its own envelope. Advisor and reviewer write nothing; researcher owns `literature/`, `notes/`, `.research/docs/`; data owns `data/`, `manifests/`, download scripts under `scripts/`, `reports/`, and `docs/reports/` for user-facing reports; designer owns `docs/design/`, `.research/designs/`, `.research/architecture/`; builder owns `src/`, `configs/`, `tests/`; runner owns `runs/`, `logs/`, `checkpoints/`; writer owns `docs/paper/` and `docs/figures/` (old `paper/` and `figures/` remain accepted); the Lead has no file or command tools and records integration work through the ledger. Reading, searching and card comments stay open to everyone. `docs/` holds user-facing deliverables only; internal state lives under `.research/`.
 
 Le périmètre est un contrat, pas une préférence : une modification qui appartient à un autre rôle est signalée à son propriétaire plutôt qu’écrite par le mauvais membre. Advisor et reviewer démarrent en lecture seule, donc une revue signale ce qui doit changer au lieu de le changer ; un coéquipier qui a réellement besoin d’écrire hors de son périmètre reçoit une exception explicite du Lead, consignée sur la carte avant le début du travail. Tout autre rôle hérite de l'autorisation sandbox du Lead ; le verrouillage des outils est l'exception : les rôles spécialistes gardent les outils de fichier et de commande retirés au Lead, parce que ce sont eux qui font le travail spécialisé.
 
@@ -186,7 +186,7 @@ Une exécution ou une tâche longue qui dépasse le tour laisse son identifiant 
 
 L’onglet répond à ce que fait l’équipe, à ce qui est bloqué et à la suite : l’objectif de `.research/worklog/plan.json`, les éléments de travail actifs de `.research/worklog/items/` (les terminés derrière le bouton «已完成»), les exécutions avec leur cycle de vie et leur état d’approbation (les terminées derrière le même bouton ; seul un dossier sous `runs/` portant `manifest.json` compte comme exécution), les cartes d’architecture dans les groupes définis par le projet, et l’équipe en direct. Un clic sur un élément de travail ou une exécution déplie la ligne, un second la replie ; une étape interne qui nomme en `parent` l’élément à porte qu’elle sert est imbriquée dans cet élément et se déplie/replie comme une ligne de premier niveau, plusieurs lignes ouvertes en même temps et rangées selon l’ordre d’exécution probable. Une section 文献 affiche la liste de lecture tenue par l’équipe avec `research_literature` : catégories définies par l’agent et une carte par clé d’élément Zotero, dont le corps déplié est la note markdown. Les sections de l’architecture, des éléments de travail, des exécutions et de la littérature se replient depuis leur en-tête (flèche vers le bas ouverte, vers la droite fermée) ; l’état est mémorisé sur cette machine, et chaque liste ouverte défile dans sa propre carte, plus haute. Chaque catégorie de littérature se déplie séparément et reste repliée par défaut, l’état ouvert étant lui aussi mémorisé sur cette machine ; les lignes d’élément de travail et d’exécution portent un bouton @ qui insère une courte référence dans le champ de saisie du chat.
 
-Le travail qui traverse les sessions vit en JSON dans `.research/worklog/` : `plan.json` pour l’objectif, les jalons, la prochaine étape et les décisions, un `items/<id>.json` par élément. Les fichiers `PLAN.md`, `INDEX.md` et les cartes sont générés par les outils ; ne les éditez pas à la main.
+Work that may span sessions is stored as JSON under `.research/worklog/`: `plan.json` for objective, milestones, next step and decisions, and one `items/<id>.json` per item. JSON is the only state; no `PLAN.md`, `INDEX.md` or card views are generated. `.research/worklog/PROGRESS.md` is the append-only English progress log, written with `research_worklog op=note` and read with `op=progress`; do not edit it by hand.
 
 Les cartes d'architecture sont des diagrammes nœuds-liens stockés en JSON sous `.research/architecture/`, un fichier par carte. L'agent les lit et les met à jour avec l'outil `research_architecture`, afin que le diagramme suive la conception au lieu de dériver dans une diapositive. Une carte est rendue en SVG dans le panneau ; un cadre de sélection sur les nœuds les sélectionne, et la sélection peut être citée dans la conversation ; ce qui mérite d’être conservé est enregistré sur la carte comme note que l’agent lit avant de répondre. L'onglet s'enregistre via `dsh-better-sidebar` lorsque ce plugin est installé, sinon via la barre latérale droite native.
 
@@ -210,7 +210,7 @@ Lead:  research_project -> research_state
        -> research_worklog op=update (status=todo, next) + send_message
 Member: research_worklog op=claim -> work
         -> research_worklog op=gate (evidence, summary, base..head, next)
-Internal steps stay index rows; only items waiting for the user get a card view
+Internal steps stay JSON items; no markdown mirror is generated
 Reviewer: independent PASS/FAIL with evidence
 Advisor: optional independent recommendation at key decisions or final review
 Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when a gate needs the user
@@ -227,7 +227,7 @@ Une branche n'est fusionnée qu'après l'acceptation de la carte, puis supprimé
 
 ## Worklog
 
-À la reprise, d’abord `research_state`, puis `research_worklog op=get` pour l’élément et ses preuves les plus récentes. Les vues ne sont que des miroirs ; la source est le JSON.
+On resume call `research_state` first, then read the tail of `PROGRESS.md`; use `research_worklog op=get` for the item and latest evidence. JSON is the only state; `PROGRESS.md` is the narrative.
 
 ## Profils de modèle d'équipe
 

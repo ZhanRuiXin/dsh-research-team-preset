@@ -10,6 +10,8 @@
 ```bash
 node --check settings/index.js
 node --check plugin/index.js
+node --check plugin/worklog.js
+node --check plugin/migrate.js
 node --check plugin/modeled-teammates.js
 node --check plugin/prompt.js
 node --check plugin/roles.js
@@ -21,7 +23,7 @@ node --check plugin/role-context.js
 node --check client/index.js
 node --check panel/index.js
 node --check panel/client.js
-node --test test/tool-render.test.js test/modeled-teammates.test.js test/scope-check.test.js test/workspace-init.test.js test/settings-route.test.js test/architecture.test.js test/worklog.test.js test/team-mode.test.js test/lead-gate.test.js test/prompt.test.js test/roles.test.js test/library.test.js test/tool-output.test.js test/literature.test.js test/panel-i18n.test.js test/panel-sections.test.js test/panel-registration.test.js test/reminder.test.js test/zotero-open.test.js test/open-file.test.js test/plugin-metadata.test.js
+node --test test/tool-render.test.js test/modeled-teammates.test.js test/scope-check.test.js test/workspace-init.test.js test/settings-route.test.js test/architecture.test.js test/worklog.test.js test/migrate.test.js test/team-mode.test.js test/lead-gate.test.js test/prompt.test.js test/roles.test.js test/library.test.js test/tool-output.test.js test/literature.test.js test/panel-i18n.test.js test/panel-sections.test.js test/panel-registration.test.js test/reminder.test.js test/zotero-open.test.js test/open-file.test.js test/plugin-metadata.test.js
 ```
 
 - Parse `cordis.patch.yml` with the `yaml` package (strip `!!js` tags first), confirm the single `research-team` preset carries a prompt row, the role-brief row and the modeled-teammates row, and that no inline `persona` row remains. Run `node tmp/val-prompt.cjs` to check `prompt/core.md` and every role brief.

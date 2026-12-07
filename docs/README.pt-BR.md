@@ -25,7 +25,7 @@ O modo é voltado a pesquisas que duram dias ou semanas, exigem evidências rast
 | **Conclusão** | Um item com portão para em `in_review` e só o usuário o move para `done`; um passo interno é fechado pelo responsável |
 | **Roteamento de modelos** | Provedor, modelo e esforço de raciocínio por função, definidos em um formulário na página de Plugins |
 | **Git** | Inicializado pelo agente quando o trabalho substantivo começa; mudanças destrutivas em uma branch; mesclagem somente após a aceitação |
-| **Worklog** | Armazenamento JSON em `.research/worklog/`; `PLAN.md` e `INDEX.md` são visões geradas; ao retomar, primeiro `research_state`; cada turno também começa com um lembrete curto dos itens abertos, cartões ativos e experimentos inacabados |
+| **Worklog** | JSON store under `.research/worklog/` plus an append-only `PROGRESS.md`; no generated Markdown views; resume reads `research_state` first; each turn also opens with a short reminder of open items, live cards and unfinished runs |
 | **Runtime** | PTC (`run_code` + SDK gerado), uma camada de subagente por membro |
 
 ## Para quem
@@ -100,7 +100,7 @@ Peça ao Lead para verificar o ambiente e o worklog antes de começar o trabalho
 ```text
 list_agents                    # create only the roles the task needs
 research_project               # resolve the current project root
-research_workspace_init        # seed .research/worklog/ and render the views if missing
+research_workspace_init        # seed .research/worklog/ JSON, no views
 ```
 
 Uma primeira tarefa típica:
@@ -158,7 +158,7 @@ Em um gate final ou de alto risco, o reviewer pode iniciar um subagent de escopo
 
 ## Escopo de escrita
 
-Cada papel escreve apenas dentro do seu próprio escopo. Advisor e reviewer não escrevem nada; researcher possui `literature/`, `notes/` e `docs/evidence`; data possui `data/`, `manifests/`, scripts de download em `scripts/` e `reports/`; designer possui `docs/design/`; builder possui `src/`, `configs/` e `tests/`; runner possui `runs/`, `logs/` e `checkpoints/`; writer possui `paper/` e `figures/`; o Lead não tem ferramentas de arquivo ou de comando e registra seu trabalho de integração pelo worklog. Ler, buscar e comentar cartões continua aberto a todos.
+Each role writes only inside its own envelope. Advisor and reviewer write nothing; researcher owns `literature/`, `notes/`, `.research/docs/`; data owns `data/`, `manifests/`, download scripts under `scripts/`, `reports/`, and `docs/reports/` for user-facing reports; designer owns `docs/design/`, `.research/designs/`, `.research/architecture/`; builder owns `src/`, `configs/`, `tests/`; runner owns `runs/`, `logs/`, `checkpoints/`; writer owns `docs/paper/` and `docs/figures/` (old `paper/` and `figures/` remain accepted); the Lead has no file or command tools and records integration work through the ledger. Reading, searching and card comments stay open to everyone. `docs/` holds user-facing deliverables only; internal state lives under `.research/`.
 
 O escopo é um contrato, não uma preferência: uma mudança que pertence a outro papel é reportada ao seu dono em vez de ser escrita pelo membro errado. Advisor e reviewer iniciam em somente leitura, então uma revisão relata o que precisa mudar em vez de mudar; um companheiro que realmente precise escrever fora do seu escopo recebe uma exceção explícita do Lead, registrada no cartão antes do trabalho começar. Todos os outros papéis herdam a permissão de sandbox do Lead; o gate de ferramentas é a exceção: os papéis especialistas mantêm as ferramentas de arquivo e comando retiradas do Lead, porque fazem o trabalho especializado.
 
@@ -174,9 +174,8 @@ O Lead admite a execução, o runner se recusa a iniciá-la sem o registro prév
 
 ## Continuidade entre sessões
 
-O trabalho que atravessa sessões vive como JSON em `.research/worklog/`: `plan.json` com objetivo, marcos, próximo passo e decisões, e um `items/<id>.json` por item. Os arquivos `PLAN.md`, `INDEX.md` e os cartões são gerados pelas ferramentas; não edite à mão.
+Work that may span sessions is stored as JSON under `.research/worklog/`: `plan.json` for objective, milestones, next step and decisions, and one `items/<id>.json` per item. JSON is the only state; no `PLAN.md`, `INDEX.md` or card views are generated. `.research/worklog/PROGRESS.md` is the append-only English progress log, written with `research_worklog op=note` and read with `op=progress`; do not edit it by hand.
 
-O trabalho que atravessa sessões vive como JSON em `.research/worklog/`: `plan.json` com objetivo, marcos, próximo passo e decisões, e um `items/<id>.json` por item. `PLAN.md`, `INDEX.md` e os cartões são gerados pelas ferramentas; não edite à mão.
 
 Uma execução ou job longo que sobrevive ao turno deixa seu identificador de job ou terminal, host, hora de início, conclusão esperada e a regra de decisão que serve no arquivo do cartão ou no PLAN. Ao retomar, o agente verifica a vitalidade primeiro; uma execução órfã é reconciliada e apresentada ao usuário como adotar, reiniciar ou parar, em vez de rodar duas vezes em silêncio. Um cartão mantido por uma sessão que não existe mais é reportado ao usuário para reabertura, nunca assumido.
 
@@ -210,7 +209,7 @@ Lead:  research_project -> research_state
        -> research_worklog op=update (status=todo, next) + send_message
 Member: research_worklog op=claim -> work
         -> research_worklog op=gate (evidence, summary, base..head, next)
-Internal steps stay index rows; only items waiting for the user get a card view
+Internal steps stay JSON items; no markdown mirror is generated
 Reviewer: independent PASS/FAIL with evidence
 Advisor: optional independent recommendation at key decisions or final review
 Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when a gate needs the user
@@ -227,7 +226,7 @@ Uma branch só é mesclada depois que o cartão é aceito, e então é removida.
 
 ## Worklog
 
-Ao retomar, primeiro `research_state`, depois `research_worklog op=get` para o item e a evidência mais recente. As visões são espelhos; a fonte é o JSON.
+On resume call `research_state` first, then read the tail of `PROGRESS.md`; use `research_worklog op=get` for the item and latest evidence. JSON is the only state; `PROGRESS.md` is the narrative.
 
 ## Perfis de modelo da equipe
 

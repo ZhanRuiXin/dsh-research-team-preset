@@ -109,6 +109,9 @@ test('every README states the docs naming rule and keeps its heading skeleton', 
     const readme = read(file)
     assert.match(readme, /`001-<slug>`/, `${file}: the report numbering rule is missing`)
     assert.match(readme, /`docs\/reports\/INDEX\.md`/, `${file}: the report index is missing`)
+    assert.match(readme, /`docs\/design\/<design-id>\.md`/, `${file}: the design file naming rule is missing`)
+    assert.match(readme, /`NN-<slug>\.tex`/, `${file}: the paper section naming rule is missing`)
+    assert.match(readme, /`docs\/figures\/fig-<slug>\.<ext>`/, `${file}: the shared figure naming rule is missing`)
     assert.match(readme, /`deliverables`/, `${file}: deliverables registration is missing`)
     const h2 = readme.match(/^## /gm)?.length ?? 0
     const h3 = readme.match(/^### /gm)?.length ?? 0

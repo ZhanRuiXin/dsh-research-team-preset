@@ -209,7 +209,7 @@ builder 实现该设计，runner 执行该设计，reviewer 在提案关卡检�
 
 到达关卡时，负责人在工作项文件里写入带证据的清单、执行摘要、提交范围和下一步，对改动路径运行 `research_scope_check`，再把状态设为 `in_review`。reviewer 写入带证据的 PASS/FAIL 结论；Lead 只在到达关卡或需要用户行动时报告卡片 id、状态和证据。`done` 对需要验收的工作项只属于用户的验收动作，内部步骤由负责人自行关闭；`blocked` 表示无法继续，`canceled` 表示不再继续。
 
-`docs/` 目录是给用户看的产物，遵循同一套命名规则。一份交付物只保留一个正本：同一名字的不同格式共用一个词干（`report.md` 与 `report.docx`），修订直接替换文件，不加 `final`、`v2` 之类的后缀。报告系列按 `001-<slug>` 编号建目录——三位补零、只增不改、不重编号、允许跳号——并在 `docs/reports/INDEX.md` 记录编号、标题、日期与工作项 id。图放在所属文档的目录里，`docs/figures/` 只放共用图；文件名用 ASCII，正文用用户的语言。每个生成路径都登记到该工作项的 `deliverables`。
+`docs/` 目录是给用户看的产物，遵循同一套命名规则。编号只用于「系列」：报告系列按 `001-<slug>` 建目录——三位补零、只增不改、不重编号、允许跳号——并在 `docs/reports/INDEX.md` 记录编号、标题、日期与工作项 id。设计文档是一份 `docs/design/<design-id>.md`，论文是 `main.tex` 加 `NN-<slug>.tex` 分节，共用图是 `docs/figures/fig-<slug>.<ext>`，其余图随所属文档。一份交付物只保留一个正本：多格式共用词干（`report.md` 与 `report.docx`），修订直接替换文件、不加 `final`/`v2`；文件名用 ASCII slug，正文用用户的语言。每个路径都登记到该工作项的 `deliverables`。
 
 ```text
 User goal

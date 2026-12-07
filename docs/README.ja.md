@@ -202,7 +202,7 @@ Work that may span sessions is stored as JSON under `.research/worklog/`: `plan.
 
 ゲートでは、担当者が証拠付きチェックリスト、実行サマリー、コミット範囲、次のアクションを作業項目ファイルに書き、変更パスに `research_scope_check` を実行してから状態を `in_review` にします。reviewer は証拠付きの PASS/FAIL を書き、Lead はゲート到達時またはユーザーの判断が必要なときだけカード id、状態、証拠を報告します。`done` は承認が必要な作業項目ではユーザーの承認だけが設定でき、内部ステップは担当者が自身で閉じます。`blocked` は継続不可、`canceled` は今後進めないという意味です。
 
-`docs/` はユーザーが読む成果物なので、命名規則を一つに揃えています。成果物は正本を一つだけ持ちます。同じ名前の別形式は語幹を共有し（`report.md` と `report.docx`）、改訂はファイルを置き換えるだけで `final` や `v2` を付けません。レポートのシリーズは `001-<slug>` の番号付きフォルダ（3 桁、追加のみ、再番号付けなし、欠番可）に置き、番号・題名・日付・作業項目 id を `docs/reports/INDEX.md` に記録します。図は所属する文書のフォルダに置き、`docs/figures/` には共有の図だけを置きます。名前は ASCII、本文はユーザーの言語です。作成したパスはすべて作業項目の `deliverables` に登録します。
+`docs/` はユーザーが読む成果物なので、命名規則を一つに揃えています。番号は「シリーズ」にだけ使います。レポートのシリーズは `001-<slug>` の番号付きフォルダ（3 桁、追加のみ、再番号付けなし、欠番可）に置き、番号・題名・日付・作業項目 id を `docs/reports/INDEX.md` に記録します。設計は `docs/design/<design-id>.md` の 1 ファイル、論文は `main.tex` と `NN-<slug>.tex` の節ファイル、共有の図は `docs/figures/fig-<slug>.<ext>` で、それ以外の図は所属する文書のフォルダに置きます。成果物は正本を一つだけ持ち、同じ名前の別形式は語幹を共有し（`report.md` と `report.docx`）、改訂はファイルを置き換えて `final` や `v2` を付けません。名前は ASCII slug、本文はユーザーの言語です。作成したパスはすべて作業項目の `deliverables` に登録します。
 
 ```text
 User goal

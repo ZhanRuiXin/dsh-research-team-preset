@@ -106,7 +106,7 @@ __pycache__/
 
 /** The coordination ledger: worklog files are the record (see `## Coordination ledger`). */
 const WORKLOG_PROTOCOL_EN = `The team records its work in the project worklog. Its machine state is JSON under .research/worklog/: plan.json (objective, milestones, next) and one items/<id>.json per work item (id, title, owner, status, kind, next, blocked, evidence, checklist, architectures). .research/worklog/PROGRESS.md is the team's append-only progress log: add one English line with research_worklog op=note and read its tail through research_state. Read and write the ledger with the tools, never by editing its files.
-docs/ holds user-facing deliverables only. Do not put internal work items, evidence tables, or process notes there: .research/ is the team's internal root, and topology/data/logs stay in the role directories (src/, data/, runs/, logs/, checkpoints/). A report series numbers its folders 001-<slug> (three digits, append-only, never renumbered or reused, gaps allowed) and keeps docs/reports/INDEX.md with number, title, date and item id; figures live in the folder of the document they belong to, and docs/figures/ is only for a figure several documents share. One canonical file per deliverable: two formats share the directory and stem, three or more (or any render script) share one artifact folder, exports are never hand-edited, and a revision replaces the file instead of adding final or v2. Names are ASCII slugs; the prose inside follows the user's language. Record every created path in the item's deliverables.
+docs/ holds user-facing deliverables only. Do not put internal work items, evidence tables, or process notes there: .research/ is the team's internal root, and topology/data/logs stay in the role directories (src/, data/, runs/, logs/, checkpoints/). Numbering is for a series only: a report series numbers its folders 001-<slug> (three digits, append-only, never renumbered or reused, gaps allowed) and keeps docs/reports/INDEX.md with number, title, date and item id. A design is one docs/design/<design-id>.md named after its design record, with ## Question as its first heading; the paper entry is docs/paper/main.tex and its sections are NN-<slug>.tex (two digits); a figure shared by several documents is docs/figures/fig-<slug>.<ext>, while a figure of one document stays in that document's folder. One canonical file per deliverable: two formats share the directory and stem, three or more (or any render script) share one artifact folder, exports are never hand-edited, and a revision replaces the file instead of adding final or v2. Names are ASCII slugs; the prose inside follows the user's language. Record every created path in the item's deliverables.
 An internal step must name an existing gated item as its parent, and a gated item cannot have a parent, so the hierarchy is at most one level; claiming the step also starts its still-todo parent, adding an open step to an item in in_review returns that item to in_progress while a done or canceled item refuses new open steps, an item enters in_review only when every step that names it as parent is done or canceled, and an internal item with no valid gated parent is refused until repaired by adding one or converting it to gated. Status moves follow one table: todo -> in_progress -> in_review -> done; blocked and canceled are side states. blocked needs its reason, canceled may carry one, a gate needs at least one evidence entry or a noted checklist item, and every move is kept in the item history.
 Discipline:
 1. Read before acting: call research_state (or research_worklog op=list) before starting, then read the one item you are taking. Do not scan every file in the worklog.
@@ -246,6 +246,80 @@ function isInternalStatePath(file) {
   ))
 }
 
+/**
+ * `docs/` naming standard: reports are an append-only series and carry a
+ * number, a design is addressed by its design id, a paper has one fixed entry
+ * and numbered section files, and a shared figure carries a `fig-` prefix.
+ * Numbering is for a series only; one canonical artifact per deliverable is
+ * addressed by its own name.
+ */
+const DOCS_REPORT_DIR = /^\d{3}-[a-z0-9][a-z0-9-]*$/
+const DOCS_PAPER_FILE = /^(main|\d{2}-[a-z0-9][a-z0-9-]*)\.(tex|md|docx?|pdf)$/
+const DOCS_FIGURE_FILE = /^fig-[a-z0-9][a-z0-9-]*\.(pdf|svg|png|jpe?g|eps|webp)$/
+const DOCS_SLUG_SEGMENT = /^[a-z0-9][a-z0-9._-]*$/
+/** Canonical uppercase file names a docs/ folder may carry. */
+const DOCS_UPPER_OK = new Set(['INDEX.md', 'README.md'])
+
+/**
+ * Report naming problems under `docs/` without failing a handoff: the envelope
+ * decides ownership, while these rules decide whether the deliverable can be
+ * found again (`001-<slug>` series, design id, `NN-<slug>` paper sections,
+ * `fig-<slug>` figures). Returned as warnings so pre-0.4 projects still pass.
+ *
+ * @param {string[]} files - repository-relative changed paths.
+ * @param {string[]} [designIds] - ids that have a record under .research/designs/.
+ * @returns {string[]} one line per problem.
+ */
+export function docsNamingIssues(files, designIds = []) {
+  const ids = new Set(designIds.filter((id) => typeof id === 'string'))
+  const issues = []
+  const seen = new Set()
+  for (const file of Array.isArray(files) ? files : []) {
+    const rel = normalizeRepoPath(file)
+    if (!rel.startsWith('docs/') || seen.has(rel)) continue
+    seen.add(rel)
+    const parts = rel.slice('docs/'.length).split('/')
+    const loose = parts.filter((part) => !DOCS_SLUG_SEGMENT.test(part) && !DOCS_UPPER_OK.has(part))
+    if (loose.length > 0) {
+      issues.push(`${rel}: each path segment is a lowercase ASCII slug, got ${loose.map((part) => `"${part}"`).join(', ')}`)
+      continue
+    }
+    const [area, second, ...rest] = parts
+    if (area === 'reports') {
+      if (second === undefined) continue
+      if (second === 'INDEX.md' && rest.length === 0) continue
+      if (!DOCS_REPORT_DIR.test(second)) {
+        issues.push(`${rel}: a report series numbers its folders 001-<slug> (three digits, append-only, never renumbered)`)
+      }
+      continue
+    }
+    if (area === 'design') {
+      if (second === undefined) continue
+      if (rest.length > 0) {
+        issues.push(`${rel}: a design document is one file directly under docs/design/, not a subdirectory`)
+        continue
+      }
+      const base = second.endsWith('.md') ? second.slice(0, -3) : second
+      if (!second.endsWith('.md')) {
+        issues.push(`${rel}: the design document is markdown named after its design id (docs/design/<design-id>.md)`)
+      } else if (ids.size > 0 && !ids.has(base)) {
+        issues.push(`${rel}: no design record "${base}" under .research/designs/ — create it with research_design, or name the file after an existing design id`)
+      }
+      continue
+    }
+    if (area === 'paper' && second !== undefined) {
+      if (!DOCS_PAPER_FILE.test(second)) {
+        issues.push(`${rel}: the paper entry is main.tex and its sections are NN-<slug>.tex (two digits), with exports sharing the stem`)
+      }
+      continue
+    }
+    if (area === 'figures' && second !== undefined && !DOCS_FIGURE_FILE.test(second)) {
+      issues.push(`${rel}: a shared figure is named fig-<slug>.<ext> (pdf, svg, png, jpg, eps or webp)`)
+    }
+  }
+  return issues
+}
+
 function normalizeRepoPath(file) {
   return String(file).replace(/\\/g, '/').replace(/^\.\//, '')
 }
@@ -316,6 +390,9 @@ function renderScope(value) {
   for (const file of Array.isArray(value?.violations) ? value.violations : []) {
     lines.push(`- outside envelope: ${file} — move it to its owning role, or record an approved exception on the work item before the handoff`)
   }
+  const naming = Array.isArray(value?.naming) ? value.naming : []
+  for (const issue of naming) lines.push(`- naming: ${issue}`)
+  if (naming.length > 0) lines.push('Naming warnings do not fail the envelope; rename before the deliverable reaches the user.')
   if (value?.ok === true) lines.push('Every changed file is inside the envelope.')
   return [{ type: 'text', text: lines.join(NL) }]
 }
@@ -2180,7 +2257,7 @@ export function apply(ctx) {
   const disposeScope = ctx.tools.register({
     name: 'research_scope_check',
     description:
-      'Check the files a teammate changed against that role\'s write envelope before a work item handoff. Pass paths, or a base commit (with an optional head) to read `git diff --name-only base..head`. Returns PASS or FAIL with every file outside the envelope; a violation is fixed by moving the change to its owning role. Tool-written state under .research/worklog/, .research/decisions.jsonl, .research/evidence.jsonl and the migration report is ignored, so ledger bookkeeping does not fail a handoff. The envelope table is the default; a role-owned path under .research/ (docs/, designs/, literature.json, architecture/) is checked normally.',
+      'Check the files a teammate changed against that role\'s write envelope before a work item handoff. Pass paths, or a base commit (with an optional head) to read `git diff --name-only base..head`. Returns PASS or FAIL with every file outside the envelope; a violation is fixed by moving the change to its owning role. Tool-written state under .research/worklog/, .research/decisions.jsonl, .research/evidence.jsonl and the migration report is ignored, so ledger bookkeeping does not fail a handoff. The envelope table is the default; a role-owned path under .research/ (docs/, designs/, literature.json, architecture/) is checked normally. A `naming` list adds docs/ warnings without failing the check: a report folder is 001-<slug> (three digits, append-only), a design file is named after its design id, paper files are main.tex or NN-<slug>.tex, a shared figure is fig-<slug>.<ext>, and every segment is a lowercase ASCII slug.',
     parameters: {
       type: 'object',
       properties: {
@@ -2235,7 +2312,16 @@ export function apply(ctx) {
       } else {
         return { error: 'Pass paths, or base (with an optional head) to read a git diff.' }
       }
-      return { cwd, ...checkScope(role, files) }
+      const scope = checkScope(role, files)
+      if (scope.error !== undefined) return { cwd, ...scope }
+      const designIds = []
+      try {
+        const dir = path.join(cwd, '.research', 'designs')
+        for (const name of fs.readdirSync(dir)) {
+          if (name.endsWith('.json')) designIds.push(name.slice(0, -5))
+        }
+      } catch {}
+      return { cwd, ...scope, naming: docsNamingIssues(files, designIds) }
     }
   })
 
@@ -2805,7 +2891,7 @@ export function apply(ctx) {
 
   const disposeDesign = ctx.tools.register({
     name: 'research_design',
-    description: 'Create, update or list the machine fields of a design document: question, hypotheses, metrics, budget, status and doc path (defaults to docs/design/<id>.md, created with a "## Question" heading when missing). The prose stays in that one markdown document: revise it in place instead of writing a copy under another name.',
+    description: 'Create, update or list the machine fields of a design document: question, hypotheses, metrics, budget, status and doc path (defaults to docs/design/<id>.md, created with a "## Question" heading when missing). The prose stays in that one markdown document, named after its design id: revise it in place instead of writing a copy under another name.',
     parameters: {
       type: 'object',
       properties: {

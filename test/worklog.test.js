@@ -178,6 +178,79 @@ test('an item does not enter review while its steps are open', (t) => {
   assert.equal(ok.item.status, 'in_review')
 })
 
+test('adding an open step returns a gate in review to in progress', (t) => {
+  const dir = project(t)
+  upsertItem(dir, { id: 't-review', title: 'Gate in review', kind: 'gated', status: 'in_progress' })
+  upsertItem(dir, { id: 't-review', status: 'in_review', evidence: ['reports/review.md'] })
+
+  const added = upsertItem(dir, { id: 's-followup', title: 'Follow-up', kind: 'internal', parent: 't-review' })
+  assert.equal(added.error, undefined)
+  assert.equal(added.item.status, 'todo')
+  assert.equal(added.reopened.id, 't-review')
+  assert.equal(added.reopened.status, 'in_progress')
+
+  const parent = readItem(dir, 't-review')
+  assert.equal(parent.status, 'in_progress')
+  assert.equal(parent.history.at(-1).from, 'in_review')
+  assert.equal(parent.history.at(-1).to, 'in_progress')
+  // The review now waits for the new step, so the old evidence cannot close it.
+  assert.match(upsertItem(dir, { id: 't-review', status: 'in_review' }).error, /still has 1 open step/)
+})
+
+test('moving an open step into a gate in review returns that gate to in progress', (t) => {
+  const dir = project(t)
+  upsertItem(dir, { id: 't-source', title: 'Source gate', kind: 'gated', status: 'in_progress' })
+  upsertItem(dir, { id: 's-move', title: 'Moved step', kind: 'internal', parent: 't-source', status: 'in_progress' })
+  upsertItem(dir, { id: 't-target', title: 'Target gate', kind: 'gated', status: 'in_progress' })
+  upsertItem(dir, { id: 't-target', status: 'in_review', evidence: ['reports/target.md'] })
+
+  const moved = upsertItem(dir, { id: 's-move', parent: 't-target' })
+  assert.equal(moved.error, undefined)
+  assert.equal(moved.item.parent, 't-target')
+  assert.equal(moved.reopened.id, 't-target')
+  assert.equal(readItem(dir, 't-target').status, 'in_progress')
+  assert.equal(readItem(dir, 't-source').status, 'in_progress')
+})
+
+test('a closed item refuses new open steps', (t) => {
+  const dir = project(t)
+  upsertItem(dir, { id: 't-done', title: 'Accepted gate', kind: 'gated', status: 'in_progress' })
+  upsertItem(dir, { id: 't-done', status: 'in_review', evidence: ['reports/done.md'] })
+  const accepted = decideItem(dir, { id: 't-done', decision: 'accept' })
+  assert.equal(accepted.item.status, 'done')
+  assert.match(
+    upsertItem(dir, { id: 's-after-done', title: 'Late step', kind: 'internal', parent: 't-done' }).error,
+    /"t-done" is done; a closed work item cannot take an open step/
+  )
+
+  upsertItem(dir, { id: 't-canceled', title: 'Canceled gate', kind: 'gated' })
+  upsertItem(dir, { id: 't-canceled', status: 'canceled' })
+  assert.match(
+    upsertItem(dir, { id: 's-after-cancel', title: 'Late step', kind: 'internal', parent: 't-canceled' }).error,
+    /"t-canceled" is canceled; a closed work item cannot take an open step/
+  )
+})
+
+test('the panel refuses to accept an item with an open step', (t) => {
+  const dir = project(t)
+  const items = path.join(dir, '.research', 'worklog', 'items')
+  fs.mkdirSync(items, { recursive: true })
+  fs.writeFileSync(
+    path.join(items, 't-legacy.json'),
+    JSON.stringify({ id: 't-legacy', title: 'Legacy review', kind: 'gated', status: 'in_review' }),
+    'utf8'
+  )
+  fs.writeFileSync(
+    path.join(items, 's-legacy.json'),
+    JSON.stringify({ id: 's-legacy', title: 'Legacy step', kind: 'internal', parent: 't-legacy', status: 'todo' }),
+    'utf8'
+  )
+  const refused = decideItem(dir, { id: 't-legacy', decision: 'accept' })
+  assert.match(refused.error, /still has 1 open step/)
+  const returned = decideItem(dir, { id: 't-legacy', decision: 'return' })
+  assert.equal(returned.item.status, 'in_progress')
+})
+
 test('a step inside an item is accepted with its parent, not on its own', (t) => {
   const dir = project(t)
   upsertItem(dir, { id: 't-parent', title: 'Parent', status: 'in_progress' })

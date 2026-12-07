@@ -191,6 +191,13 @@ export function listItems(root) {
   return items
 }
 
+/** Steps that still keep a gated item from being reviewable. */
+function openStepsOf(root, id) {
+  return listItems(root).filter(
+    (entry) => entry.parent === id && entry.status !== 'done' && entry.status !== 'canceled'
+  )
+}
+
 function normalizeItem(input) {
   const status = ITEM_STATUSES.includes(input.status) ? input.status : 'todo'
   const kind = ITEM_KINDS.includes(input.kind) ? input.kind : 'internal'
@@ -338,8 +345,9 @@ export function upsertItem(root, input = {}) {
         `an internal step needs a gated parent: pass parent=<gated item id>, or create it with kind=gated for a standalone deliverable`
     }
   }
+  let parentItem
   if (parent !== '') {
-    const parentItem = readItem(root, parent)
+    parentItem = readItem(root, parent)
     if (parentItem === undefined) {
       return { error: `no work item "${parent}" to serve as the gated parent of "${id}"` }
     }
@@ -348,6 +356,12 @@ export function upsertItem(root, input = {}) {
     }
     if (parentItem.parent !== '') {
       return { error: `"${parent}" is itself a step; a work item hierarchy is at most one level` }
+    }
+  }
+  const openStatus = status !== 'done' && status !== 'canceled'
+  if (parentItem !== undefined && openStatus && (parentItem.status === 'done' || parentItem.status === 'canceled')) {
+    return {
+      error: `"${parent}" is ${parentItem.status}; a closed work item cannot take an open step — create a new gated item for this follow-up`
     }
   }
   if (previous !== undefined && previous.kind === 'gated' && guardKind !== 'gated') {
@@ -383,9 +397,7 @@ export function upsertItem(root, input = {}) {
       return { error: 'blocked needs a reason: pass blocked with what the item is waiting for' }
     }
     if (status === 'in_review') {
-      const steps = listItems(root).filter(
-        (entry) => entry.parent === id && entry.status !== 'done' && entry.status !== 'canceled'
-      )
+      const steps = openStepsOf(root, id)
       if (steps.length > 0) {
         const listed = steps.slice(0, 5).map((entry) => `${entry.id} (${entry.status})`).join(', ')
         const rest = steps.length > 5 ? `, +${steps.length - 5} more` : ''
@@ -414,8 +426,26 @@ export function upsertItem(root, input = {}) {
     checklist: input.checklist ?? previous?.checklist ?? []
   })
   if (item.title === '') return { error: 'title is required when creating an item' }
+  // A step added to an item already in review voids that review: the user would
+  // otherwise accept a gate that does not cover the new step. Return the parent
+  // to in_progress first so the panel never shows an open step under a gate in
+  // review. The child can only be written after the parent write succeeds.
+  let reopened
+  if (parentItem !== undefined && openStatus && parentItem.status === 'in_review') {
+    reopened = upsertItem(root, {
+      ...parentItem,
+      id: parent,
+      status: 'in_progress',
+      by: short(input.by ?? input.owner ?? 'worklog', 40)
+    })
+    if (reopened.error !== undefined) return { error: reopened.error }
+  }
   writeJson(path.join(dirs.items, `${id}.json`), item)
-  return { item, created: previous === undefined }
+  return {
+    item,
+    created: previous === undefined,
+    ...(reopened === undefined ? {} : { reopened: reopened.item })
+  }
 }
 
 export function claimItem(root, input = {}) {
@@ -500,6 +530,16 @@ export function decideItem(root, input = {}) {
   const decision = input.decision
   if (decision !== 'accept' && decision !== 'return') {
     return { error: 'decision must be "accept" or "return"' }
+  }
+  if (decision === 'accept') {
+    const steps = openStepsOf(root, id)
+    if (steps.length > 0) {
+      const listed = steps.slice(0, 5).map((entry) => `${entry.id} (${entry.status})`).join(', ')
+      const rest = steps.length > 5 ? `, +${steps.length - 5} more` : ''
+      return {
+        error: `"${id}" still has ${steps.length} open step${steps.length === 1 ? '' : 's'}: ${listed}${rest}; finish them or return it to in_progress instead of accepting it`
+      }
+    }
   }
   return upsertItem(root, {
     ...previous,

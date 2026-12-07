@@ -204,6 +204,8 @@ Work that may span sessions is stored as JSON under `.research/worklog/`: `plan.
 
 게이트에서 담당자는 증거가 있는 체크리스트, 실행 요약, 커밋 범위, 다음 행동을 작업 항목 파일에 쓰고, 변경된 경로에 `research_scope_check`를 실행한 뒤 상태를 `in_review`로 바꿉니다. reviewer는 증거와 함께 PASS/FAIL을 씁니다. Lead는 게이트에 도달했을 때나 사용자가 판단해야 할 때만 카드 id, 상태, 증거를 보고합니다. `done`은 사용자의 승인만 설정할 수 있습니다. `blocked`는 계속할 수 없음, `canceled`는 더 진행하지 않음입니다.
 
+`docs/` 디렉터리는 사용자가 읽는 산출물이므로 하나의 이름 규칙을 따릅니다. 산출물은 정본 파일 하나만 둡니다. 같은 이름의 다른 형식은 같은 어간을 쓰고(`report.md`와 `report.docx`), 개정은 파일을 교체할 뿐 `final`이나 `v2`를 붙이지 않습니다. 보고서 시리즈는 `001-<slug>` 번호 폴더(세 자리, 추가만, 재번호 없음, 건너뜀 허용)에 두고 번호·제목·날짜·작업 항목 id를 `docs/reports/INDEX.md`에 기록합니다. 그림은 해당 문서 폴더에 두고 `docs/figures/`에는 공용 그림만 둡니다. 파일 이름은 ASCII, 본문은 사용자의 언어를 씁니다. 만든 경로는 모두 작업 항목의 `deliverables`에 등록합니다.
+
 ```text
 User goal
 Lead:  research_project -> research_state

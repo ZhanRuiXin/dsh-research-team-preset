@@ -134,3 +134,15 @@ test('the role section injects the research Lead but not a creation-mode root', 
   assert.match(reviewerBrief, /## Final independent review/)
   clearRoles()
 })
+
+test('the shared prompt carries the delivery naming rule', () => {
+  const core = prompt.corePrompt()
+  assert.match(core, /## Deliverables/)
+  assert.match(core, /`001-<slug>`/)
+  assert.match(core, /docs\/reports\/INDEX\.md/)
+  assert.match(core, /one canonical file per deliverable/i)
+  assert.match(core, /deliverables/i)
+  const lead = readFileSync(new URL('../prompt/roles/lead.md', import.meta.url), 'utf8')
+  assert.match(lead, /note, progress, update, claim, gate, plan, decision-mode/)
+  assert.match(lead, /research_migrate/)
+})

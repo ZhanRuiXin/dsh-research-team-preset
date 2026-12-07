@@ -94,3 +94,26 @@ test('the sidebar row mounts the in-bundle panel by its package name', () => {
   assert.match(patch, /name: 'dsh-research-team-panel'/)
   assert.ok(!/name: '\.\/panel\/index\.js'/.test(patch), 'the row must keep mounting by package name')
 })
+
+test('every README states the docs naming rule and keeps its heading skeleton', () => {
+  // The naming rule is policy, so the twelve translated READMEs must carry it
+  // too, not only the English root file; a paragraph that drifts out of one
+  // language is a reader-visible gap.
+  const english = read('README.md')
+  const translated = fs
+    .readdirSync(path.join(root, 'docs'))
+    .filter((name) => /^README\..+\.md$/.test(name))
+    .map((name) => `docs/${name}`)
+  assert.equal(translated.length, 11, 'the bundle ships eleven translated READMEs')
+  for (const file of ['README.md', ...translated]) {
+    const readme = read(file)
+    assert.match(readme, /`001-<slug>`/, `${file}: the report numbering rule is missing`)
+    assert.match(readme, /`docs\/reports\/INDEX\.md`/, `${file}: the report index is missing`)
+    assert.match(readme, /`deliverables`/, `${file}: deliverables registration is missing`)
+    const h2 = readme.match(/^## /gm)?.length ?? 0
+    const h3 = readme.match(/^### /gm)?.length ?? 0
+    assert.equal(h2, 23, `${file}: expected 23 level-two headings`)
+    assert.equal(h3, 13, `${file}: expected 13 level-three headings`)
+  }
+  assert.match(english, /one canonical file/, 'the English README states the canonical-file rule')
+})

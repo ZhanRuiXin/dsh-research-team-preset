@@ -200,10 +200,12 @@ builder 實作該設計，runner 執行該設計，reviewer 在提案關卡檢�
 ## 工作日誌與協作
 
 
-狀態轉移遵循固定表（`todo → in_progress → in_review → done`），`blocked` 與 `canceled` 是旁路狀態；`blocked` 必須寫明原因，進入 `in_review` 至少要有一條證據，每次轉移都記錄在該項的歷史裡。
+狀態轉移遵循固定表（`todo → in_progress → in_review → done`），`blocked` 與 `canceled` 是旁路狀態；對 `in_review` 的項目新增未完成子步驟會把它退回 `in_progress`，`done` 或 `canceled` 的項目拒絕新增未完成子步驟，因此審查始終涵蓋其子步驟；`blocked` 必須寫明原因，進入 `in_review` 至少要有一條證據，每次轉移都記錄在該項的歷史裡。
 
 
 到達關卡時，負責人在工作項檔寫入帶證據的清單、執行摘要、提交範圍與下一步，對改動路徑執行 `research_scope_check`，再把狀態設為 `in_review`。reviewer 寫入帶證據的 PASS/FAIL 結論；Lead 只在到達關卡或需要使用者行動時回報卡片 id、狀態與證據。`done` 對需要驗收的工作項只屬於使用者的驗收動作，內部步驏由負責人自行關閉；`blocked` 表示無法繼續，`canceled` 表示不再繼續。
+
+`docs/` 目錄是給使用者看的產物，遵循同一套命名規則。一份交付物只保留一個正本：同一名稱的不同格式共用一個詞幹（`report.md` 與 `report.docx`），修訂直接取代檔案，不加 `final`、`v2` 之類的後綴。報告系列按 `001-<slug>` 編號建目錄——三位補零、只增不改、不重新編號、允許跳號——並在 `docs/reports/INDEX.md` 記錄編號、標題、日期與工作項 id。圖放在所屬文件的目錄裡，`docs/figures/` 只放共用圖；檔名用 ASCII，正文用使用者的語言。每個產生的路徑都登記到該工作項的 `deliverables`。
 
 ```text
 User goal

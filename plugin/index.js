@@ -97,10 +97,6 @@ const PLAN_TEMPLATE = (objective) => `# PLAN
 - next: TODO
 `
 
-const INDEX_TEMPLATE = `| id | title | owner | status | updated | next |
-| --- | --- | --- | --- | --- | --- |
-`
-
 const GITIGNORE_TEMPLATE = `tmp/
 *.log
 __pycache__/
@@ -110,8 +106,8 @@ __pycache__/
 
 /** The coordination ledger: worklog files are the record (see `## Coordination ledger`). */
 const WORKLOG_PROTOCOL_EN = `The team records its work in the project worklog. Its machine state is JSON under .research/worklog/: plan.json (objective, milestones, next) and one items/<id>.json per work item (id, title, owner, status, kind, next, blocked, evidence, checklist, architectures). .research/worklog/PROGRESS.md is the team's append-only progress log: add one English line with research_worklog op=note and read its tail through research_state. Read and write the ledger with the tools, never by editing its files.
-docs/ holds user-facing deliverables only. Do not put internal work items, evidence tables, or process notes there: .research/ is the team's internal root, and topology/data/logs stay in the role directories (src/, data/, runs/, logs/, checkpoints/).
-An internal step must name an existing gated item as its parent, and a gated item cannot have a parent, so the hierarchy is at most one level; claiming the step also starts its still-todo parent, an item enters in_review only when every step that names it as parent is done or canceled, and an internal item with no valid gated parent is refused until repaired by adding one or converting it to gated. Status moves follow one table: todo -> in_progress -> in_review -> done; blocked and canceled are side states. blocked needs its reason, canceled may carry one, a gate needs at least one evidence entry or a noted checklist item, and every move is kept in the item history.
+docs/ holds user-facing deliverables only. Do not put internal work items, evidence tables, or process notes there: .research/ is the team's internal root, and topology/data/logs stay in the role directories (src/, data/, runs/, logs/, checkpoints/). A report series numbers its folders 001-<slug> (three digits, append-only, never renumbered or reused, gaps allowed) and keeps docs/reports/INDEX.md with number, title, date and item id; figures live in the folder of the document they belong to, and docs/figures/ is only for a figure several documents share. One canonical file per deliverable: two formats share the directory and stem, three or more (or any render script) share one artifact folder, exports are never hand-edited, and a revision replaces the file instead of adding final or v2. Names are ASCII slugs; the prose inside follows the user's language. Record every created path in the item's deliverables.
+An internal step must name an existing gated item as its parent, and a gated item cannot have a parent, so the hierarchy is at most one level; claiming the step also starts its still-todo parent, adding an open step to an item in in_review returns that item to in_progress while a done or canceled item refuses new open steps, an item enters in_review only when every step that names it as parent is done or canceled, and an internal item with no valid gated parent is refused until repaired by adding one or converting it to gated. Status moves follow one table: todo -> in_progress -> in_review -> done; blocked and canceled are side states. blocked needs its reason, canceled may carry one, a gate needs at least one evidence entry or a noted checklist item, and every move is kept in the item history.
 Discipline:
 1. Read before acting: call research_state (or research_worklog op=list) before starting, then read the one item you are taking. Do not scan every file in the worklog.
 2. Claim before working: call research_worklog op=claim with your role. If another owner holds the item, stop and report; never take it over.
@@ -1574,6 +1570,12 @@ function renderWorklog(value) {
       `updated: ${item.updated || '—'}`,
       `next: ${item.next || '—'}`
     ]
+    if (value.reopened !== undefined) {
+      lines.push(
+        '',
+        `Returned ${value.reopened.id} to ${value.reopened.status}: a new open step means the review no longer covers it.`
+      )
+    }
     if (item.blocked !== '') lines.push(`blocked: ${item.blocked}`)
     if (item.summary !== '') lines.push('', 'Summary:', item.summary)
     if (item.checklist.length > 0) {
@@ -2587,7 +2589,7 @@ export function apply(ctx) {
   const disposeWorklog = ctx.tools.register({
     name: 'research_worklog',
     description:
-      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json, one items/<id>.json per item, and PROGRESS.md, an append-only English progress log); this is the only copy, there is no generated markdown mirror, so edit nothing by hand. ops: init (create the store; a legacy worklog/ at the root is reported, and research_migrate imports it), list, get (one item with its history), note (append one progress line: pass note, plus optional id and by; never rewrite earlier lines), progress (read the newest lines, default 20), update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar; architectures: an array of architecture-card ids shown under 关联 on the expanded item, and clicking one opens that card), claim (take an item as owner and set in_progress; only the owner named on the item may claim it, and the Lead can claim only owner=lead items; claiming a step also starts its still-todo parent), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. Every kind=internal item must pass parent with the id of an existing kind=gated top-level item; a gated item cannot take a parent, and the hierarchy is at most one level. An existing internal item with no valid gated parent is refused until updated with one or converted to gated; the panel shows that step inside the item. The project decision mode (op=decision-mode) either leaves blockers to the user (human) or sends every new blocker to the advisor (advisor): in advisor mode a move into blocked is refused, so message the advisor with the question and its options, record the answer with research_decision, and set the agreed next step instead.',
+      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json, one items/<id>.json per item, and PROGRESS.md, an append-only English progress log); this is the only copy, there is no generated markdown mirror, so edit nothing by hand. ops: init (create the store; a legacy worklog/ at the root is reported, and research_migrate imports it), list, get (one item with its history), note (append one progress line: pass note, plus optional id and by; never rewrite earlier lines), progress (read the newest lines, default 20), update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar; architectures: an array of architecture-card ids shown under 关联 on the expanded item, and clicking one opens that card), claim (take an item as owner and set in_progress; only the owner named on the item may claim it, and the Lead can claim only owner=lead items; claiming a step also starts its still-todo parent; adding an open step to an item in in_review returns that item to in_progress), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. A done or canceled item refuses new open steps, so a review always covers its steps. Every kind=internal item must pass parent with the id of an existing kind=gated top-level item; a gated item cannot take a parent, and the hierarchy is at most one level. An existing internal item with no valid gated parent is refused until updated with one or converted to gated; the panel shows that step inside the item. The project decision mode (op=decision-mode) either leaves blockers to the user (human) or sends every new blocker to the advisor (advisor): in advisor mode a move into blocked is refused, so message the advisor with the question and its options, record the answer with research_decision, and set the agreed next step instead.',
     parameters: {
       type: 'object',
       properties: {
@@ -2622,7 +2624,7 @@ export function apply(ctx) {
         },
         deliverables: {
           type: 'array',
-          description: 'Files the user can open from the panel: path is relative to the project root, or url is an http(s) link.',
+          description: 'Files the user can open from the panel: path is relative to the project root, or url is an http(s) link. Follow the docs naming rule: a report series numbers its folders 001-<slug> (append-only, never renumbered) with docs/reports/INDEX.md, formats share one stem, a revision replaces its file instead of adding final/v2, and names are ASCII.',
           items: {
             type: 'object',
             properties: { label: { type: 'string' }, path: { type: 'string' }, url: { type: 'string' } }
@@ -2803,7 +2805,7 @@ export function apply(ctx) {
 
   const disposeDesign = ctx.tools.register({
     name: 'research_design',
-    description: 'Create, update or list the machine fields of a design document: question, hypotheses, metrics, budget, status and doc path (defaults to docs/design/<id>.md, created with a "## Question" heading when missing). The prose stays in the markdown document.',
+    description: 'Create, update or list the machine fields of a design document: question, hypotheses, metrics, budget, status and doc path (defaults to docs/design/<id>.md, created with a "## Question" heading when missing). The prose stays in that one markdown document: revise it in place instead of writing a copy under another name.',
     parameters: {
       type: 'object',
       properties: {

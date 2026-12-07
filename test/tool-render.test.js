@@ -162,3 +162,19 @@ test('research_migrate scan and plan render blocks and write nothing', async () 
     fs.rmSync(cwd, { recursive: true, force: true })
   }
 })
+
+test('the worklog and design descriptions carry the docs naming rule', () => {
+  const tools = []
+  apply(fakeContext(tools))
+  const worklog = tools.find((definition) => definition.name === 'research_worklog')
+  const design = tools.find((definition) => definition.name === 'research_design')
+  assert.ok(worklog && design, 'research_worklog and research_design are registered')
+  const deliverables = worklog.parameters.properties.deliverables.description
+  // The panel button opens whatever path the item records, so the rule has to
+  // reach the model at the moment it writes the path, not only in the prompt.
+  assert.match(deliverables, /001-<slug>/)
+  assert.match(deliverables, /docs\/reports\/INDEX\.md/)
+  assert.match(deliverables, /never renumbered/)
+  assert.match(deliverables, /ASCII/)
+  assert.match(design.description, /revise it in place/)
+})

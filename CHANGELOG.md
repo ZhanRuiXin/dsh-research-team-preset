@@ -2,6 +2,12 @@
 
 All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.4.0.
 
+## Unreleased
+
+- Keep a gate and its steps consistent in both directions. Adding an open internal step to an item in `in_review` now returns that item to `in_progress` before the step is written, so a gate never shows `in_review` beside a `todo` or `in_progress` step; the write result reports the returned item. A `done` or `canceled` item refuses new open steps and asks for a new gated item instead, and accepting a gate is refused while any step is still open, which repairs projects whose JSON already holds the contradiction.
+- Write down the `docs/` naming rule instead of leaving it implicit: a deliverable keeps one canonical file, formats share the stem, a revision replaces the file rather than adding `final` or `v2`, and names are ASCII while the prose follows the user's language. A report series numbers its folders `001-<slug>` (three digits, append-only, never renumbered, gaps allowed) and lists number, title, date and item id in `docs/reports/INDEX.md`; figures sit with their document and `docs/figures/` holds only shared ones. The rule is in the shared prompt's `## Deliverables` section, in the `research_worklog` deliverables parameter and the `research_design` description, in the lead/writer/data/designer briefs, and in all twelve READMEs.
+- Fix the Lead brief's tool list, which still named the pre-0.4 `research_worklog` ops and omitted `note`, `progress`, `decision-mode` and `research_migrate`.
+
 ## 0.4.0 — 2026-12-08
 
 - Split the two audiences: `docs/` now holds user-facing deliverables only (`docs/design/`, `docs/paper/`, `docs/figures/`, and `docs/reports/` for reports the user should read), while every internal record lives under `.research/`. The old top-level `paper/`, `figures/` and `reports/` paths remain accepted for existing projects.

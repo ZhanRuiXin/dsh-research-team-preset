@@ -24,6 +24,7 @@ test('the persona is the shared core with no role duties baked in', () => {
   assert.match(core, /candidate research ideas/)
   assert.match(core, /fresh scoped subagent with a review packet/)
   assert.match(core, /delegation-depth refusal falls back/)
+  assert.match(core, /never launch desktop Word, Excel or PowerPoint/)
   assert.ok(core.length > 15000 && core.length < 21000, `core is ${core.length} chars; the shared prompt budget is 21,000`)
   assert.doesNotMatch(core, /todo_write|TodoWrite|todo list/i)
 })

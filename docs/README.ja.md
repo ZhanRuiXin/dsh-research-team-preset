@@ -105,7 +105,7 @@ research_workspace_init        # seed .research/worklog/ JSON, no views
 
 チーム協働が有効なとき、ホストは独自の Agent Teams ポリシーも注入し、`team_task_*` を共有タスクボードと呼ぶ。記録はここに残す: チームタスクは恒久的な記録を要さない内部割り当てだけに使い、ゲート・証拠・決定・実行マニフェスト・ユーザー承認は `.research/worklog/` と `runs/` に置く。完了したチームタスクが worklog のゲートの代わりになることはない。
 
-作業項目には成果物ファイルを添付できる。パネルはファイルごとにボタンを表示し、クリックすると右サイドバーで開く。`research_worklog` op=update の `deliverables: [{ label, path }]` で登録し、`path` はプロジェクトルートからの相対パス（http(s) リンクは `url`）。
+作業項目には成果物ファイルを添付できる。パネルはファイルごとにボタンを表示し、クリックすると右サイドバーで開く。`research_worklog` op=update の `deliverables: [{ label, path }]` で登録し、`path` はプロジェクトルートからの相対パス（http(s) リンクは `url`）。テキスト、ソースコード、Markdown、HTML、CSV、画像、PDF、Office ファイルは右サイドバーのプレビュータブで開き、アーカイブ、メディアファイル、バイナリの実験生成物はそこで表示できないため OS の既定アプリで開く。
 
 ```text
 User: "Survey the literature on X, implement the baseline, and draft the method section."
@@ -152,13 +152,13 @@ Lead は実験設計を書きません。設計が中心となる作業では、
 
 builder がその設計を実装し、runner がそれを実行し、reviewer は提案ゲートでその設計が問いに答えられるかを、結果ゲートで実行が設計と一致したかを確認します。advisor は提案ゲートで独立した科学的見解を示します。Lead は設計ドキュメントが存在し、researcher と data の入力が揃っていることを確認してから、そのステップを承認または差し戻します。実装主導の作業では、builder が設計を起草し、advisor が一度レビューします。
 
-最終ゲートまたは高リスクのゲートでは、reviewer は独立した第二の確認として、新しいコンテキストを持つ読み取り専用の一度限りのスコープ付き subagent を起動できます。subagent は自己完結したレビューパケットを受け取り、その PASS/FAIL は助言であり、verdict は reviewer が記録します。これは teammate ではなく、チームパネルにも表示されません。`subagent` または委譲の深さが利用できない場合、reviewer は自身のレビューに戻ります。
+最終ゲートまたは高リスクのゲートでは、reviewer は独立した第二の確認として、新しいコンテキストを持ち書き込まない一度限りのスコープ付き subagent を起動できます。subagent は自己完結したレビューパケットを受け取り、その PASS/FAIL は助言であり、verdict は reviewer が記録します。これは teammate ではなく、チームパネルにも表示されません。`subagent` または委譲の深さが利用できない場合、reviewer は自身のレビューに戻ります。
 
 ## 書き込み範囲
 
 Each role writes only inside its own envelope. Advisor and reviewer write nothing; researcher owns `literature/`, `notes/`, `.research/docs/`; data owns `data/`, `manifests/`, download scripts under `scripts/`, `reports/`, and `docs/reports/` for user-facing reports; designer owns `docs/design/`, `.research/designs/`, `.research/architecture/`; builder owns `src/`, `configs/`, `tests/`; runner owns `runs/`, `logs/`, `checkpoints/`; writer owns `docs/paper/` and `docs/figures/` (old `paper/` and `figures/` remain accepted); the Lead has no file or command tools and records integration work through the ledger. Reading, searching and card comments stay open to everyone. `docs/` holds user-facing deliverables only; internal state lives under `.research/`.
 
-範囲は嗜好ではなく契約である。他ロールに属する変更は、誤ったメンバーが書くのではなく、その所有者に報告する。advisor と reviewer は読み取り専用で起動するため、レビューは何を変えるべきかを報告し、自分では変えない。範囲外への書き込みが本当に必要なチームメイトは、作業開始前に Lead の明示的な例外を得て、カードに記録する。 他のすべてのロールは Lead の sandbox 権限を継承する。ただしツールのゲートは例外で、専門ロールは Lead から取り除かれたファイルやコマンドのツールを保持する（専門作業を担うため）。
+範囲は嗜好ではなく契約である。他ロールに属する変更は、誤ったメンバーが書くのではなく、その所有者に報告する。advisor だけが読み取り専用で起動する（推論だけを行うため）。他のすべてのロールは reviewer を含めて Lead の sandbox 権限を継承する。それでもレビューは何も変えない。reviewer の書き込み範囲が空だからであり、何を変えるべきかを報告して自分では変えない。範囲外への書き込みが本当に必要なチームメイトは、作業開始前に Lead の明示的な例外を得て、カードに記録する。 ただしツールのゲートは例外で、専門ロールは Lead から取り除かれたファイルやコマンドのツールを保持する（専門作業を担うため）。
 
 カードを in_review に移す前に、所有者または Lead がロールと変更パス（または base と head のコミット）を指定して `research_scope_check` を実行する。違反は、変更を所有ロールへ移すか、Lead が承認した例外を記録することで解消し、カード進行中に範囲を広げない。プロジェクトは `AGENTS.md` やカードで範囲を狭めたり広げたりでき、そのステップではカードが優先され、後のセッションも同じ規則を読む。
 
@@ -184,7 +184,7 @@ Work that may span sessions is stored as JSON under `.research/worklog/`: `plan.
 
 *The Research sidebar with a neutral demo project: all nine roles, architecture cards grouped by category, work items including a completed one, three sample experiments and three synthetic reading-list entries.*
 
-このタブは、チームが今何をしていて、どこで止まり、次に何が来るかを示します：`.research/worklog/plan.json` の目標、`.research/worklog/items/` の進行中の作業項目（完了したものは「已完成」スイッチの背後）、ライフサイクルと承認状態を持つ実行（完了したものは同じスイッチの背後。`runs/` 配下で `manifest.json` を持つディレクトリだけが実行として数えられます）、プロジェクトが定義したグループごとのアーキテクチャカード、そして稼働中のチームです。作業項目や実行をクリックすると行が展開し、もう一度クリックすると折りたたまれます。`parent` で所属するゲート項目を指す内部ステップはその項目の中に入れ子になり、最上位の行と同じように展開・折りたたみでき、複数の行を同時に開け、実行されそうな順に並びます。文献セクションは、チームが `research_literature` で維持するプロジェクトの読書リストを表示します：エージェントが定義したカテゴリと、Zotero 項目キーごとのカード（展開すると markdown のメモ）です。 アーキテクチャ・作業項目・実験・文献の各セクションは見出しから折りたためます（開いているときは下向きの矢印、閉じているときは右向きの矢印）。折りたたみ状態はこのマシンに記憶され、開いた一覧はそれぞれ高くなったカードの中でスクロールします。 文献のカテゴリはそれぞれ独立して折りたたまれ、既定では閉じています。開いた状態もこのマシンに記憶されます。作業項目と実行の行には @ ボタンがあり、短い参照をチャット入力欄に挿入します。
+このタブは、チームが今何をしていて、どこで止まり、次に何が来るかを示します：`.research/worklog/plan.json` の目標、`.research/worklog/items/` の進行中の作業項目（完了したものは「已完成」スイッチの背後）、ライフサイクルと承認状態を持つ実行（完了したものは同じスイッチの背後。`runs/` 配下で `manifest.json` を持つディレクトリだけが実行として数えられます）、プロジェクトが定義したグループごとのアーキテクチャカード、そして稼働中のチームです。作業項目や実行をクリックすると行が展開し、もう一度クリックすると折りたたまれます。`parent` で所属するゲート項目を指す内部ステップはその項目の中に入れ子になり、最上位の行と同じように展開・折りたたみでき、複数の行を同時に開け、実行されそうな順に並びます。文献セクションは、チームが `research_literature` で維持するプロジェクトの読書リストを表示します：エージェントが定義したカテゴリと、Zotero 項目キーごとのカード（展開すると markdown のメモ）です。 アーキテクチャ・作業項目・実験・文献の各セクションは見出しから折りたためます（開いているときは下向きの矢印、閉じているときは右向きの矢印）。折りたたみ状態はこのマシンに記憶され、開いた一覧はそれぞれ高くなったカードの中でスクロールし、一覧が先頭または末尾の項目に達したあとは、ホイールでパネル全体がスクロールします。 文献のカテゴリはそれぞれ独立して折りたたまれ、既定では閉じています。開いた状態もこのマシンに記憶されます。作業項目と実行の行には @ ボタンがあり、短い参照をチャット入力欄に挿入します。
 
 アーキテクチャカードは `.research/architecture/` に JSON で保存されるノードとエッジの図で、1 枚につき 1 ファイルです。エージェントは `research_architecture` ツールで読み書きするため、図はスライドの中ではなく設計と同期したままになります。カードはパネル内で SVG として描画され、ノードの上をドラッグして範囲選択でき、選択したノードは会話に引用でき、残すべき内容はカードのメモとして保存され、エージェントは回答前にそれを読みます。`dsh-better-sidebar` がインストールされていればそれ経由で、なければネイティブの右サイドバーに登録されます。
 

@@ -105,7 +105,7 @@ research_workspace_init        # seed .research/worklog/ JSON, no views
 
 팀 협업이 켜져 있으면 호스트는 자체 Agent Teams 정책도 주입하며 거기서 `team_task_*` 를 공유 작업 보드라고 부른다. 기록은 여기에 남는다: 팀 작업은 지속적 기록이 필요 없는 내부 할당에만 쓰고, 게이트·증거·결정·실행 매니페스트·사용자 수용은 `.research/worklog/` 와 `runs/` 에 둔다. 완료된 팀 작업이 worklog 게이트를 대신하지는 않는다.
 
-작업 항목에는 산출물 파일을 붙일 수 있다. 패널은 파일마다 버튼을 보여 주고, 클릭하면 오른쪽 사이드바에서 열린다. `research_worklog` op=update 의 `deliverables: [{ label, path }]` 로 등록하며 `path` 는 프로젝트 루트 기준 상대 경로다(http(s) 링크는 `url`).
+작업 항목에는 산출물 파일을 붙일 수 있다. 패널은 파일마다 버튼을 보여 주고, 클릭하면 오른쪽 사이드바에서 열린다. `research_worklog` op=update 의 `deliverables: [{ label, path }]` 로 등록하며 `path` 는 프로젝트 루트 기준 상대 경로다(http(s) 링크는 `url`). 텍스트, 소스 코드, Markdown, HTML, CSV, 이미지, PDF, Office 파일은 오른쪽 사이드바의 미리보기 탭에서 열리고, 압축 파일·미디어 파일·바이너리 실험 산출물은 그곳에서 표시할 수 없으므로 OS 기본 앱으로 연다.
 
 ```text
 User: "Survey the literature on X, implement the baseline, and draft the method section."
@@ -152,13 +152,13 @@ Lead는 실험 설계를 직접 작성하지 않습니다. 설계 비중이 큰 
 
 builder는 설계를 구현하고 runner는 이를 실행하며, reviewer는 제안 게이트에서 설계가 질문에 답할 수 있는지, 결과 게이트에서 실행이 설계와 일치했는지 확인합니다. advisor는 제안 게이트에서 독립적인 과학적 검토 의견을 제시합니다. Lead는 설계 문서가 존재하고 researcher와 data의 입력이 마련되었는지 확인한 뒤 해당 단계를 승인하거나 반려합니다. 구현 주도 작업에서는 builder가 설계 초안을 작성하고 advisor가 이를 한 번 검토합니다.
 
-최종 또는 고위험 게이트에서 reviewer는 독립적인 두 번째 검토로, 새 컨텍스트의 읽기 전용 일회성 범위 지정 subagent를 시작할 수 있습니다. subagent는 자체 완결형 리뷰 패킷을 받고, 그 PASS/FAIL은 권고이며 verdict는 reviewer가 기록합니다. 이는 teammate가 아니며 팀 패널에 표시되지 않고, `subagent` 또는 위임 깊이를 사용할 수 없으면 reviewer는 자체 검토로 돌아갑니다.
+최종 또는 고위험 게이트에서 reviewer는 독립적인 두 번째 검토로, 새 컨텍스트에서 쓰지 않는 일회성 범위 지정 subagent를 시작할 수 있습니다. subagent는 자체 완결형 리뷰 패킷을 받고, 그 PASS/FAIL은 권고이며 verdict는 reviewer가 기록합니다. 이는 teammate가 아니며 팀 패널에 표시되지 않고, `subagent` 또는 위임 깊이를 사용할 수 없으면 reviewer는 자체 검토로 돌아갑니다.
 
 ## 쓰기 범위
 
 Each role writes only inside its own envelope. Advisor and reviewer write nothing; researcher owns `literature/`, `notes/`, `.research/docs/`; data owns `data/`, `manifests/`, download scripts under `scripts/`, `reports/`, and `docs/reports/` for user-facing reports; designer owns `docs/design/`, `.research/designs/`, `.research/architecture/`; builder owns `src/`, `configs/`, `tests/`; runner owns `runs/`, `logs/`, `checkpoints/`; writer owns `docs/paper/` and `docs/figures/` (old `paper/` and `figures/` remain accepted); the Lead has no file or command tools and records integration work through the ledger. Reading, searching and card comments stay open to everyone. `docs/` holds user-facing deliverables only; internal state lives under `.research/`.
 
-범위는 선호가 아니라 계약이다. 다른 역할에 속한 변경은 잘못된 구성원이 쓰는 대신 그 소유자에게 보고한다. advisor와 reviewer는 읽기 전용으로 시작하므로 리뷰는 무엇을 바꿔야 하는지 보고할 뿐 직접 바꾸지 않는다. 범위 밖 쓰기가 정말 필요한 팀원은 작업 시작 전에 Lead의 명시적 예외를 받아 카드에 기록한다. 다른 모든 역할은 Lead의 sandbox 권한을 상속한다. 다만 도구 게이트는 예외로, 전문 역할은 Lead에게서 회수된 파일과 명령 도구를 유지한다.
+범위는 선호가 아니라 계약이다. 다른 역할에 속한 변경은 잘못된 구성원이 쓰는 대신 그 소유자에게 보고한다. advisor만 읽기 전용으로 시작한다(추론만 하기 때문이다). 다른 모든 역할은 reviewer를 포함해 Lead의 sandbox 권한을 상속한다. 그래도 리뷰는 아무것도 바꾸지 않는다. reviewer의 쓰기 범위가 비어 있기 때문이며, 무엇을 바꿔야 하는지 보고할 뿐 직접 바꾸지 않는다. 범위 밖 쓰기가 정말 필요한 팀원은 작업 시작 전에 Lead의 명시적 예외를 받아 카드에 기록한다. 다만 도구 게이트는 예외로, 전문 역할은 Lead에게서 회수된 파일과 명령 도구를 유지한다.
 
 카드를 in_review로 옮기기 전에 소유자나 Lead가 역할과 변경 경로(또는 base와 head 커밋)를 지정해 `research_scope_check`를 실행한다. 위반은 변경을 소유 역할로 옮기거나 Lead가 승인한 예외를 기록해 해결하며, 카드 진행 중에 범위를 넓히지 않는다. 프로젝트는 `AGENTS.md`나 카드에서 범위를 좁히거나 넓힐 수 있고, 그 단계에서는 카드가 우선하며 이후 세션도 같은 규칙을 읽는다.
 
@@ -184,7 +184,7 @@ Lead가 실행을 승인하고, runner는 기록이 없으면 시작을 거부�
 
 *The Research sidebar with a neutral demo project: all nine roles, architecture cards grouped by category, work items including a completed one, three sample experiments and three synthetic reading-list entries.*
 
-이 탭은 팀이 지금 무엇을 하는지, 어디서 막혔는지, 다음이 무엇인지 보여 줍니다: `.research/worklog/plan.json`의 목표, `.research/worklog/items/`의 진행 중 작업 항목(완료된 항목은 「已完成」 토글 뒤), 생애 주기와 승인 상태가 있는 실행(완료된 실행은 같은 토글 뒤; `runs/` 아래 `manifest.json`이 있는 디렉터리만 실행으로 집계), 프로젝트가 정의한 그룹의 아키텍처 카드, 그리고 실행 중인 팀입니다. 작업 항목이나 실행을 클릭하면 행이 펼쳐지고 다시 클릭하면 접힙니다. `parent`로 자신이 따르는 게이트 항목을 지정한 내부 단계는 그 항목 안에 중첩되어 최상위 행처럼 펼치고 접을 수 있으며, 여러 행을 동시에 열 수 있고 실행될 가능성이 높은 순서로 정렬됩니다. 文献 섹션은 팀이 `research_literature`로 유지하는 프로젝트 읽기 목록을 보여 줍니다: 에이전트가 정의한 범주와 Zotero 항목 키마다 하나의 카드(펼치면 markdown 메모)입니다. 아키텍처, 작업 항목, 실험, 문헌 섹션은 제목에서 접었다 펼 수 있으며(펼침은 아래 화살표, 접힘은 오른쪽 화살표), 접힘 상태는 이 컴퓨터에 기억되고, 펼친 목록은 각자 더 높아진 카드 안에서 스크롤됩니다. 문헌 범주는 각각 따로 접히며 기본값은 접힘입니다. 펼친 상태도 이 컴퓨터에 기억됩니다. 작업 항목과 실행 행에는 짧은 참조를 채팅 입력창에 넣는 @ 버튼이 있습니다.
+이 탭은 팀이 지금 무엇을 하는지, 어디서 막혔는지, 다음이 무엇인지 보여 줍니다: `.research/worklog/plan.json`의 목표, `.research/worklog/items/`의 진행 중 작업 항목(완료된 항목은 「已完成」 토글 뒤), 생애 주기와 승인 상태가 있는 실행(완료된 실행은 같은 토글 뒤; `runs/` 아래 `manifest.json`이 있는 디렉터리만 실행으로 집계), 프로젝트가 정의한 그룹의 아키텍처 카드, 그리고 실행 중인 팀입니다. 작업 항목이나 실행을 클릭하면 행이 펼쳐지고 다시 클릭하면 접힙니다. `parent`로 자신이 따르는 게이트 항목을 지정한 내부 단계는 그 항목 안에 중첩되어 최상위 행처럼 펼치고 접을 수 있으며, 여러 행을 동시에 열 수 있고 실행될 가능성이 높은 순서로 정렬됩니다. 文献 섹션은 팀이 `research_literature`로 유지하는 프로젝트 읽기 목록을 보여 줍니다: 에이전트가 정의한 범주와 Zotero 항목 키마다 하나의 카드(펼치면 markdown 메모)입니다. 아키텍처, 작업 항목, 실험, 문헌 섹션은 제목에서 접었다 펼 수 있으며(펼침은 아래 화살표, 접힘은 오른쪽 화살표), 접힘 상태는 이 컴퓨터에 기억되고, 펼친 목록은 각자 더 높아진 카드 안에서 스크롤되며, 목록이 첫 항목이나 마지막 항목에 닿으면 휠로 패널 전체가 스크롤됩니다. 문헌 범주는 각각 따로 접히며 기본값은 접힘입니다. 펼친 상태도 이 컴퓨터에 기억됩니다. 작업 항목과 실행 행에는 짧은 참조를 채팅 입력창에 넣는 @ 버튼이 있습니다.
 
 Work that may span sessions is stored as JSON under `.research/worklog/`: `plan.json` for objective, milestones, next step and decisions, and one `items/<id>.json` per item. JSON is the only state; no `PLAN.md`, `INDEX.md` or card views are generated. `.research/worklog/PROGRESS.md` is the append-only English progress log, written with `research_worklog op=note` and read with `op=progress`; do not edit it by hand.
 

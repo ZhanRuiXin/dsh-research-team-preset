@@ -166,22 +166,54 @@ function isMode(value) {
   return value === 'read-only' || value === 'workspace-write' || value === 'danger-full-access'
 }
 
-/** Resolve the permission a spawn should enforce. */
+/**
+ * Resolve the permission a spawn should enforce. An explicit request wins, the
+ * advisor is always read-only, and every other role inherits the Lead. When
+ * that inherited mode cannot be read, the result is undefined: the spawn then
+ * records no mode at all, so the child keeps whatever the host's own delegation
+ * decided. Defaulting to `workspace-write` here would quietly take access away
+ * from a Lead that is running with more.
+ */
 function permissionFor(role, requested, inherited) {
   if (isMode(requested)) return requested
   if (role !== undefined && READ_ONLY_ROLES.has(role)) return 'read-only'
-  return isMode(inherited) ? inherited : 'workspace-write'
+  return isMode(inherited) ? inherited : undefined
+}
+
+/**
+ * The sandbox-policy service. It is deliberately not in this plugin's `inject`
+ * list: the team must keep working on a build that has no sandbox policy. An
+ * un-injected service cannot be read as `ctx.sandboxPolicy` — Cordis treats a
+ * bare property access on a service the fiber did not inject as an error, so
+ * the read would throw on every call and the `catch` in the callers below
+ * would turn it into "unknown mode", which used to mean a silent downgrade to
+ * `workspace-write`. `ctx.get` reads the store without that requirement.
+ */
+function sandboxPolicyOf(ctx) {
+  try {
+    if (ctx === null || ctx === undefined || typeof ctx.get !== 'function') return undefined
+    const service = ctx.get('sandboxPolicy', false)
+    if (service === null || service === undefined) return undefined
+    const kind = typeof service
+    return kind === 'object' || kind === 'function' ? service : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /**
  * The Lead's effective sandbox mode. A teammate that is not one of the
  * read-only roles inherits this, so a Lead running with full access is not
  * silently represented by a teammate that can only write the workspace.
+ * Returns undefined when the mode genuinely cannot be read; the caller then
+ * reports that instead of pretending the deployment default applies.
  */
 function leadModeOf(ctx, agent) {
   try {
+    const policy = sandboxPolicyOf(ctx)
+    if (policy === undefined) return undefined
     const session = agent === null || agent === undefined ? undefined : agent.session
-    const resolved = ctx.sandboxPolicy?.resolve?.({ session })
+    const resolved = typeof policy.resolve === 'function' ? policy.resolve({ session }) : undefined
     if (isMode(resolved)) return resolved
     const mode = resolved !== null && typeof resolved === 'object' ? resolved.mode : undefined
     return isMode(mode) ? mode : undefined
@@ -192,7 +224,7 @@ function leadModeOf(ctx, agent) {
 
 function defaultModeOf(ctx) {
   try {
-    const mode = ctx.sandboxPolicy?.defaultMode
+    const mode = sandboxPolicyOf(ctx)?.defaultMode
     return typeof mode === 'string' ? mode : undefined
   } catch {
     return undefined
@@ -201,7 +233,8 @@ function defaultModeOf(ctx) {
 
 function overrideModeOf(ctx, session) {
   try {
-    const mode = ctx.sandboxPolicy?.overrideOf?.(session)
+    const policy = sandboxPolicyOf(ctx)
+    const mode = typeof policy?.overrideOf === 'function' ? policy.overrideOf(session) : undefined
     return typeof mode === 'string' ? mode : undefined
   } catch {
     return undefined
@@ -256,6 +289,12 @@ async function applySandboxMode(ctx, sessionId, mode, signal) {
  * still refuses its file-writing tools, so the envelope holds either way.
  */
 async function applyPermission(ctx, sessionId, mode, signal, readOnlySessions) {
+  if (mode === undefined) {
+    return {
+      applied: false,
+      reason: 'the Lead sandbox mode could not be read, so the teammate keeps the mode the host assigned it'
+    }
+  }
   if (mode === 'read-only' && typeof sessionId === 'string') readOnlySessions.add(sessionId)
   const resolved = defaultModeOf(ctx)
   if (resolved !== undefined && resolved === mode) return { mode, applied: true, already: true }
@@ -432,6 +471,12 @@ function render(value) {
   if (typeof value.routeSource === 'string' && value.routeSource !== 'explicit') {
     parts.push(`route-source=${value.routeSource}`)
   }
+  const permission = value.permission
+  if (permission !== null && typeof permission === 'object') {
+    if (typeof permission.mode === 'string') parts.push(`sandbox=${permission.mode}`)
+    else parts.push('sandbox=inherited (the Lead mode could not be read)')
+    if (typeof permission.reason === 'string') parts.push(`note: ${permission.reason}`)
+  }
   if (value.warning !== undefined) parts.push(`WARNING: ${String(value.warning)}`)
   if (Array.isArray(value.diagnostics) && value.diagnostics.length > 0) {
     for (const note of value.diagnostics) parts.push(`note: ${String(note)}`)
@@ -476,9 +521,7 @@ async function resolveTeamMember(ctx, agent, reference, signal) {
   const root = await projectRootOf(ctx, agent)
   const tracked = root === undefined ? new Map() : readTeamMembers(root)
   const record = tracked.get(entry.id)
-  const legacy = typeof ctx.sessionQuery?.observeSession === 'function'
-    ? await legacyTeamMembers(ctx, rootAgent.id)
-    : new Map()
+  const legacy = await legacyTeamMembers(ctx, rootAgent.id)
   const historical = legacy.get(entry.id)
   // A nested child has a slash in its path and is scoped to its own member.
   // Membership needs a record from this preset's ledger or the old session
@@ -584,9 +627,7 @@ async function listTeamMembers(ctx, agent, signal) {
   const all = Array.isArray(entries) ? entries : []
   const root = await projectRootOf(ctx, agent)
   const tracked = root === undefined ? new Map() : readTeamMembers(root)
-  const legacy = typeof ctx.sessionQuery?.observeSession === 'function'
-    ? await legacyTeamMembers(ctx, rootAgent.id)
-    : new Map()
+  const legacy = await legacyTeamMembers(ctx, rootAgent.id)
   const active = []
   const archived = []
   const seen = new Set()

@@ -1995,10 +1995,17 @@ export function shortSessionId(id) {
   return id.length > 10 ? id.slice(0, 8) + '…' : id
 }
 
-/** Recover the historical Team roster a session recorded before teammates became subagents. */
+/**
+ * Recover the historical Team roster a session recorded before teammates became
+ * subagents. This is exported and called from the modeled-teammates plugin,
+ * whose fiber does not `inject` sessionQuery: a bare `ctx.sessionQuery` would
+ * throw `cannot get property "sessionQuery" without inject` there, which took
+ * the whole team roster down with it. `ctx.get` reads the service without that
+ * requirement and answers undefined when the build has none.
+ */
 export async function legacyTeamMembers(ctx, sessionId) {
-  const query = ctx?.sessionQuery
-  if (query === undefined || query === null || typeof query.observeSession !== 'function') return new Map()
+  const query = readSessionQuery(ctx)
+  if (query === undefined || typeof query.observeSession !== 'function') return new Map()
   if (typeof sessionId !== 'string' || sessionId === '') return new Map()
   const cached = legacyTeamCache.get(sessionId)
   if (cached !== undefined) return cached
@@ -2014,6 +2021,20 @@ export async function legacyTeamMembers(ctx, sessionId) {
     // A failed observation must not pin an empty roster on this session.
     legacyTeamCache.delete(sessionId)
     return new Map()
+  }
+}
+
+function readSessionQuery(ctx) {
+  try {
+    if (ctx === null || ctx === undefined) return undefined
+    const service = typeof ctx.get === 'function'
+      ? ctx.get('sessionQuery', false)
+      : ctx.sessionQuery
+    if (service === null || service === undefined) return undefined
+    const kind = typeof service
+    return kind === 'object' || kind === 'function' ? service : undefined
+  } catch {
+    return undefined
   }
 }
 

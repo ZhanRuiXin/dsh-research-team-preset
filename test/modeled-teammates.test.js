@@ -46,13 +46,63 @@ function v2File(routes = ROUTES) {
   return { version: 2, activeProfileId: 'p-test', profiles: [{ id: 'p-test', name: 'GPT + Deepseek', roles: routes }] }
 }
 
-/** Fake Cordis context that records tool definitions, spawn activations, sandbox events, and guards. */
-function fakeContext({ defaultMode = 'workspace-write', leadMode } = {}) {
+/**
+ * Cordis refuses a bare `ctx.sandboxPolicy` read from a fiber that did not
+ * `inject` the service: the property access throws instead of yielding
+ * `undefined`, and only `ctx.get(name, false)` reads the store without that
+ * requirement. These fakes reproduce that contract, so a regression back to
+ * `ctx.sandboxPolicy` fails here instead of silently downgrading a teammate.
+ */
+function serviceSurface(services) {
+  return {
+    get(name, strict = true) {
+      const service = services[name]
+      if (service === undefined && strict) return undefined
+      return service
+    }
+  }
+}
+
+function sandboxPolicySurface(policy) {
+  return serviceSurface({ sandboxPolicy: policy })
+}
+
+/** Make each named service throw on a bare read, the way Cordis does without `inject`. */
+function sealServices(ctx, names) {
+  for (const name of names) {
+    Object.defineProperty(ctx, name, {
+      get() {
+        throw new Error(`cannot get property "${name}" without inject`)
+      }
+    })
+  }
+  return ctx
+}
+
+function sealedSandboxPolicy(ctx) {
+  return sealServices(ctx, ['sandboxPolicy'])
+}
+
+/**
+ * Fake Cordis context that records tool definitions, spawn activations, sandbox
+ * events, and guards. `hasPolicy: false` models a build whose sandbox-policy
+ * service is absent, which must leave the host's own delegation in charge.
+ */
+function fakeContext({ defaultMode = 'workspace-write', leadMode, hasPolicy = true } = {}) {
   const tools = {}
   const activations = []
   const events = []
   const guards = []
   const sessions = new Map()
+  const policy = hasPolicy === false ? undefined : {
+    defaultMode,
+    resolve({ session } = {}) {
+      return { mode: leadMode ?? defaultMode, ...(session === undefined ? {} : { sessionId: session.id }) }
+    },
+    overrideOf() {
+      return undefined
+    }
+  }
   const sessionFor = (id) => {
     if (!sessions.has(id)) {
       sessions.set(id, {
@@ -81,15 +131,7 @@ function fakeContext({ defaultMode = 'workspace-write', leadMode } = {}) {
         return { session: sessionFor(id) }
       }
     },
-    sandboxPolicy: {
-      defaultMode,
-      resolve({ session } = {}) {
-        return { mode: leadMode ?? defaultMode, ...(session === undefined ? {} : { sessionId: session.id }) }
-      },
-      overrideOf() {
-        return undefined
-      }
-    },
+    ...sandboxPolicySurface(policy),
     subagents: {
       async startActivation(spec) {
         activations.push(spec)
@@ -97,6 +139,7 @@ function fakeContext({ defaultMode = 'workspace-write', leadMode } = {}) {
       }
     }
   }
+  sealedSandboxPolicy(ctx)
   apply(ctx, { enabled: true, freshProvider: 'spawn', forkProvider: 'fork' })
   return { ctx, tools, activations, events, guards }
 }
@@ -144,15 +187,17 @@ function lifecycleContext(root) {
         return { id, status: 'inactive', session: sessionFor(id) }
       }
     },
-    sandboxPolicy: {
-      defaultMode: 'workspace-write',
-      resolve() {
-        return { mode: 'workspace-write' }
-      },
-      overrideOf() {
-        return undefined
+    ...serviceSurface({
+      sandboxPolicy: {
+        defaultMode: 'workspace-write',
+        resolve() {
+          return { mode: 'workspace-write' }
+        },
+        overrideOf() {
+          return undefined
+        }
       }
-    },
+    }),
     subagents: {
       rootOf() {
         return { id: lead.id }
@@ -183,6 +228,7 @@ function lifecycleContext(root) {
       }
     }
   }
+  sealServices(ctx, ['sandboxPolicy', 'sessionQuery'])
   apply(ctx, { enabled: true, freshProvider: 'spawn', forkProvider: 'fork' })
   return { ctx, tools, activations, interrupts, archivedIds, children, lead, events }
 }
@@ -456,6 +502,22 @@ test("a non-read-only role inherits the Lead's sandbox mode", async () => {
 
   assert.equal(result.permission.mode, 'danger-full-access')
   assert.deepEqual(events, [{ id: 'child-1', type: 'sandbox/mode', data: { mode: 'danger-full-access' } }])
+})
+
+test('an unreadable sandbox policy leaves the host mode alone instead of downgrading', async () => {
+  writeSettingsFile(v2File())
+  const { tools, events } = fakeContext({ defaultMode: 'workspace-write', hasPolicy: false })
+  const result = await tools.spawn_teammate_with_model.execute(
+    { name: 'builder', description: 'Implement', prompt: 'Build it.' },
+    { agent }
+  )
+
+  assert.equal(result.permission.mode, undefined)
+  assert.equal(result.permission.applied, false)
+  assert.match(result.permission.reason, /could not be read/)
+  assert.deepEqual(events, [])
+  const rendered = tools.spawn_teammate_with_model.output.render({}, result)
+  assert.match(rendered[0].text, /sandbox=inherited/)
 })
 
 test('the reviewer inherits the Lead sandbox mode and is not gated as read-only', async () => {

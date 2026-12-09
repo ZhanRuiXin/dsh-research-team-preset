@@ -33,7 +33,7 @@ dsh-research-team-preset/
 ├── locale/                   # Plugin-page title and description (en, zh)
 ├── docs/                     # Translated READMEs and translation notes
 ├── icon.svg                  # 36×36 plugin-page artwork (also panel/icon.svg)
-└── test/                     # 22 Node test files, including migrate.test.js and worklog.test.js
+└── test/                     # 23 Node test files, including migrate.test.js and worklog.test.js
 ```
 
 ## Development loop
@@ -66,7 +66,7 @@ node --check client/index.js
 npm test
 ```
 
-`npm test` runs the twenty-two test files: spawn routing, permission inheritance and automatic team mode, the Lead tool gate, write-envelope scope checks, worklog scaffolding, the JSON worklog store and its progress log, the pre-0.4 migration, architecture cards and the experiment lifecycle, the shared persona and per-agent role injection, the role-brief provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, settings-route mounting, and the bundle's plugin-page display metadata plus the sidebar's in-bundle mount.
+`npm test` runs the twenty-three test files: spawn routing, permission inheritance and automatic team mode, the Lead tool gate, write-envelope scope checks, worklog scaffolding, the JSON worklog store and its progress log, the pre-0.4 migration, architecture cards and the experiment lifecycle, the shared persona and per-agent role injection, the role-brief provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, settings-route mounting, the Plugins-page client's model-catalog call, and the bundle's plugin-page display metadata plus the sidebar's in-bundle mount.
 
 Parse `cordis.patch.yml` with the `yaml` package after stripping `!!js` tags, confirm the single `research-team` preset carries the prompt row, the role-brief row and the `research-modeled-teammates` row, then check `prompt/core.md` and every `prompt/roles/*.md` (`node tmp/val-prompt.cjs`). Keep the 12 READMEs structurally in sync (same `## ` and `### ` headings in each).
 

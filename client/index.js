@@ -658,7 +658,19 @@ window.__ModuleLoader__.load({
       } catch (error) {
         setLocale('zh')
       }
-      const loadCatalog = () => ctx.remote.session.modelCatalog()
+      /* The catalog comes from the settings controller's generated
+         `ctx.remote.models` namespace; `catalog()` answers a RemoteResult
+         ({ ok: true, value } or { ok: false, error }). The namespace arrives
+         through the inject list, and the access stays defensive so a service
+         that is not mounted yet reports the unavailable message instead of a
+         TypeError. */
+      const loadCatalog = () => {
+        const models = ctx.remote === undefined || ctx.remote === null ? undefined : ctx.remote.models
+        if (models === undefined || models === null || typeof models.catalog !== 'function') {
+          return Promise.reject(new Error(t('模型目录服务不可用')))
+        }
+        return models.catalog()
+      }
       ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
         name: 'plugins.row.config',
         key: 'dsh-research-team-preset#research-team-settings'
@@ -670,7 +682,7 @@ window.__ModuleLoader__.load({
 
     exports.apply = apply
     exports.name = 'research-team-settings-client'
-    exports.inject = ["slots", "remote", "remote.session"]
+    exports.inject = ["slots", "remote", "remote.models"]
     return module.exports
   }
 })

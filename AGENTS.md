@@ -23,11 +23,11 @@ node --check plugin/role-context.js
 node --check client/index.js
 node --check panel/index.js
 node --check panel/client.js
-node --test test/tool-render.test.js test/modeled-teammates.test.js test/scope-check.test.js test/workspace-init.test.js test/settings-route.test.js test/architecture.test.js test/worklog.test.js test/migrate.test.js test/team-mode.test.js test/lead-gate.test.js test/prompt.test.js test/roles.test.js test/library.test.js test/tool-output.test.js test/literature.test.js test/panel-i18n.test.js test/panel-sections.test.js test/panel-registration.test.js test/reminder.test.js test/zotero-open.test.js test/open-file.test.js test/plugin-metadata.test.js test/client-catalog.test.js
+node --test test/tool-render.test.js test/modeled-teammates.test.js test/scope-check.test.js test/workspace-init.test.js test/settings-route.test.js test/architecture.test.js test/worklog.test.js test/migrate.test.js test/team-mode.test.js test/lead-gate.test.js test/prompt.test.js test/roles.test.js test/library.test.js test/tool-output.test.js test/literature.test.js test/panel-i18n.test.js test/panel-sections.test.js test/panel-registration.test.js test/reminder.test.js test/zotero-open.test.js test/open-file.test.js test/plugin-metadata.test.js test/client-catalog.test.js test/readme-i18n.test.js
 ```
 
 - Parse `cordis.patch.yml` with the `yaml` package (strip `!!js` tags first), confirm the single `research-team` preset carries a prompt row, the role-brief row and the modeled-teammates row, and that no inline `persona` row remains. Run `node tmp/val-prompt.cjs` to check `prompt/core.md` and every role brief.
-- Keep the 12 READMEs structurally in sync: 23 `## ` and 13 `### ` headings in each.
+- Keep the 12 READMEs in sync with `README.md`: 23 `## ` and 13 `### ` headings in each, the same number of blocks per section, the current release in every install spec, and no English paragraph left inside a translation. `test/readme-i18n.test.js` enforces all four; `node scripts/build-panel-i18n.mjs` regenerates the panel copy after a dictionary edit.
 - `npm pack --dry-run` ships only the files whitelist (no `test/`, no `tmp/`).
 - Grep the shipped docs and persona for banned wording: `venue`, `submission`, `publishable`, `CCF`, `camera-ready`, `prestigious`.
 

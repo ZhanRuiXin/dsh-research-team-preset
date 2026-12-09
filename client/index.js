@@ -18,7 +18,7 @@ window.__ModuleLoader__.load({
         console.error('research-team render failed', error, info)
       }
       render() {
-        if (this.state.error !== '') return h('div', { className: 'rtp-error' }, `设置页渲染失败：${this.state.error}`)
+        if (this.state.error !== '') return h('div', { className: 'rtp-error' }, tf('设置页渲染失败：{message}', { message: this.state.error }))
         return this.props.children
       }
     }
@@ -66,7 +66,20 @@ window.__ModuleLoader__.load({
       '思考强度': 'Reasoning effort',
       '保存中…': 'Saving…',
       '保存': 'Save',
-      '配置默认团队成员的 LLM 与思考强度': 'LLM and reasoning effort for the default team members'
+      '配置默认团队成员的 LLM 与思考强度': 'LLM and reasoning effort for the default team members',
+      '第 {index} 套团队配置格式不正确': 'Team profile {index} is not valid',
+      '第 {index} 套团队配置缺少名称': 'Team profile {index} has no name',
+      '团队配置名称「{name}」超过 {max} 个字符': 'Team profile name "{name}" is longer than {max} characters',
+      '团队配置名称「{name}」重复，请改成唯一名称': 'Team profile name "{name}" is already used; make it unique',
+      '团队配置「{name}」的内部 id 不合法': 'The internal id of team profile "{name}" is not valid',
+      '团队配置「{name}」的内部 id 与其他配置重复': 'The internal id of team profile "{name}" is already used',
+      '请求体必须是 JSON 对象': 'The request body must be a JSON object',
+      '请求体缺少 profiles': 'The request body has no profiles',
+      '设置内容过大': 'The settings payload is too large',
+      '设置请求必须来自本机界面': 'Settings requests must come from the local window',
+      '不支持这个请求方式': 'This request method is not supported',
+      '保存设置失败：{message}': 'Could not save the settings: {message}',
+      '设置页渲染失败：{message}': 'The settings page failed to render: {message}'
     }
 
     const localeListeners = new Set()
@@ -108,6 +121,36 @@ window.__ModuleLoader__.load({
       return t(pattern).replace(/\{([a-zA-Z0-9_]+)\}/g, (match, name) => (
         Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match
       ))
+    }
+
+    /* A rejected save carries a stable code and the values that fill the copy,
+       so this page reports it in the reader's language instead of echoing the
+       server's own string. An unknown code keeps the detail behind a translated
+       frame rather than dropping it. */
+    const SETTINGS_ERROR_COPY = {
+      'settings.profiles.none': '至少需要一套团队配置',
+      'settings.profiles.too-many': '团队配置最多 {max} 套',
+      'settings.profile.not-object': '第 {index} 套团队配置格式不正确',
+      'settings.profile.no-name': '第 {index} 套团队配置缺少名称',
+      'settings.profile.name-too-long': '团队配置名称「{name}」超过 {max} 个字符',
+      'settings.profile.name-duplicate': '团队配置名称「{name}」重复，请改成唯一名称',
+      'settings.profile.id-invalid': '团队配置「{name}」的内部 id 不合法',
+      'settings.profile.id-duplicate': '团队配置「{name}」的内部 id 与其他配置重复',
+      'settings.body.not-object': '请求体必须是 JSON 对象',
+      'settings.body.no-profiles': '请求体缺少 profiles',
+      'settings.body.too-large': '设置内容过大',
+      'settings.untrusted': '设置请求必须来自本机界面',
+      'settings.method': '不支持这个请求方式'
+    }
+
+    function settingsErrorText(data, fallback, frame = '保存设置失败：{message}') {
+      const bag = data !== null && typeof data === 'object' ? data : {}
+      const copy = SETTINGS_ERROR_COPY[typeof bag.code === 'string' ? bag.code : '']
+      if (copy !== undefined) {
+        const params = bag.params !== null && typeof bag.params === 'object' ? bag.params : {}
+        return tf(copy, params)
+      }
+      return tf(frame, { message: typeof fallback === 'string' ? fallback : '' })
     }
 
     const ROUTE = '/api/dsh-research-team-settings'
@@ -300,7 +343,7 @@ window.__ModuleLoader__.load({
         fetch(ROUTE)
           .then(async (response) => {
             const data = await response.json()
-            if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`)
+            if (!response.ok || !data.ok) throw new Error(settingsErrorText(data, data.error || `HTTP ${response.status}`, '无法加载设置：{message}'))
             if (alive) {
               setSettings(normalizeSettingsPayload(data))
               setServerReady(data.version === 2 && Array.isArray(data.profiles))
@@ -439,7 +482,7 @@ window.__ModuleLoader__.load({
             })
           })
           const data = await response.json()
-          if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`)
+          if (!response.ok || !data.ok) throw new Error(settingsErrorText(data, data.error || `HTTP ${response.status}`, '保存设置失败：{message}'))
           setSettings(normalizeSettingsPayload(data))
           setStatus('saved')
           setMessage(t('已保存，下一次创建 teammate 时生效。'))

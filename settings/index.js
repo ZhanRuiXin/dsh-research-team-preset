@@ -87,23 +87,35 @@ function normalizeRoles(input) {
  * Strict profile list validation for POST bodies. Throws an Error whose
  * message is shown to the settings page, so a bad save never drops profiles.
  */
+/*
+ * A rejected save carries a stable code and the values that fill the copy, so
+ * the settings page reports it in the reader's language instead of showing the
+ * server-side string. The message stays for logs and older clients.
+ */
+function invalid(code, message, params) {
+  const error = new Error(message)
+  error.code = code
+  error.params = params ?? {}
+  return error
+}
+
 function parseProfiles(value) {
-  if (!Array.isArray(value) || value.length === 0) throw new Error('至少需要一套团队配置')
-  if (value.length > MAX_PROFILES) throw new Error(`团队配置最多 ${MAX_PROFILES} 套`)
+  if (!Array.isArray(value) || value.length === 0) throw invalid('settings.profiles.none', '至少需要一套团队配置')
+  if (value.length > MAX_PROFILES) throw invalid('settings.profiles.too-many', `团队配置最多 ${MAX_PROFILES} 套`, { max: MAX_PROFILES })
   const names = new Set()
   const ids = new Set()
   return value.map((item, index) => {
     const source = object(item)
-    if (source === undefined) throw new Error(`第 ${index + 1} 套团队配置格式不正确`)
+    if (source === undefined) throw invalid('settings.profile.not-object', `第 ${index + 1} 套团队配置格式不正确`, { index: index + 1 })
     const name = text(source.name)
-    if (name === '') throw new Error(`第 ${index + 1} 套团队配置缺少名称`)
-    if (name.length > MAX_NAME) throw new Error(`团队配置名称「${name.slice(0, 16)}…」超过 ${MAX_NAME} 个字符`)
-    if (names.has(name)) throw new Error(`团队配置名称「${name}」重复，请改成唯一名称`)
+    if (name === '') throw invalid('settings.profile.no-name', `第 ${index + 1} 套团队配置缺少名称`, { index: index + 1 })
+    if (name.length > MAX_NAME) throw invalid('settings.profile.name-too-long', `团队配置名称「${name.slice(0, 16)}…」超过 ${MAX_NAME} 个字符`, { name: `${name.slice(0, 16)}…`, max: MAX_NAME })
+    if (names.has(name)) throw invalid('settings.profile.name-duplicate', `团队配置名称「${name}」重复，请改成唯一名称`, { name })
     names.add(name)
     let id = text(source.id)
-    if (id !== '' && !PROFILE_ID.test(id)) throw new Error(`团队配置「${name}」的内部 id 不合法`)
+    if (id !== '' && !PROFILE_ID.test(id)) throw invalid('settings.profile.id-invalid', `团队配置「${name}」的内部 id 不合法`, { name })
     if (id !== '') {
-      if (ids.has(id)) throw new Error(`团队配置「${name}」的内部 id 与其他配置重复`)
+      if (ids.has(id)) throw invalid('settings.profile.id-duplicate', `团队配置「${name}」的内部 id 与其他配置重复`, { name })
       ids.add(id)
     } else {
       id = freshId(ids)
@@ -163,7 +175,7 @@ export function normalizeSettings(input) {
  */
 function parseBody(body, current) {
   const source = object(body)
-  if (source === undefined) throw new Error('请求体必须是 JSON 对象')
+  if (source === undefined) throw invalid('settings.body.not-object', '请求体必须是 JSON 对象')
   if (Array.isArray(source.profiles)) {
     const profiles = parseProfiles(source.profiles)
     const wanted = text(source.activeProfileId)
@@ -171,7 +183,7 @@ function parseBody(body, current) {
     return { version: 2, activeProfileId, profiles }
   }
   const legacyRoles = source.roles !== undefined || ROLE_NAMES.some((role) => source[role] !== undefined)
-  if (!legacyRoles) throw new Error('请求体缺少 profiles')
+  if (!legacyRoles) throw invalid('settings.body.no-profiles', '请求体缺少 profiles')
   const settings = normalizeSettings(current)
   const activeIndex = Math.max(0, settings.profiles.findIndex((profile) => profile.id === settings.activeProfileId))
   settings.profiles = settings.profiles.map((profile, index) => index === activeIndex
@@ -231,7 +243,7 @@ function readJson(req) {
     req.on('data', (chunk) => {
       size += chunk.length
       if (size > MAX_BODY) {
-        reject(new Error('settings body is too large'))
+        reject(invalid('settings.body.too-large', 'settings body is too large'))
         req.destroy()
         return
       }
@@ -256,7 +268,7 @@ export function apply(ctx) {
   const handler = async (req, res) => {
     try {
       if (!trusted(req)) {
-        json(res, 403, { ok: false, error: 'settings requests must come from the local GUI' })
+        json(res, 403, { ok: false, code: 'settings.untrusted', error: 'settings requests must come from the local GUI' })
         return
       }
       if (req.method === 'GET') {
@@ -264,7 +276,7 @@ export function apply(ctx) {
         return
       }
       if (req.method !== 'POST') {
-        json(res, 405, { ok: false, error: 'method not allowed' })
+        json(res, 405, { ok: false, code: 'settings.method', error: 'method not allowed' })
         return
       }
       const body = await readJson(req)
@@ -273,7 +285,12 @@ export function apply(ctx) {
       setSettings(next)
       json(res, 200, payload(next))
     } catch (error) {
-      json(res, 400, { ok: false, error: error instanceof Error ? error.message : String(error) })
+      json(res, 400, {
+        ok: false,
+        code: typeof error?.code === 'string' ? error.code : '',
+        params: error?.params !== null && typeof error?.params === 'object' ? error.params : {},
+        error: error instanceof Error ? error.message : String(error)
+      })
     }
   }
 

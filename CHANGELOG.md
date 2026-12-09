@@ -2,6 +2,17 @@
 
 All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.4.0.
 
+## Unreleased
+
+- Every user-visible failure now speaks the reader's language. The panel and settings routes answer with a stable code beside their English message, and each client keeps the copy for those codes, so a Chinese window no longer prints `cannot resolve the project for this session` and an English one no longer prints 至少需要一套团队配置. An error with no known code keeps the host detail inside a translated frame instead of dropping it. Both render boundaries translate their own text too, which used to appear in Chinese on the English page.
+- Fill in the panel copy that was missing from the dictionary: the lazy architecture chunk's loading and failure text and the canvas chip's `aria-label` were hardcoded Chinese, so an English reader heard Chinese from a screen reader. `panel/i18n.js` is the single source again — `scripts/build-panel-i18n.mjs` regenerates the copy in `panel/client.js` and `--check` fails on drift, which the header had claimed for a script that did not exist. A test now fails when a `t()` or `tf()` call names a key the table lacks, which is how the `aria-label` slipped through.
+- Bring the eleven translated READMEs back in step with `README.md`: every install spec and version line names 0.4.0, the paragraphs still in English are translated, and the sections that had fallen a revision behind (overview, requirements, first run, default team, sidebar, worklog, git workflow, acknowledgements) now match the English text. `test/readme-i18n.test.js` pins the heading counts, the block count per section, the release named in every install spec and the absence of English prose, so the next release cannot leave a translation behind.
+- The English plugin metadata no longer mixes scripts: it says Research tab and Research team preset instead of the 科研 tab and the 科研团队模式 preset, matching the panel's own English title.
+- Remove the unused legacy SVG canvas from `panel/client.js` and the four helpers only it called.
+- Fix the Research panel crash that followed from memoizing the canvas: the locale memo sat below two early returns, so once the lazy drawing chunk arrived React saw a different hook count and the error boundary replaced the whole panel with 面板渲染失败. Every hook now runs before those returns, and the empty selection the flow falls back to is defined instead of being a free variable.
+- Stop the five-second state poll from remounting the drawing subtree. The card is keyed on id and version and held while that key stands, callbacks reach the flow through stable wrappers, and the flow element itself is memoized, so a pointer resting on a node no longer sees its hover card blink on every poll. A language switch still rebuilds the node labels through the new copy tick.
+- A save failure with no known error code now falls back to the translated 保存设置失败 frame; previously the settings page called the formatter without a frame and threw while reporting the error.
+
 ## 0.4.0 — 2026-12-09
 
 - Split the two audiences: `docs/` now holds user-facing deliverables only (`docs/design/`, `docs/paper/`, `docs/figures/`, and `docs/reports/` for reports the user should read), while every internal record lives under `.research/`. The old top-level `paper/`, `figures/` and `reports/` paths remain accepted for existing projects.

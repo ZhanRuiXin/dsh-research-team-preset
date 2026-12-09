@@ -4,7 +4,7 @@
 
 **1 つのセッションを、小規模で連携の取れた研究チームに変える DSH エージェントプリセット。**
 
-**バージョン 0.3.5** · **更新 2026-12-01**
+**バージョン 0.4.0** · **更新 2026-12-09**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <strong>日本語</strong> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -12,20 +12,23 @@
 
 ## 概要
 
-Research Team Mode は、単一のチャットではなくチームとしてエンドツーエンドの研究を進めるための DSH エージェントプリセットです。Lead が作業を計画し、ワークログの記録（ユーザーゲート用の作業項目ファイル、内部ステップ用の INDEX 行）を維持し、作業を割り当て、結果を統合し、ユーザーと対話します。8 名の既定スペシャリストが、顧問レビュー、文献と証拠、データ取得、実験設計、コード、実行、独立レビュー、論文執筆を担当します。
+Research Team Mode は、単一のチャットではなくチームとしてエンドツーエンドの研究を進めるための DSH エージェントプリセットです。Lead が作業を計画し、ワークログ（`.research/worklog/` 配下の JSON ストアで、ゲート対象か内部ステップかを問わず作業ごとに 1 件）を維持し、作業を割り当て、結果を統合し、ユーザーと対話します。8 名の既定スペシャリストが、顧問レビュー、文献と証拠、データ取得、実験設計、コード、実行、独立レビュー、論文執筆を担当します。
 
 このモードは、数日から数週間にわたる研究、追跡可能な証拠を必要とする研究、明確な役割の境界が有効な研究のために作られています。単発の Q&A モードではありません。Lead は、タスクが実際に必要とする役割だけを作成します。
+
+プリセットはチーム全体で 1 つの共有コアを持ちます。`prompt/core.md` が共有の規律を保持し、`plugin/prompt.js` がそれをマウントします。同じ行が `prompt/roles/` から各エージェント自身の役割のブリーフを追加するため、Lead には Lead のブリーフが、チームメイトには `spawn_teammate_with_model` が記録したブリーフが渡されます。ブリーフは `plugin/roles.js` を通じて `research-role-<role>` スキルとしても利用でき、手動で再読み込みできます。すべてのメンバーが同じプリセットを、同じキャッシュ可能な共有プレフィックスで実行し、必要な規則だけを携えます。
 
 ## 一目でわかる概要
 
 | | |
 | --- | --- |
 | **既定の役割** | 8: advisor, designer, researcher, data, builder, runner, reviewer, writer |
-| **ワークフロー** | ゲート方式：内部ステップはワークログのインデックス行、ユーザーゲートは作業項目ファイル。作成、引き受け、実行、報告、レビュー、ユーザー承認 |
+| **ワークフロー** | ゲート方式：あらゆる作業が作業項目になり、JSON 台帳が唯一の状態で、追記専用の英語進捗ログを伴う。作成、引き受け、実行、報告、レビュー、ユーザー承認 |
 | **完了** | 承認が必要な作業項目は `in_review` で止まり、`done` にできるのはユーザーだけ。内部ステップは担当者が自身で閉じる |
 | **モデルルーティング** | Plugins ページの設定フォームから、役割ごとに provider、model、reasoning effort を指定 |
 | **Git** | 実質的な作業の開始時にエージェントが初期化。破壊的な変更はブランチで行い、受け入れ後にのみマージ |
-| **Worklog** | JSON store under `.research/worklog/` plus an append-only `PROGRESS.md`; no generated Markdown views; resume reads `research_state` first; each turn also opens with a short reminder of open items, live cards and unfinished runs |
+| **Worklog** | `.research/worklog/` の JSON ストアと追記専用の `PROGRESS.md`。生成される Markdown ビューはなく、再開時はまず `research_state` を読む。各ターンは、未完了の項目、稼働中のカード、未完了の実行についての短い台帳リマインダーからも始まる |
+| **継続性** | プロジェクトごとにルートに 1 つのストア。再開したセッションは `research_state` を呼び、必要な 1 件だけを読む。ストアと git がセッションをまたいで状態を運ぶ |
 | **ランタイム** | PTC（`run_code` + 生成 SDK）。メンバーごとにサブエージェント 1 層 |
 
 ## 対象となるユーザー
@@ -53,18 +56,20 @@ Lead の返答は科学的なコミュニケーションであり、ステータ
 
 ## 要件
 
+Research Team Mode は**プロファイル単位の DSH バンドル**です。バンドルは自身が使うプロファイルバンドルをインストールも有効化もしません。DSH のパッケージインストーラーが扱うのは npm 依存関係であり、機能バンドルではありません。同じプロファイルで依存関係を先に有効化してください。
+
 | 機能 | Provider | 備考 |
 | --- | --- | --- |
 | DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | `0.2.3-alpha.3` を基準に開発。他のリリースでも動作する可能性はありますが保証はありません |
-| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | `send_message`、`wait_agent`、`interrupt_agent` と Team サービスを提供。本プリセットは作業をワークログに記録し、チームタスクには記録しません |
+| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | サブエージェントツリーをまたいでタスク DAG と変更待ちを共有します。チームメイトは継続可能なサブエージェントの子セッションで、プリセットは作業を独自のワークログに記録します。プロファイルで開くすべてのセッション（既存のワークスペースを含む）でチーム協働が有効になるため、「智能体团队协作」トグルを手動で設定する必要はありません |
 | PTC ランタイム | [`@deepseek-ai/dsh-agent-tool-presentation`](https://github.com/deepseek-ai/deepseek-harness) と [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | DSH ベースの一部。`run_code` を有効化 |
 
 **任意の連携プラグイン。** これらは他者が開発したプラグインです。本プリセットはこれらに依存せず、インストールもしません。チームと連携させたい場合にのみ追加します:
 
 - **Zotero**（`dsh-zotero`）——共有ライブラリのツール（`zotero_*`）と paper-fetch の取り込み経路を提供します。無い場合、文献作業は Semantic Scholar、arXiv、Web を使い、証拠表は主張・出典・位置を記録し続けます。
-- **Mnemon**（`dsh-mnemon`）——セッションをまたぐ永続ノート（`mnemon_*`）を提供します。無い場合、worklog と `CHANGELOG.md` が継続性を担います。
+- **Mnemon**（`dsh-mnemon`）——セッションをまたぐ永続ノート（`mnemon_*`）を提供します。無い場合、ワークログと `CHANGELOG.md` が継続性を担います。
 
-依存関係が欠けていてもモードは部分的に読み込まれますが、チームツール、ワークログ、設定ページのいずれかが利用できなくなります。プラグインマネージャーはこれらのバンドルを促したり、自動でリンクしたりすることはありません。
+依存関係が欠けていてもモードは部分的に読み込まれますが、チームツールまたは設定ページが利用できなくなります。プラグインマネージャーはこれらのバンドルを促したり、自動でリンクしたりすることはありません。
 
 ## インストール
 
@@ -72,21 +77,22 @@ Lead の返答は科学的なコミュニケーションであり、ステータ
 
 ### DSH のプラグインページからインストール
 
+1. 対象のプロファイルで**必要なバンドルを有効化**します: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness)。上記の任意の連携プラグインは今追加しても、後で追加してもかまいません。
 2. **設定 → プラグイン** を開き、**追加** をクリックします。
-3. インストール元を貼り付けます: npm パッケージは `dsh-research-team-preset@0.3.5`、ソースを固定する場合は `github:ZhanRuiXin/dsh-research-team-preset#v0.3.5`、ローカルチェックアウトは `link:/absolute/path/to/dsh-research-team-preset`。
+3. インストール元を貼り付けます: npm パッケージは `dsh-research-team-preset@0.4.0`、ソースを固定する場合は `github:ZhanRuiXin/dsh-research-team-preset#v0.4.0`、ローカルチェックアウトは `link:/absolute/path/to/dsh-research-team-preset`。
 4. **DSH を再起動します。** プリセット行とバンドルのクライアント側は起動時に読み込まれます。
 5. **同じプロファイルでバンドルが有効になっていることを確認**し、**新しいセッションを開いて** モード選択で **Research Team Mode** を選びます。
 
 ### コマンドラインからインストール
 
 ```text
-dsh plugin add dsh-research-team-preset@0.3.5
+dsh plugin add dsh-research-team-preset@0.4.0
 ```
 
 レジストリではなくソースを固定する場合:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.5
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.4.0
 ```
 
 > このモードはプロファイル単位のバンドルです。あるプロファイルにインストールしても別のプロファイルでは有効になりません。プロファイルごとにインストールと前提条件を繰り返してください。
@@ -103,23 +109,19 @@ research_workspace_init        # seed .research/worklog/ JSON, no views
 
 典型的な最初のタスク:
 
-チーム協働が有効なとき、ホストは独自の Agent Teams ポリシーも注入し、`team_task_*` を共有タスクボードと呼ぶ。記録はここに残す: チームタスクは恒久的な記録を要さない内部割り当てだけに使い、ゲート・証拠・決定・実行マニフェスト・ユーザー承認は `.research/worklog/` と `runs/` に置く。完了したチームタスクが worklog のゲートの代わりになることはない。
-
-作業項目には成果物ファイルを添付できる。パネルはファイルごとにボタンを表示し、クリックすると右サイドバーで開く。`research_worklog` op=update の `deliverables: [{ label, path }]` で登録し、`path` はプロジェクトルートからの相対パス（http(s) リンクは `url`）。テキスト、ソースコード、Markdown、HTML、CSV、画像、PDF、Office ファイルは右サイドバーのプレビュータブで開き、アーカイブ、メディアファイル、バイナリの実験生成物はそこで表示できないため OS の既定アプリで開く。
-
 ```text
 User: "Survey the literature on X, implement the baseline, and draft the method section."
-Lead: research_project -> research_state -> research_worklog op=update (status=todo, next) + send_message
-Members: research_worklog op=claim -> work -> research_worklog op=gate (evidence, next) + send_message
-Reviewer: independent PASS/FAIL with evidence
-Lead: summarize -> user acceptance (research_worklog op=update, by="user")
+Lead: research_project -> research_worklog (gated item at a user gate, internal item otherwise) -> send_message
+Members: research_worklog op=claim -> work -> op=gate with checklist evidence and base..head -> send_message
+Reviewer: independent PASS/FAIL with evidence through research_worklog op=update
+Lead: summarize -> a gated item goes to user acceptance (done, set by the user); internal steps close on their own
 ```
 
 ## 既定チーム
 
 | 役割 | 責任 |
 | --- | --- |
-| `advisor` | 方向性、フレーミング、中心的な主張、証拠の十分性、論文戦略について独立に評価する。既定で建設的：まず成り立つ点を示し、結果を脅かす少数の問題を挙げ、それぞれに最小の修正または具体的な代替案を添え、最後に proceed / revise / stop を示す。助言のみで、ゲートではない |
+| `advisor` | 方向性、フレーミング、中心的な主張、証拠の十分性、論文戦略について独立に評価する。Lead が求めたときは、候補アイデアとイノベーションのフレーミングを順位付きのポートフォリオとして示す。レビューは既定で建設的：成り立つ点、結果を脅かす少数の問題、それぞれに対する最小の修正または具体的な代替案を示し、最後に proceed / revise / stop を示す。助言のみで、ゲートではない |
 | `researcher` | 文献検索、入手、精読、証拠の抽出、および主張 → 出典 → 位置の証拠表。共有 Zotero ライブラリを優先して検索し、必要な文献が見つからない場合は PDF 付きの正式版全文をインポートし、DOI とタイトルで重複を排除して、`zotero://` 参照をチームと共有します |
 | `data` | 外部データセットとモデル重みの取得。出所の入手可能性とライセンス／アクセス状況の追跡、再開とレート制限に対応した取得ツール、公開元ハッシュによる完全性検証、展開、manifest 契約、検証済みの小さなサンプル、ディスク台帳を担当します。訓練コードの作成や評価プロトコルの変更は行いません |
 | `designer` | 実験設計ドキュメントの所有者。問いと仮説、プロトコルと対照、ベースライン、アブレーション、メトリクスと統計計画、計算予算、および実行中の設計変更管理を担当します。実運用のコード作成や実験の実行は行いません |
@@ -128,17 +130,19 @@ Lead: summarize -> user acceptance (research_worklog op=update, by="user")
 | `reviewer` | 文献ノート、コード、結果、論文の主張／引用の独立した検証。ブロッキングとなる証拠を伴う PASS/FAIL |
 | `writer` | LaTeX 論文ドラフト：本文、節、表、キャプション、引用、図のコード。実験の実行やコード／モデルの変更は行いません |
 
-Lead は、目標の明確化、分解、ワークログ管理、割り当て、統合、要約、最終成果物の組み立て、納品を担います。メンバーは範囲を限定したサブタスクのためにサブエージェントを 1 層だけ使えますが、チームメイトを作成することはできません。 Lead は自身のツール呼び出しを抑え、短い進捗報告で足りることに追加のツール実行を重ねず、深い作業は担当メンバーに任せます。
+Lead は、目標の明確化、分解、台帳管理、割り当て、統合、要約、最終成果物の組み立て、納品を所有します。各ロールのブリーフは、そのロールが実行するツールを列挙し、読み取り専用のものを明示します。researcher のブリーフでは、ライブラリ検索、読書リストへの登録、証拠の記録が、依頼されたときではなく作業の一部として既定で行われます。メンバーは範囲を限定したサブタスクのためにサブエージェントを 1 層だけ使えますが、チームメイトを作成することはできません。Lead は自身のツール使用を軽く保ち、定例の呼び出しを重ねるより短いユーザー向け更新を優先し、深い作業は所有メンバーに任せます。委譲が既定です。Lead は開始前に各ワークストリームをそのロールに対応づけ、統合とユーザーとの窓口だけを自分に残し、専門的なステップを自分で行っていることに気づいた時点でその所有者に返します。例外は小さな単一ワークストリームのタスクだけで、大きなタスクはそのロールに渡します。Lead はメンバーの項目を所有者のために未引き受けのまま残し、停止したメンバーの項目は `research_team_member op=reset` で同じロールの新しいメンバーに再割り当てし、その分割を最初の更新で示すため、計算資源を使い切る前にユーザーが方向を変えられます。
 
 **メンバーの変更。** DSH にチームメイトの削除機能はありません。チームメイトは Lead の永続的な子セッションで、ホストは Lead の subagent カタログにその名前をセッション存続中ずっと予約し、カタログ行を削除したり名前を解放したりするツールや API はありません。プリセットは Lead だけが呼べる `research_team_member` で、DSH が提供するライフサイクルを扱います。`op=list` は稼働中とアーカイブ済みを表示し、`op=archive` は中断して永続ワークスペースアーカイブに書き込み、以後のターンを止めてパネルから隠します（`list_agents` には inactive として残り、名前も予約されたままです）。`op=restore` はアーカイブを解除して以前の会話を戻します。`op=reset` がコンテキストのリセットで、同じロールの新しいメンバーを次の空き別名（`builder-2`、`builder-3`……）で、空のコンテキスト、ロール brief の注入、ロールルート付きで開始し、その後で旧子セッションをアーカイブします。返された別名で呼び、worklog の owner はロールのままにします。置換は先に起動してから旧メンバーをアーカイブするため、起動に失敗してもチームは変わりません。アーカイブだけ失敗した場合は warning が付き、再試行できます。稼働中のメンバーを退役させずに止めるだけなら `interrupt_agent` を使います。
 
 ![How the Lead routes work through the team](images/lead-flow-en.png)
 
-*The Lead routes assignments to the eight specialist roles; each role returns an artifact to the shared plan, runs, evidence and draft the Lead integrates.*
+*Lead は割り当てを 8 名の専門ロールに振り分け、各ロールは成果物を共有の計画・実行・証拠・草稿に返し、Lead がそれらを統合します。*
 
 ### 共有 Zotero ライブラリ
 
-researcher は、ユーザーの Zotero ライブラリをチームの共有文献ソースとして扱います。公開 Web を検索する前に、既存のコレクションとアイテムを検索し、添付済みの PDF と注釈の該当箇所を再利用します。不足している論文は、正式版（version of record）のみを PDF 付きでインポートし、プロジェクトのコレクションに整理します。インポートは DOI とタイトルで重複を排除し、ユーザーのタグとコレクションには手を加えず、`zotero://` のアイテム参照を証拠表とワークログカードに記録します。これにより、すべてのチームメイトが同じ論文を読み、reviewer は同じページを抜き打ちで確認できます。全文がペイウォールの内側にある場合やメタデータしかない場合、researcher はリンクを記録し、代替品をインポートするのではなく、証拠をメタデータのみとしてマークします。
+共有ライブラリには、プリセットの `research_zotero` ツールからも到達できます。このツールは Zotero のローカル API と直接やり取りします。読み取りにキーは不要で、最初の書き込み時に Zotero がローカル API キーを求め、ユーザーは「Always Allow」でそれを記憶できます（プリセットはキーをホストの資格情報ストアに保存し、プロファイルが資格情報サービスを構成していない場合は `~/.dsh/research-team/zotero-key.json` にフォールバックするため、以降の書き込みや DSH の再起動でも再利用され、再び尋ねられることはありません。並行する最初の書き込みは 1 つの認可要求にまとまります）。また、各変更は `.research/library-log.jsonl` に追記されます。ツールはエントリのライフサイクル全体をカバーします。limit/offset とタグまたはコレクションのスコープを伴う `search`、`create`、`update`、タグとコレクションのメンバーシップ、子ノート（`note`、`noteUpdate`、`noteDelete`）に加え、取り込みに必要な機能があります。`attach` は Zotero の 3 段階アップロードを実行して論文の PDF をライブラリに置き、`export` は BibTeX、BibLaTeX、RIS、CSL JSON を返し、`annotations`、`fulltext`、`file` は PDF のハイライト、インデックス済みテキスト、パスを読み、`fields` はアイテムタイプの有効なフィールドを列挙し、コレクションの名前変更・移動・削除、保存済み検索、ゴミ箱（`delete`/`restore`）が残りを管理します。タグとコレクションの編集はアイテムのバージョンの下で読み取り・マージ・書き込みを行うため、並行編集は上書きではなく失敗します。破壊的な操作には `confirm: true` が必要で、オブジェクトをゴミ箱に移すだけです。ホストの `zotero_*` 書き込みツールは変更ごとの計画カードを維持するので、ユーザーが各変更を確認したい場合はそちらを使います。
+
+researcher は、ユーザーの Zotero ライブラリをチームの共有文献ソースとして扱います。公開 Web を検索する前に既存のコレクションとアイテムを検索し、添付済みの PDF と注釈の該当箇所を再利用します。不足している論文は、PDF を添付しプロジェクトのコレクションに整理した正式版（version of record）のみをインポートします。インポートは既定で `research_zotero` を通るため、チームは書き込みごとの計画カードではなく、ローカル API キーを一度尋ねるだけです。ホストの `zotero_*` 書き込みツールは、ユーザーが各変更を確認したい場合のために残されます。インポートは DOI とタイトルで重複を排除し、ユーザーのタグとコレクションには手を加えず、`zotero://` のアイテム参照を証拠表と項目の証拠に記録します。これにより、すべてのチームメイトが同じ論文を読み、reviewer は同じページを抜き打ちで確認できます。全文がペイウォールの内側にある場合やメタデータしかない場合、researcher はリンクを記録し、代替品をインポートするのではなく、証拠をメタデータのみとしてマークします。
 
 ### アドバイザリー・レビュー
 
@@ -146,92 +150,92 @@ researcher は、ユーザーの Zotero ライブラリをチームの共有文�
 
 相談は毎回 Lead が準備し、会話をそのまま転送しない。Lead はユーザーの問いを、advisor が答えるべき決定に翻訳する。争点となる主張や計画、現在の証拠とその範囲、机上の選択肢、制約、そしてユーザーがその回答から何を必要としているかを添える。曖昧または過載した問いはまず絞り込み、ユーザーの原文やチーム内部の経緯はそのまま渡さない。相談は決定点ごとに一度だけで、Lead が証拠から自分で弁護できる結論の確認や、Lead 自身の作業の要約には使わない。回答は転送文ではなく、科学的結論として、それが何を変え、どの決定をユーザーに残すかという形でユーザーに届ける。
 
+タスクにイノベーションの要点が必要なとき、Lead はギャップ、証拠とその範囲、制約、予算を記した別個のアイデア創出ブリーフを送る。advisor は、互いに異なり検証可能なアイデアの小さなランキング付きポートフォリオで答え、各アイデアには、最も近い先行研究に対する新規性、それを反証する最小の実験、主な交絡またはリスク、おおよそのコストを添える。どのアイデアを `research_decision` で記録するかは Lead が選ぶ。正式なプロトコルは引き続き designer が所有し、レビューは proceed / revise / stop の形式を保つ。
+
 ## 設計のオーナーシップ
 
 Lead は実験設計を書きません。設計が中心となる作業では、designer がプロジェクトワークスペース内の設計ドキュメント（`docs/design/<name>.md` またはプロジェクト既存の設計場所）を所有します。内容は、問いと仮説、プロトコルと対照、ベースライン、アブレーション、メトリクスと統計計画、計算予算、および実行中に行われた設計変更の変更ログです。
 
 builder がその設計を実装し、runner がそれを実行し、reviewer は提案ゲートでその設計が問いに答えられるかを、結果ゲートで実行が設計と一致したかを確認します。advisor は提案ゲートで独立した科学的見解を示します。Lead は設計ドキュメントが存在し、researcher と data の入力が揃っていることを確認してから、そのステップを承認または差し戻します。実装主導の作業では、builder が設計を起草し、advisor が一度レビューします。
 
-最終ゲートまたは高リスクのゲートでは、reviewer は独立した第二の確認として、新しいコンテキストを持ち書き込まない一度限りのスコープ付き subagent を起動できます。subagent は自己完結したレビューパケットを受け取り、その PASS/FAIL は助言であり、verdict は reviewer が記録します。これは teammate ではなく、チームパネルにも表示されません。`subagent` または委譲の深さが利用できない場合、reviewer は自身のレビューに戻ります。
+最終ゲートまたは高リスクのゲートでは、reviewer は独立した第二の確認として、新しいコンテキストを持ち、書き込みも実験の実行も委譲も行わない一度限りのスコープ付き subagent を起動できます。subagent は自己完結したレビューパケットを受け取り、その PASS/FAIL は助言であり、verdict は reviewer が記録します。これは teammate ではなく、チームパネルにも表示されません。`subagent` または委譲の深さが利用できない場合、reviewer は自身のレビューに戻ります。
 
 ## 書き込み範囲
 
-Each role writes only inside its own envelope. Advisor and reviewer write nothing; researcher owns `literature/`, `notes/`, `.research/docs/`; data owns `data/`, `manifests/`, download scripts under `scripts/`, `reports/`, and `docs/reports/` for user-facing reports; designer owns `docs/design/`, `.research/designs/`, `.research/architecture/`; builder owns `src/`, `configs/`, `tests/`; runner owns `runs/`, `logs/`, `checkpoints/`; writer owns `docs/paper/` and `docs/figures/` (old `paper/` and `figures/` remain accepted); the Lead has no file or command tools and records integration work through the ledger. Reading, searching and card comments stay open to everyone. `docs/` holds user-facing deliverables only; internal state lives under `.research/`.
+各ロールは自分の範囲の内側にだけ書き込みます。advisor と reviewer は何も書きません。researcher は `literature/`、`notes/`、`.research/docs/` を所有し、data は `data/`、`manifests/`、`scripts/` 配下のダウンロードスクリプト、`reports/`、`docs/reports/` を、designer は `docs/design/`、`.research/designs/`、`.research/architecture/` を、builder は `src/`、`configs/`、`tests/` を、runner は `runs/`、`logs/`、`checkpoints/` を、writer は `docs/paper/` と `docs/figures/`（既存プロジェクトでは旧 `paper/` と `figures/` も受け付けます）を所有します。Lead はファイルツールもコマンドツールも持たず、統合作業は台帳に記録します。読み取り、検索、アーキテクチャカードへの注記は全員に開かれています。`docs/` にはユーザー向けの成果物だけを置き、内部状態は `.research/` の下に置きます。
 
-範囲は嗜好ではなく契約である。他ロールに属する変更は、誤ったメンバーが書くのではなく、その所有者に報告する。advisor だけが読み取り専用で起動する（推論だけを行うため）。他のすべてのロールは reviewer を含めて Lead の sandbox 権限を継承する。それでもレビューは何も変えない。reviewer の書き込み範囲が空だからであり、何を変えるべきかを報告して自分では変えない。範囲外への書き込みが本当に必要なチームメイトは、作業開始前に Lead の明示的な例外を得て、カードに記録する。 ただしツールのゲートは例外で、専門ロールは Lead から取り除かれたファイルやコマンドのツールを保持する（専門作業を担うため）。
+範囲は嗜好ではなく契約です。他のロールに属する変更は、誤ったメンバーが書くのではなく、その所有者に報告します。advisor は推論だけを行うため読み取り専用で起動します。reviewer を含む他のすべてのロールは Lead のサンドボックス権限を継承し、専門作業を担うため、Lead から取り除かれたファイルツールとコマンドツールを保持します。それでもレビューは何も変えません。reviewer の書き込み範囲は空なので、変更すべき内容を報告し、自分では変更せず、何を実行し、そのコマンドが何を書いたかを述べます。範囲外への書き込みが本当に必要なチームメイトは、作業開始前にカードへ記録したうえで Lead から明示的な例外を得ます。
 
-カードを in_review に移す前に、所有者または Lead がロールと変更パス（または base と head のコミット）を指定して `research_scope_check` を実行する。違反は、変更を所有ロールへ移すか、Lead が承認した例外を記録することで解消し、カード進行中に範囲を広げない。プロジェクトは `AGENTS.md` やカードで範囲を狭めたり広げたりでき、そのステップではカードが優先され、後のセッションも同じ規則を読む。
+作業項目を in_review に移す前に、所有メンバーまたは Lead が、ロールと、変更パスまたは base と head のコミットを指定して `research_scope_check` を実行します。違反は、変更を所有ロールへ移すか、Lead が承認した例外を記録することで解消します。カードの途中で範囲を広げることはありません。プロジェクトは `AGENTS.md` やカードで範囲を狭めたり広げたりでき、そのステップではカードが優先されるため、後のセッションも同じ規則を読みます。
 
 ## 実験の着手条件
 
-計算資源は意思決定のために使い、作業量のために使わない。簡単なスモークテストを超える実行は、判定ルールを書き残すまで開始しない。ルールは「中止」を返せなければならない。着手前に、その実行が決着させる問い、仮説、支持と見なす効果量を含む期待結果、それを反証する結果、中止基準、上回るべきベースライン、決着させられる最小のパイロット、計算予算を設計文書かワークログに記録する。この記録のない実行は着手できない。
+計算資源は活動量ではなく意思決定のために使います。簡単なスモークテストを超える実行の前に、設計文書かワークログに、その実行が決着させる問い、仮説、支持と見なす効果量を含む期待結果、それを反証する結果、中止基準、上回るべきベースライン、最も安価なパイロット、予算を記録します。この記録のない実行は着手できず、規則は「中止」を返せなければなりません。
 
-まずパイロットを回す。仮説をまだ反証し得る最小構成（1 シード、1 分割、部分集合、短い学習時間）で実行し、事前登録した閾値と照らして読み、拡大するかどうかを明示的に決める。パイロットが閾値に届かなければ、そのラインを停止し、負の結果を記録して報告する。差を平均で消すためにシードや変種を追加してはならない。変数は一度に一つだけ変え、実行前に交絡を明示し、実行途中のプロトコル変更は理由とともに記録する。実行は予算、同一失敗の 2 回目、指標が動かなくなること、の三つでも打ち切る。
+チームはまずパイロットを回します。仮説をなお反証し得る最小の構成を、事前登録した閾値と照らして判断し、そのうえで拡大するかどうかを明示的に決めます。パイロットが閾値に届かなければ、そのラインを停止し、負の結果を記録して報告します。差を平均で消すためにシードや変種を追加してはなりません。変数は一度に一つだけ変え、実行途中のプロトコル変更は理由とともに記録します。実行は予算、同じ失敗の 2 回目、指標が動かなくなることによっても打ち切ります。
 
-Lead が実行を承認し、runner は記録がなければ起動を拒否し、reviewer は結果ゲートで実行が事前登録ルールに一致したか、停止決定が覆されずに守られたかを確認する。
+Lead が実行を承認し、runner は事前記録がなければ起動を拒否し、reviewer は結果ゲートで、実行が事前登録した規則に一致したか、停止の決定が覆されずに守られたかを確認します。
 
 ## セッションの継続性
 
-Work that may span sessions is stored as JSON under `.research/worklog/`: `plan.json` for objective, milestones, next step and decisions, and one `items/<id>.json` per item. JSON is the only state; no `PLAN.md`, `INDEX.md` or card views are generated. `.research/worklog/PROGRESS.md` is the append-only English progress log, written with `research_worklog op=note` and read with `op=progress`; do not edit it by hand.
+セッションは会話であり、プロジェクトそのものではありません。仕事を運ぶのはワークログと git で、チャット、チーム、バックグラウンドジョブはセッションとともに消えます。すでにワークログのあるプロジェクトで最初の実質的な操作を行う前に、エージェントは `research_state` を呼び、計画したり計算資源を使ったりする前に、これから引き受ける 1 件を読みます。
 
-セッションは会話であり、プロジェクトそのものではありません。`.research/worklog/`、git、アーキテクチャカードが仕事を保持し、チャット・チーム・バックグラウンドジョブはセッションとともに消えます。再開時はまず `research_state` を呼びます。
+ワークログは `research_project` が返すプロジェクトルートにあり、セッションのサブディレクトリにはないため、そのプロジェクトのすべてのセッションが 1 つのストアを共有します。`.research/` のストア、git、メモリは永続し、`.research/worklog/PROGRESS.md` は追記専用の語りであり、チームメイトの会話とバックグラウンドジョブはセッションの中にだけ存在します。後のセッションが知る必要のあることは、セッションが終わる前にツールを通じて記録します。
 
-ターンを超えて続く実行や長時間ジョブは、ジョブやターミナルのハンドル、ホスト、開始時刻、完了見込み、それが支える決定規則を作業項目ファイルか PLAN に残す。再開時はまず生存を確認し、ハンドルが消えていれば孤児として扱い、成果物を突き合わせたうえで採用・再起動・停止をユーザーに諮る。同じ作業を黙って二度走らせない。既に存在しないセッションが保持するカードは、引き継がずユーザーに再オープンを求める。
+ターンを超えて存続する実行や長時間ジョブは、ジョブまたはターミナルのハンドル、ホスト、開始時刻、完了見込み、決定規則を、その項目の `next` と `evidence` フィールドに残します。再開時はまず生存を確認し、孤立した実行は突き合わせたうえで、黙って二度走らせるのではなく、採用・再起動・停止のいずれかとしてユーザーに諮ります。存在しなくなったセッションが保持する作業項目は、引き継がず、ユーザーに再オープンを求めます。
 
 ## リサーチサイドバー
 
 <img src="images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
 
-*The Research sidebar with a neutral demo project: all nine roles, architecture cards grouped by category, work items including a completed one, three sample experiments and three synthetic reading-list entries.*
+*中立的なデモプロジェクトを使った Research サイドバー。9 つの役割すべて、カテゴリ別にグループ化されたアーキテクチャカード、完了済みの 1 件を含む作業項目、3 つのサンプル実験、3 つの合成読書リスト項目を示します。*
 
-このタブは、チームが今何をしていて、どこで止まり、次に何が来るかを示します：`.research/worklog/plan.json` の目標、`.research/worklog/items/` の進行中の作業項目（完了したものは「已完成」スイッチの背後）、ライフサイクルと承認状態を持つ実行（完了したものは同じスイッチの背後。`runs/` 配下で `manifest.json` を持つディレクトリだけが実行として数えられます）、プロジェクトが定義したグループごとのアーキテクチャカード、そして稼働中のチームです。作業項目や実行をクリックすると行が展開し、もう一度クリックすると折りたたまれます。`parent` で所属するゲート項目を指す内部ステップはその項目の中に入れ子になり、最上位の行と同じように展開・折りたたみでき、複数の行を同時に開け、実行されそうな順に並びます。文献セクションは、チームが `research_literature` で維持するプロジェクトの読書リストを表示します：エージェントが定義したカテゴリと、Zotero 項目キーごとのカード（展開すると markdown のメモ）です。 アーキテクチャ・作業項目・実験・文献の各セクションは見出しから折りたためます（開いているときは下向きの矢印、閉じているときは右向きの矢印）。折りたたみ状態はこのマシンに記憶され、開いた一覧はそれぞれ高くなったカードの中でスクロールし、一覧が先頭または末尾の項目に達したあとは、ホイールでパネル全体がスクロールします。 文献のカテゴリはそれぞれ独立して折りたたまれ、既定では閉じています。開いた状態もこのマシンに記憶されます。作業項目と実行の行には @ ボタンがあり、短い参照をチャット入力欄に挿入します。
+プリセットは右サイドバーに Research パネルのタブを追加します。このタブは、チームが今何をしているか、どこで止まっているか、次に何が来るかに答えます。計画からの目標、JSON ストアの進行中の作業項目（完了したものは「已完成」トグルの中）、ライフサイクルと承認状態を持つ実行（完了したものは同じ「已完成」トグルの内側にあり、`runs/` 配下で `manifest.json` を持つディレクトリだけが実行として数えられます）、プロジェクトが定義したグループごとのアーキテクチャカード（各グループは境界線付きのカードで、名前が固定の左セルに、チップが右に折り返して並びます）、そして稼働中のチームです。作業項目や実験をクリックすると行が展開します。項目は完全なタイトル、次のアクション、ブロック理由、証拠、チェックリストを開き、実行はその問い、仮説、決定規則、理由、時刻を開きます。もう一度クリックすると折りたたまれます。`parent` で自分が仕えるゲート項目を指す内部ステップは、その項目の中に入れ子になり、項目を展開すると現れます。進行中のゲート項目は既定で展開されます。入れ子のステップは最上位の行と同じように振る舞い、クリックで展開・折りたたみができ、複数の行を同時に開けます。並び順は実行されそうな順で、進行中が最初、次に todo、blocked、in review、完了したものが最後で、同じ区分の中では最も古いスタンプが先です。作業項目のヘッダーには「阻塞项决策方式」のセレクトもあります。「人工决策」は新しいブロッカーをあなたのために保持し、「智能决策」はそれを advisor に送り、advisor は `research_decision` で回答を記録し、項目は blocked ではなく合意された次のステップに進みます。文献セクションは、チームが `research_literature` で維持するプロジェクトの読書リストを描画します。エージェントが定義したカテゴリ（関連研究、手法、モデル、データセットなど）、Zotero のアイテムキーごとに論文タイトルを示す 1 枚のカード、そして `\cite{key}`、コンポーザーへの挿入、Zotero で開く操作を備えた展開可能な Markdown ノートです。アーキテクチャ、作業項目、実験、文献の各セクションは見出しから折りたためます（開いているときは下向きのシェブロン、閉じているときは右向きのシェブロン）。折りたたみ状態はこのマシンに記憶され、それぞれ高くなったカードの内側でスクロールします。一覧が最初または最後の行に達すると、ホイールはパネル全体のスクロールを続けます。文献のカテゴリはそれぞれ独立して折りたたまれ、既定では閉じています。開いている集合もこのマシンに記憶されます。作業項目と実験の行には @ ボタンがあり、短い参照をチャット入力欄に挿入します。
 
-アーキテクチャカードは `.research/architecture/` に JSON で保存されるノードとエッジの図で、1 枚につき 1 ファイルです。エージェントは `research_architecture` ツールで読み書きするため、図はスライドの中ではなく設計と同期したままになります。カードはパネル内で SVG として描画され、ノードの上をドラッグして範囲選択でき、選択したノードは会話に引用でき、残すべき内容はカードのメモとして保存され、エージェントは回答前にそれを読みます。`dsh-better-sidebar` がインストールされていればそれ経由で、なければネイティブの右サイドバーに登録されます。
-
-パネルは稼働中のチームも表示します。各メンバーの名前・役割・モデル・状態（実行中または待機中）と、そのメンバーが担当する作業項目です。
-
-実験セクションは実行を新しい順に並べ、実行中なら経過時間、完了なら所要時間を表示します。各実行は明確なライフサイクル（登録済み、承認待ち、承認済み、実行中、完了、停止、失敗、却下）を持ち、`research_experiment` ツールが進めます。register は判断ルール・seed・予算を書き、start は未承認なら拒否し、finish は完了・停止・失敗を理由とともに記録します。見出しには切り替え（承認が必要 / 自動承認）があり、承認待ちの実行は承認・却下ボタンを表示して結果を manifest に書き込み、リストは枠内でスクロールします。
+アーキテクチャカードは `.research/architecture/` に JSON で保存されるノードとエッジの図で、カードごとに 1 ファイルです。エージェントは `research_architecture` ツールで読み書きするため、図はスライドの中でずれるのではなく、設計と歩調を合わせたままになります。図はエージェントのためにレイアウトされます。保存時にはすべてのラベルを測定し、dagre でボックスを配置します。左から右への流れを優先し、サイドバーでそのほうが明らかに読みやすい場合に限って上から下へ切り替えるため、手作業で位置を決めるものはありません。このレイアウト以前に保存されたカードも、パネルが読むときに同じ方法でレイアウトされます。エージェントは描画結果を見られないため、`op=check` が結果を数値的に監査します。重なった、または近すぎるボックス、キャンバスの外のボックス、交差するエッジ、ボックスを通るエッジです。`op=arrange` は、編集では救えないカードを再レイアウトします。カードはパネル内の対話的な React Flow キャンバスとして描画されます。各ノードはタイトルの上に色付きの種別バッジを示し、その下に最大 3 行の説明を置きます。エッジはラベルを持ち、ノードにホバーすると種別と id が要約の上の 2 つの枠付きバッジとして表示されます。キャンバスをドラッグまたはパンすると、ドラッグが終わるまでホバーカードは消えます。ノードの上をボックスでドラッグすると選択され、選択範囲は会話に引用できます。残す価値のある内容はカードのノートとして保存され、エージェントは答える前にそれを読みます。作業項目は `architectures` 関連リストでアーキテクチャカードを指定でき、展開した項目はそれらをボタンとして表示します。クリックするとアーキテクチャセクションが展開され、そのカードが開きます。カードとノードの説明は 120 文字を上限とする要約です。ホバーカードは要約の全体を示し、より長い詳細はノートに置きます。タブは `dsh-better-sidebar` がインストールされていればそれ経由で登録され、そうでなければネイティブの右サイドバーにフォールバックします。
 
 パネルは `panel/` 配下の独立したモジュールで、設定ページとは別に単独で有効化・無効化できます。各会話の右サイドバーのタブとして表示されます。
 
-方法を説明するカードはデザイナーが、実装を説明するカードはビルダーが所有し、どのグループに分けるかはプロジェクト自身が決めます。アドバイザーは設計・実装の判断をレビューする前にこれらのカードを読み、レビュアーは結果ゲートで照合します。中ボタンのドラッグでキャンバスを移動し、ツールバーで拡大し、ノード上をドラッグして範囲選択して注記できます。
+チームセクションは、稼働中のチームのすべてのアクティブなメンバーを Lead を先頭に一覧します。名前、役割、モデル、メンバーが実行中・待機中・起動中・失敗のどれか、および所有する作業項目です。Lead のサブエージェントツリーから稼働中のチームを読むため、ログではなく実行状態のビューです。古いセッションが、サブエージェントが名前を持つ前にチームメイトを作成した場合、パネルはセッション ID を表示する代わりに、セッションの `team/member` レコードから名前を復元します。一覧に載るのはプリセット自身のチームメイトです。標準ロール名、`spawn_teammate_with_model` が起動したときに記録された子、旧ロスターのメンバーです。アーカイブ済みメンバーはこのセクションから隠れますが、`research_team_member op=list` は理由とともに報告し続けます。同じ Lead の下に他のプラグインが作成したサブエージェントは表示されません。
+
+方法を説明するカードは designer が、実装を説明するカードは builder が、プロジェクトが定義する任意のグループで所有します。advisor は設計や実装の判断をレビューする前にそれらを読み、reviewer は結果ゲートでそれらを確認します。中ボタンでドラッグするとキャンバスをパンし、ツールバーからズームし、ノードの上をボックスでドラッグすると注記のために選択できます。
+実験セクションは実行を新しい順に一覧し、それぞれがどれだけ続いているか、またはどれだけかかったかを示します。すべての実行は 1 つの明示的なライフサイクル（計画済み、承認待ち、承認済み、実行中、完了、停止、失敗、却下）に従い、エージェントは `research_experiment` ツールでそれを進めます。register は決定規則、シード、予算を書き、start はユーザーが承認するかプロジェクトモードが自動になるまで拒否し、finish は完了・停止・失敗を理由とともに記録します。セクションのヘッダーには承認スイッチ（承認が必要 / 自動）があり、承認待ちの実行は承認・却下ボタンを表示してその内容をマニフェストに書き込み、一覧は成長すると自分のボックスの中でスクロールします。
 
 ## ワークログと協働
 
-状態遷移は固定表に従います（`todo → in_progress → in_review → done`）。`blocked` と `canceled` は側状態です。`blocked` には理由が必要で、ゲートには証拠が 1 件以上必要で、各遷移は項目の履歴に残ります。
+ワークログが記録です。その状態は `.research/worklog/` 配下の JSON で、`plan.json` と作業項目ごとの `items/<id>.json` です。書き込みはツールが行います。`research_worklog`（init、list、get、note、progress、update、claim、gate、plan）、`research_decision`、`research_evidence`、`research_design`、そしてチーム状態全体を 1 回で読む `research_state` です。`.research/worklog/PROGRESS.md` は `op=note` が書き込む追記専用の英語進捗ログで、正本は JSON であり、編集すべき PLAN/INDEX/カードの写しはありません。
 
-ゲートでは、担当者が証拠付きチェックリスト、実行サマリー、コミット範囲、次のアクションを作業項目ファイルに書き、変更パスに `research_scope_check` を実行してから状態を `in_review` にします。reviewer は証拠付きの PASS/FAIL を書き、Lead はゲート到達時またはユーザーの判断が必要なときだけカード id、状態、証拠を報告します。`done` は承認が必要な作業項目ではユーザーの承認だけが設定でき、内部ステップは担当者が自身で閉じます。`blocked` は継続不可、`canceled` は今後進めないという意味です。
+作業項目は、所有者、状態（`todo`、`in_progress`、`in_review`、`blocked`、`done`、`canceled`）、次のアクション、任意の証拠とチェックリスト項目、および種別（内部ステップかゲート対象の成果物）を持ちます。すべての内部ステップは、既存のゲート対象項目を `parent` として指定しなければなりません。ゲート対象項目はトップレベルで parent を持てないため、階層は最大 1 段です。有効なゲート対象 parent を持たない既存の内部項目は、parent を 1 つ修復するかゲート対象に変換するまで拒否されます。引き受けは `op=claim` で、別の所有者が保持する項目の引き継ぎは拒否します。`in_review` の項目に未完了のステップを追加すると、その項目は `in_progress` に戻ります。`done` または `canceled` の項目は新しい未完了ステップを拒否するため、レビューは常にそのステップを覆います。状態遷移は 1 つの表に従います。`todo -> in_progress -> in_review -> done` で、`blocked` と `canceled` は側状態です。`blocked` には理由が必要で、ゲートには少なくとも 1 件の証拠エントリまたは注記付きチェックリスト項目が必要で、すべての遷移は項目の履歴に残ります。ゲートでは、所有者が証拠付きのチェックリスト、実行サマリー、`base..head` の範囲を記録し、項目は `in_review` に移ります。作業項目は成果物を運べます。パネルはファイルごとに 1 つのボタンを表示し、クリックすると右サイドバーで開きます。`research_worklog` op=update と `deliverables: [{ label, path }]` で登録します。`path` はプロジェクトルートからの相対パスです（http(s) リンクには `url` を使います）。テキスト、ソースコード、Markdown、HTML、CSV、画像、PDF、Office ファイルはサイドバーのプレビュータブで開きます。アーカイブ、メディアファイル、バイナリの実行生成物など、そのプレビューが描画できないものは OS の既定アプリケーションに渡されます。reviewer は PASS/FAIL を記録し、`done` はユーザーの承認操作のままです。サイドバーはすべての `in_review` 項目に「确认完成」/「退回」を表示し、モデルがそれを書くことはありません。
+
+```text
+research_worklog op=init                 # plan.json, no views
+research_worklog op=update kind=gated    # a gate that needs the user
+research_worklog op=claim                # take it as your role
+research_worklog op=gate                 # in_review with evidence
+research_state                           # the whole team state in one read
+```
+
+チーム協働が有効なとき、ホストは独自の Agent Teams ポリシーも注入し、`team_task_*` を共有タスクボードとして示します。記録はここに残します。チームタスクは、永続的な記録を必要としない内部の割り当てにだけ使い、ゲート、証拠、決定、実行マニフェスト、ユーザー承認は `.research/worklog/` と `runs/` に保ちます。完了したチームタスクがワークログのゲートの代わりになることはありません。
 
 `docs/` はユーザーが読む成果物なので、命名規則を一つに揃えています。番号は「シリーズ」にだけ使います。レポートのシリーズは `001-<slug>` の番号付きフォルダ（3 桁、追加のみ、再番号付けなし、欠番可）に置き、番号・題名・日付・作業項目 id を `docs/reports/INDEX.md` に記録します。設計は `docs/design/<design-id>.md` の 1 ファイル、論文は `main.tex` と `NN-<slug>.tex` の節ファイル、共有の図は `docs/figures/fig-<slug>.<ext>` で、それ以外の図は所属する文書のフォルダに置きます。成果物は正本を一つだけ持ち、同じ名前の別形式は語幹を共有し（`report.md` と `report.docx`）、改訂はファイルを置き換えて `final` や `v2` を付けません。名前は ASCII slug、本文はユーザーの言語です。作成したパスはすべて作業項目の `deliverables` に登録します。
 
-```text
-User goal
-Lead:  research_project -> research_state
-       -> research_worklog op=update (status=todo, next) + send_message
-Member: research_worklog op=claim -> work
-        -> research_worklog op=gate (evidence, summary, base..head, next)
-Internal steps stay JSON items; no markdown mirror is generated
-Reviewer: independent PASS/FAIL with evidence
-Advisor: optional independent recommendation at key decisions or final review
-Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when a gate needs the user
-User:  accept -> research_worklog op=update with by="user" (agents can never do that)
-```
-
-各内部ステップは、`parent` に既存の gated な作業項目を必ず指定します。gated な項目はトップレベルの成果物であり parent を持てないため、階層は最大 1 段です。既存の内部項目に有効な parent がない場合は、parent を追加するか gated に変換して修復するまで、再書き込みできません。
+この規律の全体は、プリセットのプロンプトとプロジェクトの `AGENTS.md` にあります。
 
 ## Git ワークフロー
 
-破壊的またはリスクの高い変更は、既定ブランチを直接編集せず、ステップ名のブランチ（例 `task/<title>+<id>`。ゲート対象の作業はカード、内部作業はチームタスク）で行います。カードまたはチームタスクには base と head のコミットを記録し、reviewer は `git diff <base>..<head>` をコードレビューの根拠とし、受け入れチェックも再実行します。
+このモードは実質的な作業が始まるときに永続的な追跡を初期化し、要求が実際の作業か単純な質問かはエージェントが判断します。まだリポジトリの中にないワークスペースでは、エージェントは `research_workspace_init` を呼び、`.research/worklog/` に `plan.json` を用意して `git init` を実行します。入れ子のリポジトリを作ることはなく、足場をコミットすることもありません。
 
-ブランチはカードが受け入れられた後にのみマージし、その後削除します。データセット、チェックポイント、ログ、キャッシュなどの生成物はリポジトリに入れません。git リポジトリでない場合は、ファイルハッシュのスナップショットとカードの証拠でレビューします。
+破壊的またはリスクの高い変更は、既定ブランチを直接編集するのではなく、ステップ名のブランチ（たとえば `task/<title>+<id>`。`<id>` はゲート対象か内部かを問わない作業項目の id）で行います。項目には base と head のコミットが記録され、reviewer は `git diff <base>..<head>` をコードレビューの根拠として読み、受け入れチェックも再実行します。
+
+ブランチは項目が受け入れられた後にのみマージし、その後削除します。データセット、チェックポイント、ログ、キャッシュなどの生成物はリポジトリに入れません。プロジェクトが git リポジトリでない場合、レビューはファイルハッシュのスナップショットと項目に記録された証拠にフォールバックします。
 
 ## ワークログ
 
-On resume call `research_state` first, then read the tail of `PROGRESS.md`; use `research_worklog op=get` for the item and latest evidence. JSON is the only state; `PROGRESS.md` is the narrative.
+セッションをまたぐ可能性のある作業は、コードの隣、プロジェクトルートに小さく境界のある記録を保ちます。`.research/worklog/plan.json` は目標、現在のマイルストーン、次のアクション、ブロッカー、日付付きの決定を保持し、`items/<id>.json` が作業項目ごとに 1 つあります。`.research/worklog/PROGRESS.md` は、エージェントが再開時に読む短い追記専用の英語の語りを加えますが、項目の状態を複製しません。
+
+再開時、エージェントは `research_state` を呼び、次にこれから引き受ける 1 件だけを読み、ストア全体は読みません。`session_search` は、セッション履歴が利用できる場合のフォールバックであり、記録ではありません。進捗ログは履歴を書き換えるのではなく、読み手の末尾制限によって境界づけられます。ストアはツールが書くため、どのセッションもテンプレートをコピーする必要はありません。
 
 ## チームモデルプロファイル
-
-各ロールの説明は、そのロールが使うツールを列挙し、読み取り専用のものを明示します。研究者の説明では、論文の登録と証拠の記録を依頼事項ではなく作業の一部として行います。
 
 設定ページは既定のチームメンバー用に複数の名前付きモデルプロファイルを保持し、次回の spawn には選択中のものを使用します。
 
@@ -253,7 +257,9 @@ Plugins → dsh-research-team-preset → research-team-settings → Configure
 - **モデル**: すべての provider のモデルを含む 1 つのドロップダウン。provider のグループヘッダーはクリックできません。モデルを選ぶと provider と model の両方が設定されます。
 - **推論強度**: 選択中のモデルが公開している強度に、モデルの既定値オプションを加えた 2 つ目のドロップダウン。
 
-モデルが空の場合は「Lead のルートを継承」、強度が空の場合は「モデルの既定値を使用」を意味します。`spawn_teammate_with_model` は `model` が省略されたときに選択中プロファイルの役割ごとの既定値を読み、明示的な `model` はそれを上書きします。通常の `subagent` は常に Lead を継承します。
+モデルが空の場合は「Lead のルートを継承」、強度が空の場合は「モデルの既定値を使用」を意味します。`spawn_teammate_with_model` は `model` が省略されたときに選択中プロファイルの役割ごとの既定値を読み、明示的な `model` はそれを上書きします。設定されたルートを持たない役割のチームメイトは Lead のルートを継承します。
+
+ルートの解決は spawn 時に行われ、プロセス内ストアにフォールバックする前に `$DSH_HOME/research-team-settings.json` を直接読みます。そのため、Plugins ページが一度も保存されていないうちに開いたセッションでも、設定済みのルートを解決できます。チームは 8 つの標準ロールに限られ、チームメイトの名前はそのロール名であるため、`spawn_teammate_with_model` は他の名前を拒否し、ロールだけでルートが決まります。アクティブなプロファイルにそのロールのルートがない場合、チームメイトは Lead のルートを継承し、ツールの結果にはそう述べる `diagnostics` 注記が付きます。Lead は provider と model の名前を推測する代わりに、`research_team_routes` を呼んで設定済みの表を読めます。`research_team_member op=reset` で開始された置換は、そのロールに同じルートを使います。別名（`builder-2`）はホストの永続名の規則を満たすためにだけ生成されます。
 
 推奨される能力ティア（あくまで出発点であり、規則ではありません）:
 
@@ -316,19 +322,21 @@ $DSH_HOME/research-team-settings.json
 
 | 設定 | 場所 | 備考 |
 | --- | --- | --- |
-| プリセット ID | `cordis.patch.yml` | `research-team`。タスクカードでは `presetId=research-team` を使う |
-| プロンプト | `prompt/` | 英語の共有コア。`plugin/prompt.js` がプリセットのペルソナとしてマウントし、役割ブリーフは `plugin/roles.js` が組み込み skill として配信 |
-| `research-modeled-teammates.enabled` | `cordis.patch.yml` | `false` にすると `spawn_teammate_with_model` とそのサービスラッパーを削除 |
+| プリセット ID | `cordis.patch.yml` | `research-team`。セッションでこのプリセットを使うときに指定します。チームメイトはこれを継承するため、選ぶプリセットはこれだけです |
+| プロンプト | `prompt/` | `plugin/prompt.js` がプリセットのペルソナとしてマウントする英語の共有コアと、`prompt/roles/` から注入されるエージェントごとの役割セクション。`plugin/roles.js` は手動で再読み込みするための組み込みスキルとしてもブリーフを提供します |
+| `research-modeled-teammates.enabled` | `cordis.patch.yml` | `false` にすると `spawn_teammate_with_model`、`research_team_member` とそれらのサービスラッパーを削除します |
 | `freshProvider` / `forkProvider` | `cordis.patch.yml` | modeled spawn ツールが使うサブエージェント provider。既定値は `spawn` / `fork` |
-| `research-team-settings` 行 | `cordis.patch.yml` | トップレベルのホスト行。パッケージルート名を保つ |
-| チームモデルプロファイル | `$DSH_HOME/research-team-settings.json` | 名前付きプロファイル。アクティブなプロファイルが 8 つの既定役割の provider/model/reasoningEffort を提供 |
+| `research-team-settings` 行 | `cordis.patch.yml` | トップレベルのホスト行。パッケージルート名を保ちます |
+| `dsh-research-team-panel` 行 | `cordis.patch.yml` | Research サイドバーモジュール用のトップレベルのホスト行。パッケージ名でマウントします |
+| チームモデルプロファイル | `$DSH_HOME/research-team-settings.json` | 名前付きプロファイル。アクティブなプロファイルが 8 つの既定役割に provider/model/reasoningEffort を供給します |
 
 ## 仕組み
 
-- **プリセット**: `cordis.patch.yml` はプリセット行をひとつだけ宣言します（`research-team`）。prompt 行、役割 brief 行、ツール行、modeled-teammates モジュールを含みます。prompt 行が全員に `prompt/core.md` をマウントし、各エージェントにその役割の brief を追加します。役割 brief 行は `skill` ツール経由で `research-role-lead` と八つの専門 brief を組み込み skill として引き続き提供し、手動で再読み込みできます。起動されたチームメイトはこのプリセットを継承し、spawn ツールはチームメイトからの呼び出しを拒否するため、チームメイトを作れるのは Lead だけです。
-- **役割ごとのルーティング**: `plugin/modeled-teammates.js` が `subagents.startActivation` を `AsyncLocalStorage` でラップし、`spawn_teammate_with_model` の呼び出しに限って `agentOptions` を注入します。公式の Agent Teams パッケージには手を加えません。 Cordis はサービスをトレース可能なプロキシとして返すため、ラッパーはメソッドの同一性ではなく自身のプロパティ記述子を検証します。
+- **プリセット**: `cordis.patch.yml` は `research-team` という 1 つのプリセット行を、prompt 行、役割ブリーフ行、ツール行、modeled-teammates サブモジュール、トップレベルの設定行とともに宣言します。prompt 行はすべてのメンバーに `prompt/core.md` をマウントし、各エージェント自身の役割のブリーフを追加します。役割ブリーフ行は、手動で再読み込みするための組み込みスキルとして `research-role-lead` と 8 つの専門ブリーフを引き続き提供します。プリセットは `@deepseek-ai/dsh-tool-subagent-control` と `@deepseek-ai/dsh-tool-agent-team` もマウントします。サブエージェントとエージェントチームのサービスを供給するのはプロファイルであり、ツールパッケージではないため、`list_agents`、`send_message`、`wait_agent`、`interrupt_agent`、`team_task_*` はプリセットが宣言するときにだけ存在します。起動されたチームメイトは 2 つ目のプリセットをマウントするのではなくこのプリセットを継承し、spawn ツールはチームメイトからの呼び出しを拒否するため、チームメイトを作れるのは Lead だけです。
+- **調整台帳**: `plugin/index.js` がプリセットスコープに英語の台帳セクション（`plugin:dsh-research-team-worklog`）を登録し、現在のプロジェクトルートを解決する `research_project` を提供します。
+- **ロールごとのルーティングとメンバーのライフサイクル**: `plugin/modeled-teammates.js` が `subagents.startActivation` を `AsyncLocalStorage` でラップし、`research_team_member op=reset` による置換を含め、modeled spawn に限って `agentOptions` を注入します。ルートは `plugin/settings-file.js`（spawn 時に読む設定 JSON）から解決し、プロセス内ストアにフォールバックするため、プリセットのサブモジュールがトップレベルの設定行によるストアの充填に依存することはありません。`research_team_member` は `workspaceRegistry.archiveSession(id, { stopActivity: true })` でアーカイブし、`unarchiveSession` で復元し、各ライフサイクル変更を `.research/team/members.jsonl` の追記専用行として記録します。パネルのロスターはアーカイブ済みの行を飛ばします。公式の Agent Teams パッケージには手を加えません。Cordis はサービスをトレース可能なプロキシとして返すため、ラッパーはメソッドの同一性ではなく自身のプロパティ記述子を検証します。
 - **設定**: `settings/index.js` がプロファイルの JSON ファイルを読み書きし、`GET/POST /api/dsh-research-team-settings` を提供します。`client/index.js` は `plugins.row.config` を通じて Plugins ページのプロファイルエディターを登録します。
-- **更新**: `plugin/settings-store.js` がメモリ内スナップショットを保持し、読み取りと spawn のたびにアクティブなプロファイルを解決します。読み取りに失敗した場合は最後に正常だったスナップショットを保持します。
+- **更新**: `plugin/settings-store.js` がメモリ内スナップショットを保持し、読み取りと spawn のたびにアクティブなプロファイルを解決し、読み取りに失敗した場合は最後に正常だったスナップショットを保持します。
 
 ## トラブルシューティング
 
@@ -343,13 +351,12 @@ $DSH_HOME/research-team-settings.json
 
 ### 各チームメイトは Lead のモデルで実行される
 
-メンバーの最初のメッセージの上に出力される spawn の結果を確認する。設定済みまたは明示的なルートが適用された場合は `requested=<provider>/<model> effort=<effort>` と表示され、どのルートにも一致しなかった場合は `requested=inherit (Lead route)` と `note:` 行が表示される。`note:` が役割名を示している場合は、その役割にアクティブなプロファイルで provider/model が設定されていない。名前が標準の役割ではないという注記は、チームメイト名に役割の語が含まれていなかったことを意味する。
+メンバーの最初のメッセージの上に出力される spawn の結果を確認してください。設定済みまたは明示的なルートが適用された場合は `requested=<provider>/<model> effort=<effort>` と表示され、どのルートにも一致しなかった場合は `requested=inherit (Lead route)` と `note:` 行が表示されます。`note:` が役割名を示している場合は、その役割にアクティブなプロファイルで provider/model が設定されていません。
 
-ほかに設定ファイルとは無関係な原因が二つある。
+ほかに、設定ファイルとは無関係な原因が二つあります:
 
-- Lead が modeled ツールではなく通常の `subagent` を呼んだ場合。これは常に Lead を継承する。persona は Lead に、modeled ツールへ `model` を渡さず、名前が不確かだからといってフォールバックしないよう求めている。
-
-- 設定行が、実行中のホストが読むのとは別の `DSH_HOME` の下に保存されている場合。`research_team_routes` が出力する `settings file:` 行と `echo $DSH_HOME` を比較する。
+- Lead が `spawn_teammate_with_model` ではなく通常の委譲ツールを使った場合。役割ごとのルートが迂回されます。persona は Lead に、modeled ツールへ `model` を渡さず、名前が不確かだからといってフォールバックしないよう求めています。
+- 設定行が、実行中のホストが読むのとは別の `DSH_HOME` の下に保存されている場合。`research_team_routes` が出力する `settings file:` 行と `echo $DSH_HOME` を比較してください。
 
 ### 設定ページが Plugins に表示されない
 
@@ -359,13 +366,15 @@ $DSH_HOME/research-team-settings.json
 
 ### チームツールが見つからない
 
-### タスクワークログのツールが見つからない
+同じプロファイルで [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) を有効化して再起動してください。インストーラーはこれを促しません。
 
-「研究パネル」は `.research/worklog/items/` の作業項目を表示します。完了した項目は「完了」トグルに入ります。登録・更新は `research_worklog` で行います。
+### サイドバーに作業項目が表示されない
+
+Research パネルは `.research/worklog/items/` から作業項目を読みます。`research_worklog` で項目を登録または更新してください。パネルは 5 秒以内にそれを取り込みます。
 
 ### `spawn_teammate_with_model` が利用できない
 
-このサブモジュールは内部のサブエージェントサービスをラップしています。DSH のアップグレードでアクティベーションの形が変わる可能性があります。失敗メッセージを確認し、ラッパーをインストールできない場合は `research-modeled-teammates.enabled: false` を設定して再起動し、通常の `subagent` を使用してください。
+このサブモジュールは内部のサブエージェントサービスをラップしています。DSH のアップグレードでアクティベーションの形が変わることがあります。失敗メッセージを確認し、ラッパーをインストールできない場合は `research-modeled-teammates.enabled: false` を設定して再起動し、プロファイルの委譲ツールを使ってください。
 
 ### プリセットが一覧にない
 
@@ -382,7 +391,7 @@ $DSH_HOME/research-team-settings.json
 - チームモデルプロファイルは `$DSH_HOME` 配下の独立した JSON ファイルにあり、DSH 標準の設定エクスポート／バックアップには含まれません。マシンを移行する場合はファイルをコピーしてください。
 - モデルメニューは provider グループ付きのネイティブ `<select>` であり、検索可能なカスタムピッカーではありません。
 - このモードはセッション開始時に 8 名のチームメイトを自動生成しません。Lead がタスクの必要に応じて役割を作成します。
-- このモードは既存リポジトリの中にリポジトリを初期化せず、ワークログやリポジトリの足場を自動でコミットすることもありません。
+- このモードは既存リポジトリの中にリポジトリを初期化せず、リポジトリの足場を自動でコミットすることもありません。
 - メンバーはサブエージェントを 1 層まで使えます。より深い委任は意図的に無効化されています。
 
 ## ライセンス
@@ -391,8 +400,6 @@ MIT。[LICENSE](../LICENSE) を参照してください。
 
 ## 謝辞
 
-「研究パネル」は `.research/worklog/items/` の作業項目を表示します。完了した項目は「完了」トグルに入ります。登録・更新は `research_worklog` で行います。
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) と [Cordis](https://github.com/cordiverse/cordis) の上に構築されています。プリセットは作業をプロジェクトのワークログに記録し、チームツールは公式の Agent Teams プロファイルバンドルから提供されます。プラグインの作者と、実際の研究プロジェクトでこのモードを試してくれるすべての人に感謝します。
 
 コントリビューションと内部開発のメモは [DEVELOPMENT.md](../DEVELOPMENT.md) にあります。
-
-

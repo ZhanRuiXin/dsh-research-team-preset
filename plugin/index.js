@@ -2394,7 +2394,7 @@ export function apply(ctx) {
   const panelHandler = async (req, res) => {
     try {
       if (!trustedRequest(req)) {
-        jsonResponse(res, 403, { ok: false, error: 'panel requests must come from the local GUI' })
+        jsonResponse(res, 403, { ok: false, code: 'panel.untrusted', error: 'panel requests must come from the local GUI' })
         return
       }
       const url = new URL(req.url ?? '/', 'http://localhost')
@@ -2406,7 +2406,7 @@ export function apply(ctx) {
       if (req.method === 'GET') {
         const root = await sessionProjectRoot(ctx, sessionId)
         if (root === undefined) {
-          jsonResponse(res, 404, { ok: false, error: 'cannot resolve the project for this session' })
+          jsonResponse(res, 404, { ok: false, code: 'panel.no-project', error: 'cannot resolve the project for this session' })
           return
         }
         const state = await panelState(ctx, root, sessionId)
@@ -2414,19 +2414,19 @@ export function apply(ctx) {
         return
       }
       if (req.method !== 'POST') {
-        jsonResponse(res, 405, { ok: false, error: 'method not allowed' })
+        jsonResponse(res, 405, { ok: false, code: 'panel.method', error: 'method not allowed' })
         return
       }
       const body = await readBody(req)
       const root = await sessionProjectRoot(ctx, typeof body?.sessionId === 'string' ? body.sessionId : undefined)
       if (root === undefined) {
-        jsonResponse(res, 404, { ok: false, error: 'cannot resolve the project for this session' })
+        jsonResponse(res, 404, { ok: false, code: 'panel.no-project', error: 'cannot resolve the project for this session' })
         return
       }
       if (body?.op === 'approval-mode') {
         const mode = body.mode === 'auto' ? 'auto' : body.mode === 'required' ? 'required' : ''
         if (mode === '') {
-          jsonResponse(res, 400, { ok: false, error: 'mode must be required or auto' })
+          jsonResponse(res, 400, { ok: false, code: 'panel.approval-mode', error: 'mode must be required or auto' })
           return
         }
         writeExperimentSettings(root, { approval: mode })
@@ -2436,7 +2436,7 @@ export function apply(ctx) {
       if (body?.op === 'decision-mode') {
         const mode = body.mode === 'advisor' ? 'advisor' : body.mode === 'human' ? 'human' : ''
         if (mode === '') {
-          jsonResponse(res, 400, { ok: false, error: 'mode must be human or advisor' })
+          jsonResponse(res, 400, { ok: false, code: 'panel.decision-mode', error: 'mode must be human or advisor' })
           return
         }
         writeWorklogSettings(root, { blockedMode: mode })
@@ -2446,7 +2446,7 @@ export function apply(ctx) {
       if (body?.op === 'approve') {
         const decision = body.decision === 'approved' || body.decision === 'rejected' ? body.decision : ''
         if (decision === '') {
-          jsonResponse(res, 400, { ok: false, error: 'decision must be approved or rejected' })
+          jsonResponse(res, 400, { ok: false, code: 'panel.decision', error: 'decision must be approved or rejected' })
           return
         }
         const result = setRunApproval(root, body.runId, decision)
@@ -2464,7 +2464,7 @@ export function apply(ctx) {
       }
       if (body?.op === 'open-zotero') {
         if (isZoteroItemKey(body.id) === false) {
-          jsonResponse(res, 400, { ok: false, error: 'id must be the 8-character Zotero item key' })
+          jsonResponse(res, 400, { ok: false, code: 'panel.zotero-key', error: 'id must be the 8-character Zotero item key' })
           return
         }
         const opened = openZoteroItem(body.id)
@@ -2474,7 +2474,7 @@ export function apply(ctx) {
       if (body?.op === 'arrange') {
         const target = readArchitectureCard(root, body.id)
         if (target === undefined) {
-          jsonResponse(res, 404, { ok: false, error: `No architecture card "${String(body.id)}".` })
+          jsonResponse(res, 404, { ok: false, code: 'panel.no-card', error: `No architecture card "${String(body.id)}".` })
           return
         }
         const arranged = arrangeArchitectureCard(target)
@@ -2511,12 +2511,12 @@ export function apply(ctx) {
       }
       if (body?.op === 'annotate') {
         if (card === undefined) {
-          jsonResponse(res, 404, { ok: false, error: 'card not found' })
+          jsonResponse(res, 404, { ok: false, code: 'panel.no-card', error: 'card not found' })
           return
         }
         const text = shortText(body.text, 800)
         if (text === '') {
-          jsonResponse(res, 400, { ok: false, error: 'note text is empty' })
+          jsonResponse(res, 400, { ok: false, code: 'panel.empty-note', error: 'note text is empty' })
           return
         }
         const targets = Array.isArray(body.targets) ? body.targets : []
@@ -2530,7 +2530,7 @@ export function apply(ctx) {
       }
       if (body?.op === 'patch') {
         if (card === undefined) {
-          jsonResponse(res, 404, { ok: false, error: 'card not found' })
+          jsonResponse(res, 404, { ok: false, code: 'panel.no-card', error: 'card not found' })
           return
         }
         const moves = new Map((Array.isArray(body.moves) ? body.moves : []).map((move) => [String(move?.id), move]))
@@ -2547,7 +2547,7 @@ export function apply(ctx) {
         jsonResponse(res, 200, { ok: true, card: next })
         return
       }
-      jsonResponse(res, 400, { ok: false, error: 'unknown operation' })
+      jsonResponse(res, 400, { ok: false, code: 'panel.unknown-op', error: 'unknown operation' })
     } catch (error) {
       jsonResponse(res, 400, { ok: false, error: error instanceof Error ? error.message : String(error) })
     }

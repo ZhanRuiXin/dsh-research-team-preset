@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Research panel",
-    "description": "The 科研 tab in the right sidebar for the Research team preset: the live team with each member's model and running state, the project's architecture cards whose nodes and edges quote into the conversation composer, the active work items (finished ones behind a 已完成 toggle), recent experiments with approve and reject for those awaiting approval, and the literature list. Every section folds from its heading, and the folded set is remembered on this machine. It reads the project worklog and runs through the preset's panel route under the session's project root, so a session without the preset shows an empty state. Turning this row off hides the tab and never edits the project's .research/ files."
+    "description": "The Research tab in the right sidebar for the Research team preset: the live team with each member's model and running state, the project's architecture cards whose nodes and edges quote into the conversation composer, the active work items (finished ones behind a 已完成 toggle), recent experiments with approve and reject for those awaiting approval, and the literature list. Every section folds from its heading, and the folded set is remembered on this machine. It reads the project worklog and runs through the preset's panel route under the session's project root, so a session without the preset shows an empty state. Turning this row off hides the tab and never edits the project's .research/ files."
   }
 }

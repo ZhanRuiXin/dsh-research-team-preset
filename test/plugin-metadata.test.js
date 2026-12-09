@@ -62,7 +62,9 @@ test('each locale carries a title and a description with the entry points', () =
   }
   const en = readJson('locale/en.json').meta
   const zh = readJson('locale/zh.json').meta
-  for (const label of ['科研团队模式', '科研', 'Plugins page']) {
+  // An English reader sees the panel's own translated labels, so this file names
+  // "Research" and "Research team" rather than the Chinese strings behind them.
+  for (const label of ['Research team preset', 'the Research tab', 'Plugins page']) {
     assert.ok(en.description.includes(label), `locale/en.json must name the exact UI label ${label}`)
   }
   for (const label of ['科研团队模式', '科研', '插件']) {

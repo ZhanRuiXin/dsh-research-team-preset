@@ -4,7 +4,7 @@
 
 **Ein DSH-Agent-Preset, das eine Sitzung in ein kleines, koordiniertes Forschungsteam verwandelt.**
 
-**Version 0.3.5** · **Aktualisiert 2026-12-01**
+**Version 0.4.0** · **Aktualisiert 2026-12-09**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <strong>Deutsch</strong> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -12,20 +12,23 @@
 
 ## Überblick
 
-Research Team Mode ist ein DSH-Agent-Preset, mit dem sich End-to-End-Forschung als Team statt in einem einzigen Chat betreiben laesst. Der Lead plant die Arbeit, fuehrt das Worklog-Register (Work-Item-Dateien fuer Nutzer-Gates, INDEX-Zeilen fuer interne Schritte), verteilt Arbeit, integriert Ergebnisse und kommuniziert mit der nutzenden Person. Acht Standardrollen decken Beratung, Literatur und Evidenz, Datenbeschaffung, Versuchsdesign, Code, Laeufe, unabhaengige Pruefung und das Schreiben des Papers ab.
+Research Team Mode ist ein DSH-Agent-Preset, mit dem sich End-to-End-Forschung als Team statt in einem einzigen Chat betreiben lässt. Der Lead plant die Arbeit, führt das Worklog (ein JSON-Speicher unter `.research/worklog/` mit einem Eintrag pro Arbeitspaket, gated oder intern), verteilt Arbeit, integriert Ergebnisse und kommuniziert mit der nutzenden Person. Acht Standardrollen decken Beratung, Literatur und Evidenz, Datenbeschaffung, Versuchsdesign, Code, Läufe, unabhängige Prüfung und das Schreiben des Papers ab.
 
 Der Modus ist für Forschung gedacht, die sich über Tage oder Wochen erstreckt, nachvollziehbare Evidenz benötigt und von klaren Rollengrenzen profitiert. Er ist kein Modus für einmalige Fragen und Antworten: Der Lead erstellt nur die Rollen, die eine Aufgabe tatsächlich braucht.
+
+Das Preset hat einen gemeinsamen Kern für das ganze Team. `prompt/core.md` enthält die gemeinsame Disziplin und wird von `plugin/prompt.js` eingebunden; dieselbe Zeile hängt den Brief der jeweiligen Rolle aus `prompt/roles/` an, sodass der Lead den Lead-Brief erhält und ein Teammitglied den Brief, der von `spawn_teammate_with_model` festgehalten wurde. Die Briefs bleiben über `plugin/roles.js` als Skills `research-role-<role>` zum manuellen Nachladen verfügbar. Jedes Mitglied führt dasselbe Preset mit demselben cachebaren gemeinsamen Präfix aus und trägt nur die Regeln, die es braucht.
 
 ## Auf einen Blick
 
 | | |
 | --- | --- |
 | **Standardrollen** | 8: advisor, designer, researcher, data, builder, runner, reviewer, writer |
-| **Workflow** | Gate-basiert: interne Schritte als Worklog-Indexzeilen, Nutzer-Gates als Work-Item-Dateien; erstellen, uebernehmen, ausfuehren, berichten, pruefen, Abnahme durch die nutzende Person |
-| **Abschluss** | Ein Freigabe-Element endet in `in_review`, nur die nutzende Person setzt `done`; interne Schritte schliesst der Verantwortliche selbst |
+| **Workflow** | Gate-basiert: jedes Arbeitspaket ist ein Work-Item; das JSON-Register ist der einzige Zustand, mit einem fortlaufenden englischen Fortschrittslog; anlegen, übernehmen, ausführen, berichten, prüfen, Abnahme durch die nutzende Person |
+| **Abschluss** | Ein gated-Element endet in `in_review`, nur die nutzende Person schließt es; einen internen Schritt schließt sein Verantwortlicher |
 | **Modell-Routing** | Provider, Modell und Reasoning-Effort pro Rolle über ein Einstellungsformular auf der Plugins-Seite |
-| **Git** | Wird beim Start substanzieller Arbeit vom Agenten initialisiert; destruktive Änderungen auf einem Branch; Zusammenführung erst nach Abnahme |
-| **Worklog** | JSON store under `.research/worklog/` plus an append-only `PROGRESS.md`; no generated Markdown views; resume reads `research_state` first; each turn also opens with a short reminder of open items, live cards and unfinished runs |
+| **Git** | Wird beim Start substanzieller Arbeit vom Agenten initialisiert; Branches für destruktive Änderungen; Zusammenführung erst nach Abnahme |
+| **Worklog** | JSON-Speicher unter `.research/worklog/` plus ein fortlaufendes `PROGRESS.md`; keine generierten Markdown-Ansichten; das Wiederaufnehmen liest zuerst `research_state`; jeder Turn beginnt außerdem mit einer kurzen Erinnerung an offene Einträge, laufende Karten und unfertige Läufe |
+| **Kontinuität** | Ein Speicher pro Projekt an dessen Wurzel; eine fortgesetzte Sitzung ruft `research_state` auf und liest den einen benötigten Eintrag; Speicher und Git tragen den Zustand über Sitzungen hinweg |
 | **Laufzeit** | PTC (`run_code` + generiertes SDK), eine Subagent-Ebene pro Mitglied |
 
 ## Für wen es gedacht ist
@@ -53,10 +56,12 @@ Ein negatives Ergebnis früherer Arbeit beschränkt die Methode, die Daten und d
 
 ## Voraussetzungen
 
+Research Team Mode ist ein **profilweites DSH-Bundle**. Das Bundle installiert oder aktiviert die Profil-Bundles, die es nutzt, nicht selbst; der Paketinstaller von DSH kümmert sich um npm-Abhängigkeiten, nicht um Feature-Bundles. Aktivieren Sie die Abhängigkeiten zuerst im selben Profil.
+
 | Funktion | Provider | Hinweise |
 | --- | --- | --- |
 | DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | Entwickelt gegen `0.2.3-alpha.3`; andere Releases können funktionieren, sind aber nicht garantiert |
-| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | Stellt `send_message`, `wait_agent`, `interrupt_agent` und die Team-Services bereit; das Preset fuehrt seine Arbeit im Worklog, nicht in Team-Tasks |
+| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | Teilt den Aufgaben-DAG und Änderungswarten über einen Subagent-Baum; Teammitglieder sind fortsetzbare Subagent-Kinder, und das Preset führt seine Arbeit im eigenen Worklog. Jede im Profil geöffnete Sitzung erhält Team-Zusammenarbeit, auch ältere Workspaces, sodass der Schalter 智能体团队协作 nicht von Hand gesetzt werden muss. |
 | PTC-Laufzeit | [`@deepseek-ai/dsh-agent-tool-presentation`](https://github.com/deepseek-ai/deepseek-harness) und [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | Teil der DSH-Basis; aktiviert `run_code` |
 
 **Optionale Integrationen.** Diese Plugins stammen von anderen Autoren. Das Preset läuft ohne sie und installiert nichts; fügen Sie eines nur hinzu, um das Team damit zu verknüpfen:
@@ -64,7 +69,7 @@ Ein negatives Ergebnis früherer Arbeit beschränkt die Methode, die Daten und d
 - **Zotero** (`dsh-zotero`) — die Werkzeuge der geteilten Bibliothek (`zotero_*`) und der paper-fetch-Importpfad. Ohne es nutzt die Literaturarbeit Semantic Scholar, arXiv und das Web; die Evidenztabelle hält weiterhin Aussage, Quelle und Fundstelle fest.
 - **Mnemon** (`dsh-mnemon`) — dauerhafte Notizen über Sitzungen hinweg (`mnemon_*`). Ohne es tragen Worklog und `CHANGELOG.md` die Kontinuität.
 
-Wenn eine Abhängigkeit fehlt, kann der Modus trotzdem teilweise geladen werden, aber die Team-Tools, das Worklog oder die Einstellungsseite sind dann nicht verfügbar. Der Plugin-Manager fragt diese Bundles nicht ab und verknüpft sie nicht automatisch.
+Wenn eine Abhängigkeit fehlt, kann der Modus trotzdem teilweise geladen werden, aber die Team-Tools oder die Einstellungsseite sind dann nicht verfügbar. Der Plugin-Manager fragt diese Bundles nicht ab und verknüpft sie nicht automatisch.
 
 ## Installation
 
@@ -72,21 +77,22 @@ Dieses Preset wird als DSH-Bundle ausgeliefert und ist auf npm als `dsh-research
 
 ### Installation über die DSH-Plugins-Seite
 
+1. **Aktivieren Sie die erforderlichen Bundles** im Zielprofil: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). Die optionalen Integrationen oben können jetzt oder später hinzugefügt werden.
 2. Öffnen Sie **Einstellungen → Plugins** und klicken Sie auf **Hinzufügen**.
-3. Fügen Sie die Installationsquelle ein: `dsh-research-team-preset@0.3.5` für das npm-Paket, `github:ZhanRuiXin/dsh-research-team-preset#v0.3.5` um die Quelle zu pinnen, oder `link:/absolute/path/to/dsh-research-team-preset` für einen lokalen Checkout.
+3. Fügen Sie die Installationsquelle ein: `dsh-research-team-preset@0.4.0` für das npm-Paket, `github:ZhanRuiXin/dsh-research-team-preset#v0.4.0` um die Quelle zu pinnen, oder `link:/absolute/path/to/dsh-research-team-preset` für einen lokalen Checkout.
 4. **Starten Sie DSH neu.** Preset-Zeilen und die Client-Hälfte des Bundles werden beim Start geladen.
 5. **Prüfen Sie, dass das Bundle im selben Profil aktiviert ist**, öffnen Sie dann **eine neue Sitzung** und wählen Sie **Research Team Mode** in der Modusauswahl.
 
 ### Installation über die Kommandozeile
 
 ```text
-dsh plugin add dsh-research-team-preset@0.3.5
+dsh plugin add dsh-research-team-preset@0.4.0
 ```
 
 Um stattdessen die Quelle zu pinnen statt den Registrierungsserver:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.3.5
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.4.0
 ```
 
 > Der Modus ist ein profilweites Bundle: Die Installation in einem Profil aktiviert ihn nicht in einem anderen. Wiederholen Sie Installation und Voraussetzungen für jedes Profil.
@@ -103,23 +109,19 @@ research_workspace_init        # seed .research/worklog/ JSON, no views
 
 Eine typische erste Aufgabe:
 
-Mit eingeschalteter Team-Zusammenarbeit injiziert der Host zusätzlich seine eigene Agent-Teams-Richtlinie, die `team_task_*` als gemeinsames Aufgabenboard nennt. Der Nachweis bleibt hier: Team-Aufgaben dienen nur kurzfristigen internen Zuweisungen ohne dauerhafte Aufzeichnung; Gates, Evidenz, Entscheidungen, Lauf-Manifeste und Nutzerabnahme liegen in `.research/worklog/` und `runs/`. Eine abgeschlossene Team-Aufgabe ersetzt kein Gate im Worklog.
-
-Ein Arbeitselement kann Lieferdateien tragen: das Panel zeigt eine Schaltfläche je Datei, ein Klick öffnet sie in der rechten Seitenleiste. Registriert werden sie mit `research_worklog` op=update und `deliverables: [{ label, path }]`, wobei `path` relativ zum Projektstamm ist (`url` für einen http(s)-Link). Text, Quellcode, Markdown, HTML, CSV, Bilder, PDF und Office-Dateien öffnen in einem Vorschau-Tab der Seitenleiste; Archive, Mediendateien und binäre Laufzeitartefakte kann diese Vorschau nicht darstellen, sie gehen an die Standardanwendung des Systems.
-
 ```text
 User: "Survey the literature on X, implement the baseline, and draft the method section."
-Lead: research_project -> research_state -> research_worklog op=update (status=todo, next) + send_message
-Members: research_worklog op=claim -> work -> research_worklog op=gate (evidence, next) + send_message
-Reviewer: independent PASS/FAIL with evidence
-Lead: summarize -> user acceptance (research_worklog op=update, by="user")
+Lead: research_project -> research_worklog (gated item at a user gate, internal item otherwise) -> send_message
+Members: research_worklog op=claim -> work -> op=gate with checklist evidence and base..head -> send_message
+Reviewer: independent PASS/FAIL with evidence through research_worklog op=update
+Lead: summarize -> a gated item goes to user acceptance (done, set by the user); internal steps close on their own
 ```
 
 ## Standardteam
 
 | Rolle | Verantwortung |
 | --- | --- |
-| `advisor` | Unabhängige Bewertung von Richtung, Framing, zentralen Behauptungen, Evidenzlage und Paper-Strategie. Standardmäßig konstruktiv: was trägt, die wenigen Probleme, die das Ergebnis bedrohen, für jedes die kleinste Reparatur oder eine konkrete Alternative, dann proceed / revise / stop. Nur Beratung, kein Gate |
+| `advisor` | Unabhängige Bewertung von Richtung, Framing, zentralen Behauptungen, Evidenzlage und Paper-Strategie, dazu ein geordnetes Portfolio möglicher Ideen und Innovations-Framings, wenn der Lead eines anfragt. Das Review ist standardmäßig konstruktiv: was trägt, die wenigen Probleme, die das Ergebnis bedrohen, für jedes die kleinste Reparatur oder eine konkrete Alternative, dann proceed / revise / stop. Nur Beratung, kein Gate |
 | `researcher` | Literatursuche, Beschaffung, Close Reading, Evidenzextraktion und eine Evidenztabelle Behauptung → Quelle → Fundstelle. Durchsucht zuerst die gemeinsame Zotero-Bibliothek, importiert bei fehlender Arbeit das vollständige Paper in der offiziellen Version of Record samt PDF, dedupliziert nach DOI/Titel und teilt `zotero://`-Referenzen mit dem Team |
 | `data` | Beschaffung externer Datensätze und Modellgewichte, einschließlich Verfügbarkeit der Quelle und Lizenz-/Zugangsstatus, Download-Werkzeugen mit Wiederaufnahme und Umgang mit Rate-Limits, Integritätsprüfung gegen Herausgeber-Hashes, Entpacken, Manifest-Vertrag, einer kleinen validierten Stichprobe und des Disk-Ledgers. Schreibt keinen Trainingscode und ändert das Evaluationsprotokoll nicht |
 | `designer` | Verantwortet das Experiment-Design-Dokument: Fragen und Hypothesen, Protokoll und Kontrollen, Baselines, Ablationen, Metriken und statistischen Plan, Compute-Budget sowie die Kontrolle von Design-Änderungen, während Läufe laufen; schreibt keinen Produktionscode und führt keine Experimente aus |
@@ -128,17 +130,19 @@ Lead: summarize -> user acceptance (research_worklog op=update, by="user")
 | `reviewer` | Unabhängige Verifikation von Literaturnotizen, Code, Ergebnissen und Paper-Behauptungen/-Zitaten; PASS/FAIL mit blockierender Evidenz |
 | `writer` | LaTeX-Paper-Entwurf: Prosa, Abschnitte, Tabellen, Bildunterschriften, Zitate und Abbildungscode; führt keine Experimente aus und ändert weder Code noch Modelle |
 
-Der Lead verantwortet Zielklärung, Zerlegung, Worklog-Verwaltung, Zuweisung, Integration, Zusammenfassungen, die Zusammenstellung der finalen Artefakte und die Auslieferung. Mitglieder dürfen für eine abgegrenzte Teilaufgabe eine Subagent-Ebene nutzen; sie können keine Teammitglieder erstellen. Der Lead hält seinen eigenen Werkzeugeinsatz schlank, bevorzugt eine kurze Statusmeldung an den Nutzer gegenüber einem weiteren Routinearuf und überlässt die eigentliche Tiefenarbeit dem zuständigen Mitglied.
+Der Lead verantwortet Zielklärung, Zerlegung, Worklog-Verwaltung, Zuweisung, Integration, Zusammenfassungen, die Zusammenstellung der finalen Artefakte und die Auslieferung. Jeder Rollen-Brief nennt die Werkzeuge, die diese Rolle ausführt, und kennzeichnet die schreibgeschützten; der Brief des Researchers macht Bibliothekssuche, Ablage in der Leseliste und Evidenzerfassung zu Standardabläufen, die als Teil der Arbeit geschehen statt auf Anfrage. Mitglieder dürfen für eine abgegrenzte Teilaufgabe eine Subagent-Ebene nutzen; sie können keine Teammitglieder erstellen. Der Lead hält seinen eigenen Werkzeugeinsatz schlank, bevorzugt eine kurze Statusmeldung an die nutzende Person gegenüber einem weiteren Routinearuf und überlässt die eigentliche Tiefenarbeit dem zuständigen Mitglied. Delegation ist der Standard: Der Lead ordnet jeden Arbeitsstrom vor dem Start seiner Rolle zu, behält nur Integration und den Kanal zur nutzenden Person und gibt einen Fachschritt an seinen Owner zurück, sobald er bemerkt, dass er ihn selbst ausführt. Nur eine kleine Aufgabe mit einem einzigen Arbeitsstrom ist die Ausnahme; eine große geht an ihre Rolle. Ein Arbeitspaket eines Mitglieds lässt der Lead für den Owner unbeansprucht, schickt das Paket eines ausgefallenen Mitglieds mit `research_team_member op=reset` an ein frisches Mitglied derselben Rolle und nennt die Aufteilung in seinem ersten Update, damit die nutzende Person umlenken kann, bevor die Rechenzeit verbraucht ist.
 
-**Mitglied wechseln.** DSH kann einen Teamkollegen nicht löschen: Ein Teamkollege ist eine dauerhafte untergeordnete Sitzung des Lead, und der Host reserviert seinen Namen für die Lebensdauer der Lead-Sitzung im Subagent-Katalog; kein Host-Tool und keine API entfernt die Katalogzeile oder gibt den Namen frei. Das Preset bietet den von DSH unterstützten Lebenszyklus über `research_team_member`, das nur der Lead aufrufen darf: `op=list` zeigt aktive und archivierte Mitglieder; `op=archive` unterbricht das Mitglied, schreibt es in das dauerhafte Workspace-Archiv, sodass es keinen weiteren Turn ausführt, und blendet es im Panel aus (`list_agents` zeigt es weiterhin als inactive, der Name bleibt reserviert); `op=restore` hebt die Archivierung auf und bringt die frühere Unterhaltung zurück; `op=reset` setzt den Kontext zurück: Es startet ein neues Mitglied derselben Rolle unter dem nächsten freien Alias (`builder-2`, `builder-3`, …) mit leerem Kontext, injiziertem Rollen-Brief und angewendeter Rollenroute und archiviert danach das alte Kind. Sprich das Ersatzmitglied über den zurückgegebenen Alias an; der Worklog-Owner bleibt die Rolle. Das Ersatzmitglied wird vor dem Archivieren gestartet, sodass ein fehlgeschlagener Start das Team unverändert lässt; scheitert danach nur die Archivierung, trägt das Ergebnis eine Warnung und der Vorgang kann wiederholt werden. Um ein laufendes Mitglied nur zu pausieren, nutze `interrupt_agent`.
+**Mitglied wechseln.** DSH kann einen Teamkollegen nicht löschen: Ein Teamkollege ist eine dauerhafte untergeordnete Sitzung des Lead, und der Host reserviert seinen Namen für die Lebensdauer der Lead-Sitzung im Subagent-Katalog; kein Host-Tool und keine API entfernt die Katalogzeile oder gibt den Namen frei. Das Preset bietet den von DSH unterstützten Lebenszyklus über `research_team_member`, das nur der Lead aufrufen darf: `op=list` zeigt aktive und archivierte Mitglieder; `op=archive` unterbricht das Mitglied, schreibt es in das dauerhafte Workspace-Archiv, sodass es keinen weiteren Turn ausführt, und blendet es im Panel aus (`list_agents` zeigt es weiterhin als inactive, der Name bleibt reserviert); `op=restore` hebt die Archivierung auf und bringt die frühere Unterhaltung zurück; `op=reset` setzt den Kontext zurück: Es startet ein neues Mitglied derselben Rolle unter dem nächsten freien Alias (`builder-2`, `builder-3`, …) mit leerem Kontext, injiziertem Rollen-Brief und angewendeter Rollenroute und archiviert danach das alte Kind. Sprich das Ersatzmitglied über den zurückgegebenen Alias an; der Worklog-Owner bleibt die Rolle. Das Ersatzmitglied wird vor dem Archivieren gestartet, sodass ein fehlgeschlagener Start das Team unverändert lässt; scheitert danach nur die Archivierung, trägt das Ergebnis eine Warnung und das alte Mitglied kann erneut archiviert werden. Um ein laufendes Mitglied nur zu pausieren, nutze `interrupt_agent`.
 
-![How the Lead routes work through the team](images/lead-flow-en.png)
+![Der Lead verteilt Arbeit über das Team](images/lead-flow-en.png)
 
-*The Lead routes assignments to the eight specialist roles; each role returns an artifact to the shared plan, runs, evidence and draft the Lead integrates.*
+*Der Lead verteilt Aufgaben auf die acht Fachrollen; jede Rolle liefert ein Artefakt an den gemeinsamen Plan, die Läufe, die Evidenz und den Entwurf zurück, die der Lead integriert.*
 
 ### Gemeinsame Zotero-Bibliothek
 
-Der Researcher behandelt die Zotero-Bibliothek der nutzenden Person als die gemeinsame Literaturquelle des Teams. Er durchsucht vorhandene Sammlungen und Einträge vor dem offenen Web, nutzt angehängte PDFs und Passagen aus den Annotationen erneut und importiert eine fehlende Arbeit nur in ihrer offiziellen Version of Record, mit angehängtem PDF und einsortiert in eine Projekt-Sammlung. Importe deduplizieren nach DOI und Titel, lassen Tags und Sammlungen der nutzenden Person unberührt und halten die `zotero://`-Referenz des Eintrags in der Evidenztabelle und auf der Worklog-Karte fest, sodass jedes Teammitglied dasselbe Paper liest und der Reviewer dieselben Seiten stichprobenartig prüfen kann. Liegt der Volltext hinter einer Paywall oder existieren nur Metadaten, hält der Researcher den Link fest und markiert die Evidenz als reine Metadaten (metadata-only), statt einen Ersatz zu importieren.
+Die gemeinsame Bibliothek ist außerdem über das Werkzeug `research_zotero` des Presets erreichbar, das direkt mit der lokalen API von Zotero spricht: Lesezugriffe brauchen keinen Schlüssel, der erste Schreibzugriff fragt Zotero nach einem lokalen API-Schlüssel, den die nutzende Person mit „Always Allow“ merken kann (das Preset legt ihn im Credential-Store des Hosts ab und fällt auf `~/.dsh/research-team/zotero-key.json` zurück, wenn das Profil keinen Credentials-Dienst einbindet, sodass spätere Schreibzugriffe und DSH-Neustarts ihn wiederverwenden statt erneut zu fragen, und parallele erste Schreibzugriffe teilen sich eine Autorisierungsanfrage), und jede Änderung wird an `.research/library-log.jsonl` angehängt. Es deckt den gesamten Lebenszyklus eines Eintrags ab — `search` mit Limit/Offset und Tag- oder Sammlungsbereich, `create`, `update`, Tags und Sammlungszugehörigkeit, Kindnotizen (`note`, `noteUpdate`, `noteDelete`) — sowie alles, was eine Übernahme braucht: `attach` führt den dreiphasigen Upload von Zotero aus, der das PDF eines Papers in die Bibliothek legt, `export` liefert BibTeX, BibLaTeX, RIS oder CSL JSON, `annotations`, `fulltext` und `file` lesen Markierungen, indizierten Text und Pfad eines PDFs, `fields` listet die gültigen Felder eines Eintragstyps, und Umbenennen, Verschieben und Löschen von Sammlungen, gespeicherte Suchen und der Papierkorb (`delete`/`restore`) verwalten den Rest. Tag- und Sammlungsänderungen lesen, mischen und schreiben unter der Eintragsversion, sodass eine gleichzeitige Änderung fehlschlägt statt zu überschreiben; destruktive Operationen brauchen `confirm: true` und verschieben Objekte nur in den Papierkorb. Die `zotero_*`-Schreibwerkzeuge des Hosts behalten ihre Plan-Karte pro Änderung, verwenden Sie diese also, wenn die nutzende Person jede Änderung prüfen möchte.
+
+Der Researcher behandelt die Zotero-Bibliothek der nutzenden Person als die gemeinsame Literaturquelle des Teams. Er durchsucht vorhandene Sammlungen und Einträge vor dem offenen Web, nutzt angehängte PDFs und Passagen aus den Annotationen erneut und importiert ein fehlendes Paper nur in seiner offiziellen Version of Record, mit angehängtem PDF und einsortiert in eine Projekt-Sammlung. Importe laufen standardmäßig über `research_zotero`, sodass das Team den lokalen API-Schlüssel einmal anfragt statt einer Plan-Karte pro Schreibzugriff; die `zotero_*`-Schreibwerkzeuge des Hosts bleiben dem Fall vorbehalten, dass die nutzende Person jede Änderung prüfen möchte. Importe deduplizieren nach DOI und Titel, lassen Tags und Sammlungen der nutzenden Person unberührt und halten die `zotero://`-Referenz des Eintrags in der Evidenztabelle und in der Evidenz des Eintrags fest, sodass jedes Teammitglied dasselbe Paper liest und der Reviewer dieselben Seiten stichprobenartig prüfen kann. Liegt der Volltext hinter einer Paywall oder existieren nur Metadaten, hält der Researcher den Link fest und markiert die Evidenz als reine Metadaten (metadata-only), statt einen Ersatz zu importieren.
 
 ### Beratendes Review
 
@@ -146,94 +150,92 @@ Der Advisor ist ein wissenschaftlicher Mitdenker, kein Torwächter. Zuerst benen
 
 Jede Konsultation wird vom Lead vorbereitet, statt das Gespräch weiterzuleiten. Der Lead übersetzt die Frage des Nutzers in die Entscheidung, die der Advisor beantworten muss, mit der strittigen Aussage oder dem Plan, der aktuellen Evidenz und ihrem Geltungsbereich, den Optionen auf dem Tisch, den Randbedingungen und dem, was der Nutzer von der Antwort braucht; eine vage oder überladene Frage wird zuerst zugespitzt, und die Rohfassung des Nutzers sowie der interne Verlauf des Teams werden nicht mitgeschickt. Der Advisor wird einmal pro Entscheidungspunkt konsultiert, nicht um zu bestätigen, was der Lead aus der Evidenz selbst vertreten kann, und nicht um die eigene Arbeit des Leads zusammenzufassen; die Antwort erreicht den Nutzer als wissenschaftliches Ergebnis und als die Entscheidung, die sie offen lässt, nicht als weitergeleiteter Text.
 
+Braucht die Aufgabe einen Innovationspunkt, sendet der Lead einen eigenen Ideen-Brief, der die Lücke, die Evidenz und ihren Geltungsbereich, die Randbedingungen und das Budget nennt. Der Advisor antwortet mit einem kleinen, geordneten Portfolio unterscheidbarer, prüfbarer Ideen, jede mit ihrer Neuheit gegenüber der nächsten verwandten Arbeit, dem minimalen Experiment, das sie widerlegen würde, der wichtigsten Konfundierung oder dem Risiko und einem groben Aufwand. Der Lead wählt, welche Idee er mit `research_decision` festhält; der Designer verantwortet weiterhin das formale Protokoll, und ein Review behält das Format proceed / revise / stop.
+
 ## Design-Verantwortung
 
 Der Lead verfasst das Experiment-Design nicht. Bei designlastiger Arbeit verantwortet der Designer ein Design-Dokument im Projekt-Workspace (`docs/design/<name>.md` oder am bestehenden Design-Ort des Projekts): Fragestellung und Hypothesen, Protokoll und Kontrollen, Baselines, Ablationen, Metriken und statistischer Plan, Compute-Budget sowie ein Änderungsprotokoll für Design-Änderungen, die während laufender Läufe vorgenommen werden.
 
 Der Builder setzt das Design um, der Runner führt es aus, und der Reviewer prüft am Proposal-Gate, ob das Design die Frage beantworten kann, und am Results-Gate, ob die Ausführung dazu passt. Der Advisor gibt am Proposal-Gate eine unabhängige wissenschaftliche Einschätzung ab. Der Lead bestätigt, dass das Design-Dokument vorliegt und die Zulieferungen von Researcher und Data vorhanden sind, und nimmt den Schritt dann an oder gibt ihn zurück. Bei implementierungsgetriebener Arbeit entwirft der Builder das Design und der Advisor prüft es einmal.
 
-An einem abschließenden oder risikoreichen Gate kann der Reviewer einen frischen, einmaligen, begrenzten Subagenten, der nicht schreibt, als unabhängige zweite Prüfung starten. Der Subagent erhält ein in sich geschlossenes Review-Paket; sein PASS/FAIL ist beratend, und der Reviewer zeichnet das Urteil. Er ist kein Teammate, erscheint nicht im Team-Panel, und der Reviewer fällt auf seine eigene Prüfung zurück, wenn `subagent` oder die Delegationstiefe nicht verfügbar ist.
+An einem abschließenden oder risikoreichen Gate kann der Reviewer einen frischen, einmaligen, begrenzten Subagenten als unabhängige zweite Prüfung starten. Der Subagent erhält ein in sich geschlossenes Review-Paket und darf nicht schreiben, keine Experimente ausführen und nicht delegieren; sein PASS/FAIL ist beratend, und der Reviewer hält das Urteil fest. Er ist kein Teammitglied, erscheint nicht im Team-Panel, und der Reviewer fällt auf seine eigene Prüfung zurück, wenn `subagent` oder die Delegationstiefe nicht verfügbar ist.
 
 ## Schreibbereich
 
-Each role writes only inside its own envelope. Advisor and reviewer write nothing; researcher owns `literature/`, `notes/`, `.research/docs/`; data owns `data/`, `manifests/`, download scripts under `scripts/`, `reports/`, and `docs/reports/` for user-facing reports; designer owns `docs/design/`, `.research/designs/`, `.research/architecture/`; builder owns `src/`, `configs/`, `tests/`; runner owns `runs/`, `logs/`, `checkpoints/`; writer owns `docs/paper/` and `docs/figures/` (old `paper/` and `figures/` remain accepted); the Lead has no file or command tools and records integration work through the ledger. Reading, searching and card comments stay open to everyone. `docs/` holds user-facing deliverables only; internal state lives under `.research/`.
+Jede Rolle schreibt nur innerhalb ihres eigenen Schreibbereichs. Advisor und Reviewer schreiben nichts; der Researcher verantwortet `literature/`, `notes/` und `.research/docs/`; Data verantwortet `data/`, `manifests/`, Download-Skripte unter `scripts/`, `reports/` und `docs/reports/`; der Designer verantwortet `docs/design/`, `.research/designs/` und `.research/architecture/`; der Builder verantwortet `src/`, `configs/` und `tests/`; der Runner verantwortet `runs/`, `logs/` und `checkpoints/`; der Writer verantwortet `docs/paper/` und `docs/figures/` (die alten Pfade `paper/` und `figures/` werden für bestehende Projekte weiterhin akzeptiert); der Lead hat keine Datei- oder Befehlswerkzeuge und hält seine Integrationsarbeit über das Register fest. Lesen, Suchen und die Annotation auf einer Architekturkarte stehen allen offen. `docs/` enthält nur nutzerseitige Lieferergebnisse; interner Zustand gehört unter `.research/`.
 
-Der Bereich ist ein Vertrag, keine Vorliebe: Eine Änderung, die einer anderen Rolle gehört, wird an deren Owner gemeldet statt vom falschen Mitglied geschrieben. Der Advisor wird schreibgeschützt gestartet, weil er nur denkt; jede andere Rolle, den Reviewer eingeschlossen, erbt die Sandbox-Berechtigung des Leads. Ein Review ändert trotzdem nichts, denn der Schreibbereich des Reviewers ist leer: Er meldet, was sich ändern muss, statt es selbst zu ändern; ein Teammate, das wirklich außerhalb seines Bereichs schreiben muss, erhält vor Arbeitsbeginn eine ausdrückliche Ausnahme vom Lead, die auf der Karte festgehalten wird. Die Werkzeugsperre ist die Ausnahme: Die Fachrollen behalten die Datei- und Befehlswerkzeuge, die dem Lead entzogen sind, weil sie die Facharbeit leisten.
+Der Schreibbereich ist ein Vertrag, keine Vorliebe: Eine Änderung, die einer anderen Rolle gehört, wird an deren Owner gemeldet statt vom falschen Mitglied geschrieben. Der Advisor wird schreibgeschützt gestartet, weil er nur denkt; jede andere Rolle, den Reviewer eingeschlossen, erbt die Sandbox-Berechtigung des Leads und behält die Datei- und Befehlswerkzeuge, die dem Lead entzogen sind, weil sie die Facharbeit leisten. Ein Review ändert trotzdem nichts: Der Schreibbereich des Reviewers ist leer, deshalb meldet er, was sich ändern muss, statt es zu ändern, und er nennt, was er ausgeführt hat und was diese Befehle geschrieben haben. Jedes Teammitglied, das wirklich außerhalb seines Schreibbereichs schreiben muss, erhält vor Arbeitsbeginn eine ausdrückliche Ausnahme vom Lead, die auf der Karte festgehalten wird.
 
-Bevor eine Karte nach in_review wandert, führt der Owner oder der Lead `research_scope_check` mit der Rolle und entweder den geänderten Pfaden oder den Base- und Head-Commits aus. Ein Verstoß wird behoben, indem die Änderung an die zuständige Rolle wandert oder die vom Lead genehmigte Ausnahme festgehalten wird — nie durch Aufweichen des Bereichs mitten in der Karte. Ein Projekt kann einen Bereich in `AGENTS.md` oder auf der Karte enger oder weiter fassen; für diesen Schritt gilt die Karte, damit eine spätere Sitzung dieselbe Regel liest.
+Bevor ein Arbeitspaket nach in_review wandert, führt das verantwortliche Mitglied oder der Lead `research_scope_check` mit der Rolle und entweder den geänderten Pfaden oder den Base- und Head-Commits aus. Ein Verstoß wird behoben, indem die Änderung an die zuständige Rolle wandert oder die vom Lead genehmigte Ausnahme festgehalten wird; nie durch Aufweichen des Schreibbereichs mitten in der Karte. Ein Projekt kann einen Schreibbereich in `AGENTS.md` oder auf der Karte enger oder weiter fassen; für diesen Schritt gilt die Karte, damit eine spätere Sitzung dieselbe Regel liest.
 
 ## Zulassung von Experimenten
 
-Rechenzeit wird für eine Entscheidung ausgegeben, nicht für Betriebsamkeit. Kein Lauf über einen trivialen Smoke-Test hinaus beginnt, bevor seine Entscheidungsregel schriftlich vorliegt, und die Regel muss „stopp" zurückgeben können. Vor dem Start wird im Designdokument oder Worklog festgehalten: die Frage, die der Lauf entscheidet, die Hypothese, das erwartete Ergebnis samt Effektstärke, die als Beleg gilt, das Ergebnis, das es widerlegen würde, das Abbruchkriterium, die zu schlagende Baseline, der günstigste Pilot, der es entscheiden könnte, und das Rechenbudget. Ein Lauf ohne diesen Eintrag wird nicht zugelassen.
+Rechenzeit wird für eine Entscheidung ausgegeben, nicht für Betriebsamkeit. Vor einem Lauf, der über einen trivialen Smoke-Test hinausgeht, hält das Designdokument oder das Worklog fest: die Frage, die der Lauf entscheidet, die Hypothese, das erwartete Ergebnis und die Effektstärke, die als Beleg gelten würde, das Ergebnis, das es widerlegen würde, das Abbruchkriterium, die Baseline, die es schlagen muss, den günstigsten Piloten und das Budget. Ein Lauf ohne diesen Eintrag wird nicht zugelassen, und die Regel muss „stopp“ zurückgeben können.
 
-Zuerst der Pilot: die kleinste Konfiguration, die die Hypothese noch widerlegen kann (ein Seed, ein Split, eine Teilmenge, ein kürzerer Horizont), gegen die vorab festgelegte Schwelle gelesen, und erst dann eine ausdrückliche Entscheidung zu skalieren. Verfehlt der Pilot die Schwelle, wird die Linie gestoppt, das negative Ergebnis festgehalten und berichtet; es werden keine zusätzlichen Seeds oder Varianten ergänzt, um den Abstand wegzumitteln. Geändert wird eine Variable auf einmal, die Störgröße wird vor dem Lauf benannt, und eine Protokolländerung mitten im Lauf wird mit Grund protokolliert. Ein Lauf ist zudem begrenzt durch das Budget, durch denselben Fehler beim zweiten Mal und durch eine Metrik, die sich nicht mehr bewegt.
+Das Team pilotiert zuerst: die kleinste Konfiguration, die die Hypothese noch scheitern lassen kann, gemessen an der vorab festgelegten Schwelle, und erst dann eine ausdrückliche Entscheidung zu skalieren. Verfehlt der Pilot die Schwelle, stoppt die Linie, das negative Ergebnis wird festgehalten und berichtet, und es werden keine zusätzlichen Seeds oder Varianten ergänzt, um den Fehlschlag wegzumitteln. Geändert wird eine Variable auf einmal, eine Protokolländerung mitten im Lauf wird mit ihrem Grund protokolliert, und ein Lauf ist zudem durch das Budget, durch denselben Fehler, der sich zweimal wiederholt, und durch eine Metrik begrenzt, die sich nicht mehr bewegt.
 
 Der Lead lässt den Lauf zu, der Runner verweigert den Start ohne den Pre-Flight-Eintrag, und der Reviewer prüft am Ergebnisse-Gate, ob die Ausführung der vorab festgelegten Regel entsprach und ob eine Stoppentscheidung beachtet statt überstimmt wurde.
 
 ## Sitzungsübergreifende Kontinuität
 
-Eine Sitzung ist ein Gespräch, nicht das Projekt: `.research/worklog/`, git und die Architekturkarten tragen die Arbeit; Chat, Team und Hintergrundjobs überleben die Sitzung nicht. Beim Wiederaufnehmen zuerst `research_state` aufrufen, dann den betroffenen Eintrag und seine Evidenz lesen.
+Eine Sitzung ist ein Gespräch, nicht das Projekt: Das Worklog und Git tragen die Arbeit, während Chat, Team und Hintergrundjobs die Sitzung nicht überleben. Vor der ersten substanziellen Aktion in einem Projekt, das bereits ein Worklog hat, ruft der Agent `research_state` auf und liest den einen Eintrag, den er übernimmt, bevor er plant oder Rechenzeit ausgibt.
 
-Eine Sitzung ist ein Gespräch, nicht das Projekt: `.research/worklog/`, git und die Architekturkarten tragen die Arbeit; Chat, Team und Hintergrundjobs überleben die Sitzung nicht. Beim Wiederaufnehmen zuerst `research_state` aufrufen.
+Das Worklog liegt an der Projektwurzel, die `research_project` zurückgibt, nicht in einem Sitzungsunterverzeichnis, sodass jede Sitzung am Projekt denselben Speicher teilt. Der Speicher unter `.research/`, Git und das Gedächtnis sind dauerhaft; `.research/worklog/PROGRESS.md` ist die fortlaufende Erzählung, und Unterhaltungen mit Teammitgliedern sowie Hintergrundjobs leben nur in der Sitzung. Alles, was eine spätere Sitzung wissen muss, wird über die Werkzeuge festgehalten, bevor die Sitzung endet.
 
-Ein Lauf oder Langzeitjob, der den Turn überlebt, hinterlässt Job- oder Terminal-Handle, Host, Startzeit, erwartetes Ende und die Entscheidungsregel, der er dient, in der Kartendatei oder im PLAN. Beim Wiederaufnehmen wird zuerst die Lebendigkeit geprüft; ein verwaister Lauf wird abgeglichen und dem Nutzer als übernehmen, neu starten oder stoppen vorgelegt, statt still zweimal zu laufen. Eine Karte, die eine nicht mehr existierende Sitzung hält, wird dem Nutzer zum Wiederöffnen gemeldet und nie übernommen.
+Ein Lauf oder Langzeitjob, der den Turn überlebt, hinterlässt Job- oder Terminal-Handle, Host, Startzeit, erwartetes Ende und Entscheidungsregel in den Feldern `next` und `evidence` des Eintrags. Beim Wiederaufnehmen prüft der Agent zuerst die Lebendigkeit, und ein verwaister Lauf wird abgeglichen und der nutzenden Person als übernehmen, neu starten oder stoppen vorgelegt, statt still zweimal zu laufen. Ein Arbeitseintrag, der von einer nicht mehr existierenden Sitzung gehalten wird, wird der nutzenden Person zum Wiederöffnen gemeldet und nie übernommen.
 
 ## Forschungs-Seitenleiste
 
-<img src="images/panel-en.png" alt="Research panel with illustrative project data" width="100%">
+<img src="images/panel-en.png" alt="Forschungs-Panel mit illustrativen Projektdaten" width="100%">
 
-*The Research sidebar with a neutral demo project: all nine roles, architecture cards grouped by category, work items including a completed one, three sample experiments and three synthetic reading-list entries.*
+*Die Forschungs-Seitenleiste mit einem neutralen Demo-Projekt: alle neun Rollen, nach Kategorie gruppierte Architekturkarten, Arbeitspakete einschließlich eines abgeschlossenen, drei Beispiel-Experimente und drei synthetische Einträge der Leseliste.*
 
-Der Tab beantwortet, was das Team gerade tut, wo es blockiert ist und was als Nächstes kommt: das Ziel aus `.research/worklog/plan.json`, die aktiven Arbeitseinträge aus `.research/worklog/items/` (erledigte hinter dem Schalter „已完成“), die Läufe mit Lebenszyklus und Genehmigungsstatus (erledigte hinter demselben Schalter; nur ein Verzeichnis unter `runs/` mit `manifest.json` zählt als Lauf), die Architekturkarten in ihren projektdefinierten Gruppen und das laufende Team. Ein Klick auf einen Arbeitseintrag oder Lauf klappt die Zeile auf, ein weiterer Klick klappt sie zu; ein interner Schritt, der mit `parent` auf seinen zugehörigen Gate-Eintrag verweist, ist in diesen eingebettet und lässt sich wie eine oberste Zeile auf- und zuklappen, mit mehreren gleichzeitig offenen Zeilen und in der Reihenfolge der wahrscheinlichen Ausführung. Ein Bereich 文献 zeigt die Leseliste, die das Team mit `research_literature` pflegt: vom Agenten benannte Kategorien und eine Karte pro Zotero-Eintragsschlüssel, deren aufgeklappter Inhalt die Markdown-Notiz ist. Die Abschnitte Architektur, Arbeitseinträge, Läufe und Literatur lassen sich über ihre Überschrift zuklappen (geöffnet ein Pfeil nach unten, geschlossen nach rechts); der Zustand wird auf diesem Rechner gemerkt, und jede geöffnete Liste scrollt in ihrer eigenen, höheren Karte; ist sie beim ersten oder letzten Eintrag angekommen, scrollt das Mausrad weiter durch das ganze Panel. Jede Literaturkategorie lässt sich einzeln aufklappen und ist standardmäßig zugeklappt; der offene Zustand wird ebenfalls auf diesem Rechner gemerkt. Arbeits- und Laufzeilen tragen einen @-Knopf, der einen kurzen Verweis in das Chat-Eingabefeld einfügt.
+Das Preset fügt der rechten Seitenleiste einen Tab „Forschung“ hinzu. Er beantwortet, was das Team gerade tut, was blockiert ist und was als Nächstes kommt: das Ziel aus dem Plan, die aktiven Arbeitspakete aus dem JSON-Speicher (erledigte liegen hinter dem Schalter 已完成), die Läufe mit ihrem Lebenszyklus und Genehmigungsstatus (erledigte liegen hinter demselben Schalter 已完成, und nur ein Verzeichnis unter `runs/`, das eine `manifest.json` trägt, zählt als Lauf), die Architekturkarten in ihren projektdefinierten Gruppen (jede Gruppe ist eine umrandete Karte mit ihrem Namen in einer festen linken Zelle und ihren Chips, die nach rechts umbrechen) und das laufende Team. Klicken Sie auf ein Arbeitspaket oder ein Experiment, um die Zeile aufzuklappen: ein Eintrag öffnet seinen vollständigen Titel, die nächste Aktion, den Blockiergrund, die Evidenz und die Checkliste; ein Lauf öffnet seine Frage, Hypothese, Entscheidungsregel, Begründung und Zeitangaben. Ein weiterer Klick klappt sie wieder zu. Ein interner Schritt, der in `parent` das von ihm bediente gated-Element nennt, ist in dieses Element eingebettet und erscheint, wenn das Element aufgeklappt wird; ein gated-Element, das in Bearbeitung ist, ist standardmäßig aufgeklappt. Eingebettete Schritte verhalten sich wie Zeilen auf oberster Ebene — klicken zum Auf- und Zuklappen, mehrere Zeilen gleichzeitig offen — und sie sind nach der wahrscheinlichen Ausführungsreihenfolge geordnet: in Bearbeitung zuerst, dann todo, blocked, in review und die erledigten zuletzt, innerhalb eines Bereichs mit dem ältesten Zeitstempel zuerst. Der Kopf 工作项 trägt außerdem ein Auswahlfeld 阻塞项决策方式: 人工决策 behält neue Blocker für Sie, 智能决策 schickt sie an den Advisor, der seine Antwort mit `research_decision` festhält, und das Element geht zum vereinbarten nächsten Schritt statt auf blocked. Ein Bereich 文献 zeigt die Leseliste, die das Team mit `research_literature` pflegt: vom Agenten definierte Kategorien (verwandte Arbeiten, Methoden, Modelle, Datensätze …), eine Karte pro Zotero-Eintragsschlüssel mit dem Titel des Papers und eine aufgeklappte Markdown-Notiz mit `\cite{key}`, Einfügen-in-den-Composer- und Öffnen-in-Zotero-Aktionen. Die Bereiche Architektur, Arbeitspakete, Experimente und Literatur lassen sich über ihre Überschriften zuklappen (geöffnet ein Pfeil nach unten, geschlossen nach rechts), der Zustand wird auf diesem Rechner gemerkt, und jede geöffnete Liste scrollt in ihrer eigenen, höheren Karte; ist sie beim ersten oder letzten Eintrag angekommen, scrollt das Mausrad weiter durch das ganze Panel. Jede Literaturkategorie lässt sich einzeln aufklappen und ist standardmäßig zugeklappt, der offene Zustand wird ebenfalls auf diesem Rechner gemerkt, und Arbeits- und Laufzeilen tragen einen @-Knopf, der einen kurzen Verweis in das Chat-Eingabefeld einfügt.
 
-Work that may span sessions is stored as JSON under `.research/worklog/`: `plan.json` for objective, milestones, next step and decisions, and one `items/<id>.json` per item. JSON is the only state; no `PLAN.md`, `INDEX.md` or card views are generated. `.research/worklog/PROGRESS.md` is the append-only English progress log, written with `research_worklog op=note` and read with `op=progress`; do not edit it by hand.
+Architekturkarten sind Knoten-Kanten-Diagramme, die als JSON unter `.research/architecture/` liegen, eine Datei pro Karte. Der Agent liest und aktualisiert sie mit dem Werkzeug `research_architecture`, damit das Diagramm mit dem Design Schritt hält statt in einer Folie zu veralten. Das Diagramm wird für den Agenten ausgelegt: Beim Speichern wird jede Beschriftung vermessen und die Kästen werden mit dagre platziert, wobei ein Fluss von links nach rechts bevorzugt und nur dann auf oben nach unten zurückgefallen wird, wenn das in der Seitenleiste eindeutig besser lesbar ist, sodass nichts von Hand positioniert wird. Karten, die vor diesem Layout gespeichert wurden, werden beim Lesen durch das Panel auf dieselbe Weise ausgelegt. Weil der Agent das gerenderte Bild nicht sehen kann, prüft `op=check` das Ergebnis numerisch — überlappende oder zu nahe Kästen, Kästen außerhalb der Zeichenfläche, sich kreuzende Kanten und Kanten, die durch einen Kasten laufen — und `op=arrange` legt eine Karte neu aus, die das Bearbeiten nicht retten kann. Eine Karte erscheint als interaktive React-Flow-Zeichenfläche im Panel: Jeder Knoten zeigt ein farbiges Art-Abzeichen über seinem Titel, dann bis zu drei Zeilen Beschreibung; Kanten tragen ihre Beschriftungen; zeigt man auf einen Knoten, erscheinen Art und ID als zwei gerahmte Abzeichen über der Zusammenfassung; Ziehen oder Verschieben der Zeichenfläche blendet die Hover-Karte aus, bis das Ziehen endet; ein Auswahlrahmen über Knoten wählt sie aus, und die Auswahl lässt sich in die Unterhaltung zitieren; was festgehalten werden soll, wird als Notiz an der Karte gespeichert, die der Agent vor seiner Antwort liest. Ein Arbeitspaket kann Architekturkarten in seiner Assoziationsliste `architectures` nennen; das aufgeklappte Element zeigt sie als Schaltflächen, und ein Klick klappt den Architekturbereich auf und öffnet diese Karte. Karten- und Knotenbeschreibungen sind Zusammenfassungen mit höchstens 120 Zeichen; die Hover-Karte zeigt die vollständige Zusammenfassung, und längere Details gehören in Notizen. Der Tab registriert sich über `dsh-better-sidebar`, wenn dieses Plugin installiert ist, und fällt sonst auf die native rechte Seitenleiste zurück.
 
-Architekturkarten sind Knoten-Kanten-Diagramme als JSON unter `.research/architecture/`, eine Datei pro Karte. Der Agent liest und aktualisiert sie mit dem Werkzeug `research_architecture`, damit das Diagramm mit dem Design Schritt hält statt in einer Folie zu veralten. Eine Karte wird im Panel als SVG gerendert; ein Auswahlrahmen über Knoten wählt sie aus, und die Auswahl lässt sich in die Unterhaltung zitieren; was festgehalten werden soll, wird als Notiz an der Karte gespeichert, die der Agent vor seiner Antwort liest. Der Tab registriert sich über `dsh-better-sidebar`, wenn dieses Plugin installiert ist, und sonst über die native rechte Seitenleiste.
+Das Panel wird als eigenes Modul unter `panel/` ausgeliefert, getrennt vom Einstellungsformular, sodass es einzeln aktiviert oder deaktiviert werden kann. Es erscheint in jeder Unterhaltung als Tab in der rechten Seitenleiste.
 
-Das Panel zeigt außerdem das laufende Team: Name, Rolle, Modell und Zustand (aktiv oder untätig) jedes Mitglieds sowie das Arbeitselement, das es besitzt.
+Der Team-Bereich listet jedes aktive Mitglied des laufenden Teams, den Lead zuerst: Name, Rolle, Modell und ob das Mitglied läuft, untätig ist, startet oder fehlgeschlagen ist, dazu das Arbeitspaket, das es besitzt. Er liest das laufende Team aus dem Subagent-Baum des Lead und ist damit eine Ansicht des laufenden Zustands, kein Protokoll; wenn eine ältere Sitzung ihre Teammitglieder erstellt hat, bevor Subagenten Namen trugen, stellt das Panel ihre Namen aus den `team/member`-Einträgen der Sitzung wieder her, statt Sitzungs-IDs zu zeigen. Es listet die eigenen Teammitglieder des Presets: Namen von Standardrollen, Kinder, die beim Start durch `spawn_teammate_with_model` erfasst wurden, und Mitglieder aus älteren Rollenlisten. Archivierte Mitglieder sind in diesem Bereich ausgeblendet; `research_team_member op=list` meldet sie weiterhin mit ihrem Grund. Subagenten, die andere Plugins unter demselben Lead erstellen, werden nicht angezeigt.
 
-Der Versuchsbereich listet die Laeufe neueste zuerst und zeigt, wie lange ein Lauf laeuft oder gelaufen ist. Jeder Lauf folgt einem festen Lebenszyklus (geplant, wartet auf Genehmigung, genehmigt, laeuft, abgeschlossen, gestoppt, fehlgeschlagen, abgelehnt) und wird ueber `research_experiment` gesteuert: register schreibt Entscheidungsregel, Seeds und Budget, start verweigert ohne Genehmigung, finish notiert abgeschlossen, gestoppt oder fehlgeschlagen mit Begruendung. Der Abschnittskopf hat einen Schalter (Genehmigung erforderlich / automatisch); ein wartender Lauf zeigt Genehmigen und Ablehnen, deren Antwort im Manifest landet, und die Liste scrollt in ihrem Rahmen.
-
-Das Panel ist ein eigenes Modul unter `panel/`, getrennt vom Einstellungsformular, und lässt sich einzeln aktivieren oder deaktivieren. Es erscheint als Tab der rechten Seitenleiste in jeder Unterhaltung.
-
-Der Designer besitzt die Karten zur Methode, der Builder die Karten zur Implementierung, in den Gruppen, die das Projekt selbst festlegt; der Advisor liest sie, bevor er eine Design- oder Implementierungsentscheidung prüft, und der Reviewer gleicht sie am Ergebnis-Gate ab. Mit der mittleren Maustaste ziehen verschiebt die Ansicht, gezoomt wird über die Werkzeugleiste, und ein Rahmen über Knoten wählt sie für eine Notiz aus.
+Der Designer verantwortet die Karten, die die Methode beschreiben, und der Builder die Karten, die die Implementierung beschreiben, in den Gruppen, die das Projekt definiert; der Advisor liest sie, bevor er eine Design- oder Implementierungsentscheidung prüft, und der Reviewer gleicht sie am Ergebnisse-Gate ab. Ziehen Sie mit der mittleren Maustaste, um die Zeichenfläche zu verschieben, zoomen Sie über die Werkzeugleiste, und ziehen Sie einen Rahmen über Knoten, um sie für eine Annotation auszuwählen.
+Der Experimentbereich listet Läufe neueste zuerst und zeigt, wie lange jeder läuft oder gelaufen ist. Jeder Lauf folgt einem ausdrücklichen Lebenszyklus (geplant, wartet auf Genehmigung, genehmigt, läuft, abgeschlossen, gestoppt, fehlgeschlagen oder abgelehnt), und der Agent steuert ihn mit dem Werkzeug `research_experiment`: register schreibt Entscheidungsregel, Seeds und Budget; start verweigert den Start, bis die nutzende Person genehmigt oder der Projektmodus automatisch ist; finish hält abgeschlossen, gestoppt oder fehlgeschlagen mit Begründung fest. Der Abschnittskopf trägt einen Genehmigungsschalter (Genehmigung erforderlich / automatisch), ein auf Genehmigung wartender Lauf zeigt Schaltflächen zum Genehmigen und Ablehnen, die in sein Manifest schreiben, und die Liste scrollt in ihrem eigenen Kasten, sobald sie wächst.
 
 ## Worklog und Zusammenarbeit
 
-Statuswechsel folgen einer festen Tabelle (`todo → in_progress → in_review → done`); `blocked` und `canceled` sind Nebenstatus. `blocked` verlangt einen Grund, ein Gate verlangt mindestens einen Evidenzeintrag, und jeder Wechsel wird in der Historie des Eintrags festgehalten.
+Das Worklog ist der Nachweis. Sein Zustand liegt als JSON unter `.research/worklog/`: `plan.json` und je eine Datei `items/<id>.json` pro Arbeitspaket. Geschrieben wird es von den Werkzeugen — `research_worklog` (init, list, get, note, progress, update, claim, gate, plan), `research_decision`, `research_evidence`, `research_design` und `research_state` für einen Lesezugriff auf den gesamten Teamzustand. `.research/worklog/PROGRESS.md` ist das fortlaufende englische Fortschrittslog, das `op=note` schreibt; das JSON ist maßgeblich, und es gibt keinen PLAN/INDEX/Karten-Spiegel zum Bearbeiten.
 
-Am Gate schreibt der Verantwortliche die Checkliste mit Evidenz, die Ausfuehrungszusammenfassung, den Commit-Bereich und den naechsten Schritt in die Kartendatei, fuehrt `research_scope_check` auf den geaenderten Pfaden aus und setzt den Status auf `in_review`. Der Reviewer schreibt ein PASS/FAIL mit Evidenz; der Lead berichtet Karten-id, Status und Evidenz nur am Gate oder wenn die Person handeln muss. `done` gehoert bei Freigabe-Elementen allein der Abnahme durch die Person, interne Schritte schliesst der Verantwortliche selbst; `blocked` heisst nicht fortfahrbar, `canceled` heisst beendet.
+Ein Arbeitspaket trägt einen Owner, einen Status (`todo`, `in_progress`, `in_review`, `blocked`, `done`, `canceled`), eine nächste Aktion, optional Evidenz und Checklistenpunkte sowie eine Art: interne Schritte und gated-Lieferungen. Jeder interne Schritt muss ein vorhandenes gated-Element als `parent` nennen; ein gated-Element steht auf oberster Ebene und darf keinen parent haben, die Hierarchie ist also höchstens eine Ebene tief. Ein vorhandenes internes Element ohne gültigen gated-parent wird abgelehnt, bis es mit einem solchen repariert oder in gated umgewandelt ist. Übernommen wird mit `op=claim`, und es verweigert, ein Element zu übernehmen, das ein anderer Owner hält. Ein offener Schritt, der einem Element in `in_review` hinzugefügt wird, setzt dieses Element auf `in_progress` zurück, und ein Element in `done` oder `canceled` lehnt neue offene Schritte ab, sodass ein Review immer seine Schritte abdeckt. Statuswechsel folgen einer Tabelle: `todo -> in_progress -> in_review -> done`, mit `blocked` und `canceled` als Nebenstatus; `blocked` verlangt einen Grund, ein Gate verlangt mindestens einen Evidenzeintrag oder einen notierten Checklistenpunkt, und jeder Wechsel wird in der Historie des Elements festgehalten. Am Gate hält der Owner die Checkliste mit Evidenz, die Ausführungszusammenfassung und den Bereich `base..head` fest, und das Element wandert nach `in_review`; ein Arbeitspaket kann Lieferdateien tragen: Das Panel zeigt eine Schaltfläche pro Datei, und ein Klick öffnet sie in der rechten Seitenleiste. Registrieren Sie sie mit `research_worklog` op=update und `deliverables: [{ label, path }]`, wobei `path` relativ zur Projektwurzel ist (oder `url` für einen http(s)-Link). Text, Quellcode, Markdown, HTML, CSV, Bilder, PDF und Office-Dateien öffnen in einem Vorschau-Tab der Seitenleiste; ein Archiv, eine Mediendatei oder ein binäres Lauf-Artefakt, das diese Vorschau nicht darstellen kann, geht an die Standardanwendung des Systems. Der Reviewer hält PASS/FAIL fest; `done` bleibt die Abnahmeaktion der nutzenden Person: Die Seitenleiste zeigt 确认完成 / 退回 an jedem Element in `in_review`, und das Modell schreibt sie nie.
+
+```text
+research_worklog op=init                 # plan.json, no views
+research_worklog op=update kind=gated    # a gate that needs the user
+research_worklog op=claim                # take it as your role
+research_worklog op=gate                 # in_review with evidence
+research_state                           # the whole team state in one read
+```
+
+Mit eingeschalteter Team-Zusammenarbeit injiziert der Host zusätzlich seine eigene Agent-Teams-Richtlinie, die `team_task_*` als gemeinsames Aufgabenboard nennt. Der Nachweis bleibt hier: Team-Aufgaben dienen nur internen Zuweisungen, die keinen dauerhaften Eintrag brauchen, und Gates, Evidenz, Entscheidungen, Lauf-Manifeste und Nutzerabnahme bleiben in `.research/worklog/` und `runs/`. Eine abgeschlossene Team-Aufgabe ersetzt nie ein Gate im Worklog.
 
 `docs/` ist das, was der Nutzer liest, deshalb gilt dort eine einheitliche Benennungsregel. Nummern gibt es nur für eine Reihe: Eine Berichtsreihe nummeriert ihre Ordner `001-<slug>` — drei Ziffern, nur anhängend, nie neu nummeriert, Lücken erlaubt — und führt Nummer, Titel, Datum und Item-ID in `docs/reports/INDEX.md`. Ein Design ist eine Datei `docs/design/<design-id>.md`, das Paper ist `main.tex` mit `NN-<slug>.tex`-Abschnitten, eine gemeinsame Abbildung ist `docs/figures/fig-<slug>.<ext>`; jede andere Abbildung liegt bei ihrem Dokument. Ein Liefergegenstand hat genau eine kanonische Datei: Formate teilen den Stamm (`report.md` und `report.docx`), eine Überarbeitung ersetzt die Datei statt `final` oder `v2` anzuhängen, und Namen sind ASCII-Slugs, während der Text der Sprache des Nutzers folgt. Jeder Pfad wird in den `deliverables` des Items eingetragen.
 
-```text
-User goal
-Lead:  research_project -> research_state
-       -> research_worklog op=update (status=todo, next) + send_message
-Member: research_worklog op=claim -> work
-        -> research_worklog op=gate (evidence, summary, base..head, next)
-Internal steps stay JSON items; no markdown mirror is generated
-Reviewer: independent PASS/FAIL with evidence
-Advisor: optional independent recommendation at key decisions or final review
-Lead:  scientific summary (claim, evidence, uncertainty) -> item id/status when a gate needs the user
-User:  accept -> research_worklog op=update with by="user" (agents can never do that)
-```
-
-Jeder interne Schritt muss ein vorhandenes gated-Arbeitselement als `parent` nennen; ein gated-Element ist eine oberste Lieferung und darf keinen parent haben, daher ist die Hierarchie höchstens eine Ebene tief. Ein vorhandenes internes Element ohne gültigen gated-parent muss repariert werden – parent ergänzen oder in gated umwandeln –, bevor es wieder geschrieben werden kann.
+Die vollständige Disziplin steht im Preset-Prompt und in der `AGENTS.md` des Projekts.
 
 ## Git-Workflow
 
-Destruktive oder riskante Änderungen laufen auf einem nach dem Schritt benannten Branch, etwa `task/<title>+<id>` (die Karte für Gate-Arbeit, der Team-Task für interne Arbeit), statt den Standardbranch direkt zu bearbeiten. Die Karte oder der Team-Task hält Base- und Head-Commit fest, und der Reviewer liest `git diff <base>..<head>` als Grundlage der Codeprüfung und führt die Abnahmeprüfungen erneut aus.
+Der Modus initialisiert die dauerhafte Nachverfolgung, wenn substanzielle Arbeit beginnt, und der Agent beurteilt, ob eine Anfrage echte Arbeit oder eine einfache Frage ist. In einem Workspace, der noch kein Repository ist, ruft der Agent `research_workspace_init` auf, das `.research/worklog/` mit `plan.json` füllt und `git init` ausführt. Er erstellt nie ein verschachteltes Repository und committet nie das Gerüst.
 
-Ein Branch wird erst nach der Abnahme der Karte zusammengeführt und danach gelöscht. Generierte Artefakte wie Datensätze, Checkpoints, Logs und Caches bleiben außerhalb des Repositories. Ist das Projekt kein Git-Repository, stützt sich die Prüfung auf einen Dateihash-Snapshot und die auf der Karte festgehaltenen Belege.
+Destruktive oder riskante Änderungen laufen auf einem nach dem Schritt benannten Branch, etwa `task/<title>+<id>` (der Work-Item-ID, gated oder intern), statt den Standardbranch direkt zu bearbeiten. Das Element hält Base- und Head-Commit fest, und der Reviewer liest `git diff <base>..<head>` als Grundlage der Codeprüfung und führt die Abnahmeprüfungen erneut aus.
+
+Ein Branch wird erst zusammengeführt, nachdem das Element abgenommen ist, und dann gelöscht. Generierte Artefakte wie Datensätze, Checkpoints, Logs und Caches bleiben außerhalb des Repositories. Ist das Projekt kein Git-Repository, stützt sich die Prüfung auf einen Dateihash-Snapshot und die auf dem Element festgehaltenen Belege.
 
 ## Worklog
 
-On resume call `research_state` first, then read the tail of `PROGRESS.md`; use `research_worklog op=get` for the item and latest evidence. JSON is the only state; `PROGRESS.md` is the narrative.
+Arbeit, die sich über Sitzungen erstrecken kann, führt ein kleines, begrenztes Protokoll neben dem Code, an der Projektwurzel. `.research/worklog/plan.json` hält Ziel, aktuellen Meilenstein, nächste Aktion, Blocker und datierte Entscheidungen; je eine Datei `items/<id>.json` hält ein Arbeitspaket. `.research/worklog/PROGRESS.md` ergänzt eine kurze, fortlaufende englische Erzählung, die ein Agent zum Wiederaufnehmen liest, ohne den Zustand der Elemente zu verdoppeln.
+
+Beim Wiederaufnehmen ruft der Agent `research_state` auf und liest dann den einen Eintrag, den er übernimmt, nie den ganzen Speicher; `session_search` ist ein Rückfall, wenn die Sitzungshistorie verfügbar ist, nicht der Nachweis. Das Fortschrittslog ist durch das Tail-Limit des Lesers begrenzt, nicht durch Umschreiben der Historie. Die Werkzeuge schreiben den Speicher, sodass keine Sitzung eine Vorlage kopieren muss.
 
 ## Team-Modellprofile
-
-Jede Rollenkurzbeschreibung nennt die Werkzeuge, die diese Rolle nutzt, und kennzeichnet die schreibgeschützten; die Kurzbeschreibung des Forschers legt Ablage von Aufsätzen und Evidenz als Teil der Arbeit an statt auf Anfrage.
 
 Die Einstellungsseite verwaltet mehrere benannte Modellprofile für die Standard-Teammitglieder und verwendet für den nächsten Spawn das ausgewählte Profil.
 
@@ -255,7 +257,9 @@ Jedes Profil hat eine Zeile pro Standardmitglied:
 - **Modell**: ein Dropdown mit den Modellen aller Provider und nicht anklickbaren Provider-Gruppenüberschriften. Die Auswahl eines Modells legt sowohl Provider als auch Modell fest.
 - **Reasoning-Effort**: ein zweites Dropdown mit den für das ausgewählte Modell angegebenen Efforts sowie einer Option für den Modellstandard.
 
-Ein leeres Modell bedeutet „Route des Lead übernehmen“; ein leerer Effort bedeutet „Modellstandard verwenden“. `spawn_teammate_with_model` liest den rollenspezifischen Standard des ausgewählten Profils, wenn `model` fehlt; ein explizites `model` überschreibt ihn. Ein einfaches `subagent` übernimmt immer die Route des Lead.
+Ein leeres Modell bedeutet „Route des Lead übernehmen“; ein leerer Effort bedeutet „Modellstandard verwenden“. `spawn_teammate_with_model` liest den rollenspezifischen Standard des ausgewählten Profils, wenn `model` fehlt; ein explizites `model` überschreibt ihn. Ein Teammitglied, dessen Rolle keine konfigurierte Route hat, erbt die Route des Lead.
+
+Die Routenauflösung findet beim Spawn statt und liest `$DSH_HOME/research-team-settings.json` direkt, bevor sie auf den In-Memory-Store zurückfällt, sodass eine Sitzung, die vor dem ersten Speichern der Plugins-Seite geöffnet wurde, die konfigurierten Routen dennoch auflöst. Das Team ist auf die acht Standardrollen beschränkt, und der Name eines Teammitglieds ist seine Rolle, deshalb lehnt `spawn_teammate_with_model` jeden anderen Namen ab, und allein die Rolle wählt die Route. Hat das aktive Profil keine Route für diese Rolle, erbt das Teammitglied die Route des Lead, und das Tool-Ergebnis trägt eine `diagnostics`-Notiz, die das sagt. Der Lead kann `research_team_routes` aufrufen, um die konfigurierte Tabelle zu lesen, statt Provider- und Modellnamen zu raten. Ein Ersatzmitglied, das `research_team_member op=reset` startet, nutzt dieselbe Route für die Rolle; sein Alias (`builder-2`) wird nur erzeugt, um die Regel des Hosts für dauerhafte Namen zu erfüllen.
 
 Empfohlene Fähigkeitsstufen, als Ausgangspunkt und nicht als Regel:
 
@@ -318,17 +322,19 @@ $DSH_HOME/research-team-settings.json
 
 | Einstellung | Ort | Hinweise |
 | --- | --- | --- |
-| Preset-ID | `cordis.patch.yml` | `research-team`; Aufgabenkarten sollten `presetId=research-team` verwenden |
-| Prompt | `prompt/` | Gemeinsamer englischer Kern, von `plugin/prompt.js` als Preset-Persona gemountet; die Rollen-Briefs kommen als eingebaute Skills über `plugin/roles.js` |
-| `research-modeled-teammates.enabled` | `cordis.patch.yml` | Auf `false` setzen, um `spawn_teammate_with_model` und dessen Service-Wrapper zu entfernen |
+| Preset-ID | `cordis.patch.yml` | `research-team`; verwenden Sie sie, wenn eine Sitzung dieses Preset ausführen soll. Teammitglieder erben sie, daher ist sie das einzige Preset, das Sie wählen |
+| Prompt | `prompt/` | Englischer gemeinsamer Kern, von `plugin/prompt.js` als Preset-Persona gemountet, plus der Rollenabschnitt pro Agent aus `prompt/roles/`; `plugin/roles.js` liefert die Briefs außerdem als eingebaute Skills zum manuellen Nachladen |
+| `research-modeled-teammates.enabled` | `cordis.patch.yml` | Auf `false` setzen, um `spawn_teammate_with_model`, `research_team_member` und deren Service-Wrapper zu entfernen |
 | `freshProvider` / `forkProvider` | `cordis.patch.yml` | Subagent-Provider des modeled Spawn-Tools; Standard `spawn` / `fork` |
 | Zeile `research-team-settings` | `cordis.patch.yml` | Host-Zeile auf oberster Ebene; Paketwurzelnamen beibehalten |
+| Zeile `dsh-research-team-panel` | `cordis.patch.yml` | Host-Zeile auf oberster Ebene für das Research-Seitenleistenmodul; über den Paketnamen eingebunden |
 | Team-Modellprofile | `$DSH_HOME/research-team-settings.json` | Benannte Profile; das aktive Profil liefert provider/model/reasoningEffort für die acht Standardrollen |
 
 ## Funktionsweise
 
-- **Preset**: `cordis.patch.yml` deklariert eine Preset-Zeile, `research-team`, mit Prompt-Zeile, Rollen-Brief-Zeile, Tool-Zeilen und dem modeled-teammates-Modul. Die Prompt-Zeile mountet `prompt/core.md` für alle und hängt jedem Agenten den Brief seiner Rolle an; die Rollen-Brief-Zeile liefert `research-role-lead` und die acht Fach-Briefs weiterhin als integrierte Skills zum manuellen Nachladen. Gestartete Teamkollegen erben dieses Preset; das Spawn-Tool lehnt Teamkollegen als Aufrufer ab, sodass nur der Lead Teamkollegen anlegt.
-- **Rollenbasiertes Routing**: `plugin/modeled-teammates.js` umschließt `subagents.startActivation` mit `AsyncLocalStorage` und injiziert `agentOptions` nur für einen Aufruf von `spawn_teammate_with_model`. Das offizielle Agent-Teams-Paket bleibt unverändert. Cordis liefert Dienste als nachverfolgbaren Proxy; der Wrapper prüft daher seinen eigenen Property-Deskriptor statt der Methodenidentität.
+- **Preset**: `cordis.patch.yml` deklariert eine Preset-Zeile, `research-team`, mit der Prompt-Zeile, der Rollen-Brief-Zeile, den Tool-Zeilen, dem modeled-teammates-Submodul und der Einstellungszeile auf oberster Ebene. Die Prompt-Zeile mountet `prompt/core.md` für jedes Mitglied und hängt jedem Agenten den Brief seiner eigenen Rolle an; die Rollen-Brief-Zeile liefert `research-role-lead` und die acht Fach-Briefs weiterhin als integrierte Skills zum manuellen Nachladen. Das Preset bindet außerdem `@deepseek-ai/dsh-tool-subagent-control` und `@deepseek-ai/dsh-tool-agent-team` ein: Das Profil liefert die Subagent- und Agent-Team-Services, nicht die Tool-Pakete, deshalb existieren `list_agents`, `send_message`, `wait_agent`, `interrupt_agent` und `team_task_*` nur, wenn das Preset sie deklariert. Ein gestartetes Teammitglied erbt dieses Preset, statt ein zweites zu mounten, und das Spawn-Tool lehnt einen Teamkollegen als Aufrufer ab, sodass nur der Lead Teammitglieder anlegen kann.
+- **Koordinationsregister**: `plugin/index.js` registriert einen englischen Registerabschnitt (`plugin:dsh-research-team-worklog`) im Preset-Bereich und stellt `research_project` bereit, um die aktuelle Projektwurzel aufzulösen.
+- **Rollenbasiertes Routing und Mitglieder-Lebenszyklus**: `plugin/modeled-teammates.js` umschließt `subagents.startActivation` mit `AsyncLocalStorage` und injiziert `agentOptions` nur für einen modeled Spawn, einschließlich eines Ersatzes durch `research_team_member op=reset`. Es löst die Route aus `plugin/settings-file.js` auf (die Einstellungs-JSON, zur Spawn-Zeit gelesen) und fällt auf den In-Memory-Store zurück, sodass ein Preset-Submodul nie davon abhängt, dass die Einstellungszeile auf oberster Ebene den Store zuvor gefüllt hat. `research_team_member` archiviert über `workspaceRegistry.archiveSession(id, { stopActivity: true })`, stellt über `unarchiveSession` wieder her und hält jede Lebenszyklus-Änderung als fortlaufende Zeile in `.research/team/members.jsonl` fest; die Team-Liste im Panel überspringt die archivierten Zeilen. Das offizielle Agent-Teams-Paket bleibt unverändert. Cordis liefert Dienste als nachverfolgbaren Proxy; der Wrapper prüft daher seinen eigenen Property-Deskriptor statt der Methodenidentität.
 - **Einstellungen**: `settings/index.js` lädt und speichert die Profil-JSON-Datei und bedient `GET/POST /api/dsh-research-team-settings`; `client/index.js` registriert den Profil-Editor der Plugins-Seite über `plugins.row.config`.
 - **Aktualisierung**: `plugin/settings-store.js` hält den In-Memory-Snapshot, löst bei jedem Lesezugriff und jedem Spawn das aktive Profil auf und behält den letzten guten Snapshot, falls ein Lesevorgang fehlschlägt.
 
@@ -339,18 +345,17 @@ $DSH_HOME/research-team-settings.json
 Version 0.1.0 behebt die bekannte Ursache: Der alte Loader übergab das gesamte Objekt `{ roles: ... }` an den Rollen-Normalisierer und erzeugte vollständig leere Einstellungen. Aktualisieren Sie auf 0.1.0 oder höher, starten Sie DSH neu und prüfen Sie, dass:
 
 - `$DSH_HOME/research-team-settings.json` existiert und die gespeicherten Profile enthält;
-- alte `{ "roles": ... }`-Dateien werden als ein einzelnes Profil `默认配置` angezeigt und beim nächsten Speichern in die Profilform umgeschrieben;
+- alte `{ "roles": ... }`-Dateien als ein einzelnes Profil `默认配置` angezeigt und beim nächsten Speichern in die Profilform umgeschrieben werden;
 - die Zeile `research-team-settings` exakt `dsh-research-team-preset` heißt;
 - der aktuelle Host dieses Checkout ausführt und keine veraltete installierte Kopie.
 
 ### Jeder Teamkollege läuft auf dem Modell des Lead
 
-Prüfen Sie die Spawn-Ausgabe über der ersten Nachricht des Mitglieds. Sie zeigt `requested=<provider>/<model> effort=<effort>`, wenn eine konfigurierte oder explizite Route angewendet wurde, und `requested=inherit (Lead route)` mit einer `note:`-Zeile, wenn keine Route passte. Eine `note:`, die eine Rolle nennt, bedeutet, dass diese Rolle im aktiven Profil kein provider/model hat; eine Notiz, der Name sei keine Standardrolle, bedeutet, dass der Name des Teamkollegen kein Rollenwort enthielt.
+Prüfen Sie die Spawn-Ausgabe über der ersten Nachricht des Mitglieds. Sie zeigt `requested=<provider>/<model> effort=<effort>`, wenn eine konfigurierte oder explizite Route angewendet wurde, und `requested=inherit (Lead route)` mit einer `note:`-Zeile, wenn keine Route passte. Eine `note:`, die die Rolle nennt, bedeutet, dass diese Rolle im aktiven Profil kein provider/model hat.
 
 Zwei weitere Ursachen betreffen nicht die Einstellungsdatei:
 
-- der Lead rief das einfache `subagent` statt `spawn_teammate_with_model` auf, das immer vom Lead erbt. Die Persona verlangt, dass der Lead dem modeled-Tool kein `model` übergibt und nie aus Unsicherheit über Namen zurückfällt;
-
+- der Lead nutzte ein einfaches Delegationswerkzeug statt `spawn_teammate_with_model`, das die Route pro Rolle umgeht. Die Persona verlangt, dass der Lead dem modeled-Tool kein `model` übergibt und nie aus Unsicherheit über Namen zurückfällt;
 - die Einstellungszeile wurde unter einem anderen `DSH_HOME` gespeichert als dem, das der laufende Host liest. Vergleichen Sie die von `research_team_routes` ausgegebene Zeile `settings file:` mit `echo $DSH_HOME`.
 
 ### Die Einstellungsseite erscheint nicht auf der Plugins-Seite
@@ -361,13 +366,15 @@ Zwei weitere Ursachen betreffen nicht die Einstellungsdatei:
 
 ### Team-Tools fehlen
 
-### Worklog-Eintraege fehlen
+Aktivieren Sie [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) im selben Profil und starten Sie neu. Der Installer fragt nicht danach.
 
-Das Panel „Forschung“ listet die aktiven Arbeitselemente aus `.research/worklog/items/`; abgeschlossene Elemente liegen hinter dem Schalter „Abgeschlossen“. Registrieren oder aktualisieren Sie sie mit `research_worklog`.
+### Ein Arbeitspaket fehlt in der Seitenleiste
+
+Das Research-Panel liest die Arbeitspakete aus `.research/worklog/items/`. Registrieren oder aktualisieren Sie eines mit `research_worklog`; das Panel übernimmt es innerhalb von fünf Sekunden.
 
 ### `spawn_teammate_with_model` ist nicht verfügbar
 
-Das Submodul umschließt einen internen Subagent-Service. Ein DSH-Upgrade kann die Form der Aktivierung ändern. Prüfen Sie den Fehlertext; falls der Wrapper nicht installiert werden kann, setzen Sie `research-modeled-teammates.enabled: false`, starten Sie neu und verwenden Sie das einfache `subagent`.
+Das Submodul umschließt einen internen Subagent-Service. Ein DSH-Upgrade kann die Form der Aktivierung ändern. Prüfen Sie den Fehlertext; falls der Wrapper nicht installiert werden kann, setzen Sie `research-modeled-teammates.enabled: false`, starten Sie neu und verwenden Sie das Delegationswerkzeug des Profils.
 
 ### Das Preset wird nicht angezeigt
 
@@ -384,7 +391,7 @@ Bestätigen Sie, dass das Bundle installiert und aktiviert ist, starten Sie DSH 
 - Team-Modellprofile liegen in einer eigenständigen JSON-Datei unter `$DSH_HOME`; sie sind nicht Teil des Standard-Konfigurationsexports bzw. -Backups von DSH. Kopieren Sie die Datei, wenn Sie den Rechner wechseln.
 - Das Modellmenü ist ein natives `<select>` mit Provider-Gruppen, keine durchsuchbare eigene Auswahlkomponente.
 - Der Modus startet beim Sitzungsbeginn nicht automatisch acht Teammitglieder. Der Lead erstellt Rollen nach Bedarf der Aufgabe.
-- Der Modus initialisiert niemals ein Repository innerhalb eines bestehenden Repositories und committet Worklog oder Repository-Gerüst nicht von selbst.
+- Der Modus initialisiert niemals ein Repository innerhalb eines bestehenden Repositories und committet das Repository-Gerüst nicht von selbst.
 - Mitglieder dürfen eine Subagent-Ebene nutzen; tiefere Delegation ist bewusst deaktiviert.
 
 ## Lizenz
@@ -393,7 +400,6 @@ MIT. Siehe [LICENSE](../LICENSE).
 
 ## Danksagungen
 
+Basierend auf [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) und [Cordis](https://github.com/cordiverse/cordis). Das Preset hält seine Arbeit im Projekt-Worklog fest; die Team-Tools stammen aus dem offiziellen Agent-Teams-Profil-Bundle. Dank an die Plugin-Autoren und alle, die den Modus an echten Forschungsprojekten testen.
 
 Beiträge und interne Entwicklungsnotizen stehen in [DEVELOPMENT.md](../DEVELOPMENT.md).
-
-

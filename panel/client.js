@@ -18,12 +18,12 @@ window.__ModuleLoader__.load({
         console.error('research-team render failed', error, info)
       }
       render() {
-        if (this.state.error !== '') return h('div', { className: 'rtp-error' }, `面板渲染失败：${this.state.error}`)
+        if (this.state.error !== '') return h('div', { className: 'rtp-error' }, tf('面板渲染失败：{message}', { message: this.state.error }))
         return this.props.children
       }
     }
 
-    /* --- panel copy: generated from panel/i18n.js by tmp/build-panel-i18n.mjs --- */
+    /* --- panel copy: generated from panel/i18n.js by scripts/build-panel-i18n.mjs --- */
     const MESSAGES = {
       zh: {
         '输入': '输入',
@@ -163,7 +163,23 @@ window.__ModuleLoader__.load({
         '人工决策': '人工决策',
         '智能决策': '智能决策',
         '阻塞项改由 advisor 决策。': '阻塞项改由 advisor 决策。',
-        '阻塞项改由你决策。': '阻塞项改由你决策。'
+        '阻塞项改由你决策。': '阻塞项改由你决策。',
+        '面板渲染失败：{message}': '面板渲染失败：{message}',
+        '操作失败：{message}': '操作失败：{message}',
+        '面板请求必须来自本机界面': '面板请求必须来自本机界面',
+        '找不到这个会话所属的项目': '找不到这个会话所属的项目',
+        '不支持这个请求方式': '不支持这个请求方式',
+        '审批模式只能是 required 或 auto': '审批模式只能是 required 或 auto',
+        '决策方式只能是 human 或 advisor': '决策方式只能是 human 或 advisor',
+        '决定只能是 approved 或 rejected': '决定只能是 approved 或 rejected',
+        'Zotero 条目必须是 8 位 key': 'Zotero 条目必须是 8 位 key',
+        '找不到这张架构卡': '找不到这张架构卡',
+        '备注内容为空': '备注内容为空',
+        '未知操作': '未知操作',
+        '架构图组件加载失败': '架构图组件加载失败',
+        '正在加载图形组件': '正在加载图形组件',
+        '画布会在组件就绪后出现': '画布会在组件就绪后出现',
+        '打开架构图 {label}': '打开架构图 {label}'
       },
       en: {
         '输入': 'Input',
@@ -303,7 +319,23 @@ window.__ModuleLoader__.load({
         '人工决策': 'Human',
         '智能决策': 'Advisor',
         '阻塞项改由 advisor 决策。': 'Blockers are decided by the advisor now.',
-        '阻塞项改由你决策。': 'Blockers are yours to decide now.'
+        '阻塞项改由你决策。': 'Blockers are yours to decide now.',
+        '面板渲染失败：{message}': 'The panel failed to render: {message}',
+        '操作失败：{message}': 'Operation failed: {message}',
+        '面板请求必须来自本机界面': 'Panel requests must come from the local window',
+        '找不到这个会话所属的项目': 'Cannot resolve the project for this session',
+        '不支持这个请求方式': 'This request method is not supported',
+        '审批模式只能是 required 或 auto': 'Approval mode must be required or auto',
+        '决策方式只能是 human 或 advisor': 'Decision mode must be human or advisor',
+        '决定只能是 approved 或 rejected': 'Decision must be approved or rejected',
+        'Zotero 条目必须是 8 位 key': 'The Zotero item id must be an 8-character key',
+        '找不到这张架构卡': 'No such architecture card',
+        '备注内容为空': 'The note is empty',
+        '未知操作': 'Unknown operation',
+        '架构图组件加载失败': 'The architecture canvas failed to load',
+        '正在加载图形组件': 'Loading the drawing component',
+        '画布会在组件就绪后出现': 'The canvas appears once the component is ready',
+        '打开架构图 {label}': 'Open the architecture card {label}'
       }
     }
 
@@ -387,10 +419,6 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
       model: '模型',
       experiment: '实验',
       pipeline: '流程'
-    }
-
-    function pad(value) {
-      return String(value).padStart(2, '0')
     }
 
     function formatSince(iso) {
@@ -606,14 +634,6 @@ function statusLabel(status) {
       if (text === '') return ''
       const tail = text.split('/').pop()
       return tail.length > 22 ? `${tail.slice(0, 21)}…` : tail
-    }
-
-    function memberTone(status) {
-      const value = String(status ?? '').toLowerCase()
-      if (value === 'running') return 'var(--dsw-alias-state-success-primary)'
-      if (value === 'provisioning') return 'var(--dsw-alias-state-warn-primary)'
-      if (value === 'failed') return 'var(--dsw-alias-state-error-primary)'
-      return 'var(--dsw-alias-label-tertiary)'
     }
 
     function formatElapsed(ms) {
@@ -907,25 +927,6 @@ function statusLabel(status) {
       ])
     }
 
-    function edgePath(from, to) {
-      const fc = { x: Number(from.x) + Number(from.w) / 2, y: Number(from.y) + Number(from.h) / 2 }
-      const tc = { x: Number(to.x) + Number(to.w) / 2, y: Number(to.y) + Number(to.h) / 2 }
-      const dx = tc.x - fc.x
-      const dy = tc.y - fc.y
-      if (Math.abs(dx) >= Math.abs(dy)) {
-        const sx = dx >= 0 ? Number(from.x) + Number(from.w) : Number(from.x)
-        const tx = dx >= 0 ? Number(to.x) : Number(to.x) + Number(to.w)
-        const bend = Math.max(28, Math.abs(tx - sx) * 0.45)
-        const sign = dx >= 0 ? 1 : -1
-        return `M${sx},${fc.y} C${sx + sign * bend},${fc.y} ${tx - sign * bend},${tc.y} ${tx},${tc.y}`
-      }
-      const sy = dy >= 0 ? Number(from.y) + Number(from.h) : Number(from.y)
-      const ty = dy >= 0 ? Number(to.y) : Number(to.y) + Number(to.h)
-      const bend = Math.max(28, Math.abs(ty - sy) * 0.45)
-      const sign = dy >= 0 ? 1 : -1
-      return `M${fc.x},${sy} C${fc.x},${sy + sign * bend} ${tc.x},${ty - sign * bend} ${tc.x},${ty}`
-    }
-
     const KIND_ACCENTS = {
       input: 'var(--dsw-alias-state-success-primary)',
       module: 'var(--dsw-alias-brand-primary)',
@@ -935,302 +936,9 @@ function statusLabel(status) {
       note: 'var(--dsw-alias-label-tertiary)'
     }
 
-    function fitBox(nodes, aspect) {
-      const list = Array.isArray(nodes) ? nodes : []
-      let x0 = Infinity
-      let y0 = Infinity
-      let x1 = -Infinity
-      let y1 = -Infinity
-      for (const node of list) {
-        const x = Number(node.x) || 0
-        const y = Number(node.y) || 0
-        const w = Number(node.w) || 160
-        const hgt = Number(node.h) || 56
-        x0 = Math.min(x0, x)
-        y0 = Math.min(y0, y)
-        x1 = Math.max(x1, x + w)
-        y1 = Math.max(y1, y + hgt)
-      }
-      if (!Number.isFinite(x0)) { x0 = 0; y0 = 0; x1 = 320; y1 = 220 }
-      x0 -= Math.max(40, (x1 - x0) * 0.06)
-      y0 -= Math.max(30, (y1 - y0) * 0.08)
-      x1 += Math.max(40, (x1 - x0) * 0.06)
-      y1 += Math.max(30, (y1 - y0) * 0.08)
-      let w = x1 - x0
-      let hgt = y1 - y0
-      if (w / hgt > aspect) {
-        const next = w / aspect
-        y0 -= (next - hgt) / 2
-        hgt = next
-      } else {
-        const next = hgt * aspect
-        x0 -= (next - w) / 2
-        w = next
-      }
-      return { x: x0, y: y0, w, h: hgt }
-    }
-
-    function LegacyArchitectureCanvas(props) {
-      const card = props.card
-      const selected = props.selected
-      const svgRef = React.useRef(null)
-      const [view, setView] = React.useState(null)
-      const [marquee, setMarquee] = React.useState(null)
-      const [pointerId, setPointerId] = React.useState(null)
-      const panRef = React.useRef(null)
-
-      const wrapRef = React.useRef(null)
-      const [aspect, setAspect] = React.useState(520 / 300)
-      React.useEffect(() => {
-        const el = wrapRef.current
-        if (el === null || typeof ResizeObserver === 'undefined') return undefined
-        const observer = new ResizeObserver((entries) => {
-          const rect = entries[0].contentRect
-          if (rect.width > 80) setAspect(rect.width / 300)
-        })
-        observer.observe(el)
-        return () => observer.disconnect()
-      }, [])
-      const nodes = Array.isArray(card.nodes) ? card.nodes : []
-      const sized = nodes.map((node) => sizeNode(node))
-      const auto = fitBox(sized, aspect)
-      const box = view || auto
-      const zoom = Math.round((auto.w / box.w) * 100)
-
-      function point(event) {
-        const svg = svgRef.current
-        if (svg === null) return { x: 0, y: 0 }
-        const matrix = svg.getScreenCTM()
-        if (matrix === null) return { x: 0, y: 0 }
-        const pt = svg.createSVGPoint()
-        pt.x = event.clientX
-        pt.y = event.clientY
-        const mapped = pt.matrixTransform(matrix.inverse())
-        return { x: mapped.x, y: mapped.y }
-      }
-
-      function zoomTo(next, anchor) {
-        const target = Math.min(4, Math.max(1, next))
-        const w = auto.w / target
-        const hgt = auto.h / target
-        const ratioX = anchor === undefined ? 0.5 : (anchor.x - box.x) / box.w
-        const ratioY = anchor === undefined ? 0.5 : (anchor.y - box.y) / box.h
-        setView({ x: (anchor === undefined ? auto.x + auto.w / 2 : anchor.x) - ratioX * w, y: (anchor === undefined ? auto.y + auto.h / 2 : anchor.y) - ratioY * hgt, w, h: hgt })
-      }
-
-      function onDown(event) {
-        if (event.button === 1) {
-          event.preventDefault()
-          const svg = svgRef.current
-          const rect = svg === null ? null : svg.getBoundingClientRect()
-          panRef.current = {
-            pointerId: event.pointerId,
-            clientX: event.clientX,
-            clientY: event.clientY,
-            box,
-            scale: rect === null || rect.width === 0 ? 1 : box.w / rect.width
-          }
-          if (svg !== null) {
-            try { svg.setPointerCapture(event.pointerId) } catch {}
-          }
-          return
-        }
-        if (event.button !== 0) return
-        const target = event.target
-        if (target !== null && typeof target.closest === 'function' && target.closest('[data-node]') !== null) return
-        const start = point(event)
-        setPointerId(event.pointerId)
-        setMarquee({ x0: start.x, y0: start.y, x1: start.x, y1: start.y })
-        if (svgRef.current !== null) svgRef.current.setPointerCapture(event.pointerId)
-      }
-
-      function onMove(event) {
-        const pan = panRef.current
-        if (pan !== null && pan.pointerId === event.pointerId) {
-          event.preventDefault()
-          setView({
-            x: pan.box.x - (event.clientX - pan.clientX) * pan.scale,
-            y: pan.box.y - (event.clientY - pan.clientY) * pan.scale,
-            w: pan.box.w,
-            h: pan.box.h
-          })
-          return
-        }
-        if (marquee === null) return
-        const current = point(event)
-        setMarquee({ ...marquee, x1: current.x, y1: current.y })
-      }
-
-      function onUp() {
-        const pan = panRef.current
-        if (pan !== null) {
-          panRef.current = null
-          if (svgRef.current !== null) {
-            try { svgRef.current.releasePointerCapture(pan.pointerId) } catch {}
-          }
-          return
-        }
-        if (marquee === null) return
-        const x0 = Math.min(marquee.x0, marquee.x1)
-        const x1 = Math.max(marquee.x0, marquee.x1)
-        const y0 = Math.min(marquee.y0, marquee.y1)
-        const y1 = Math.max(marquee.y0, marquee.y1)
-        /* Pointer capture retargets the click to the SVG, so the background rect's
-           onClick never fires: treat a press without movement as a click on empty
-           space and clear the selection here. */
-        const moved = x1 - x0 > 6 || y1 - y0 > 6
-        if (!moved && typeof props.onClear === 'function') {
-          props.onClear()
-        } else if (x1 - x0 > 6 && y1 - y0 > 6) {
-          const hits = sized.filter((node) => (
-            node.x < x1 && node.x + node.w > x0 && node.y < y1 && node.y + node.h > y0
-          )).map((node) => node.id)
-          props.onMarquee(hits)
-        }
-        setMarquee(null)
-        if (svgRef.current !== null && pointerId !== null) {
-          try { svgRef.current.releasePointerCapture(pointerId) } catch {}
-        }
-        setPointerId(null)
-      }
-
-      const edges = Array.isArray(card.edges) ? card.edges : []
-      const byId = new Map(sized.map((node) => [node.id, node]))
-      const gridId = `rtp-grid-${String(card.id).replace(/[^a-zA-Z0-9_-]/g, '')}`
-
-      const edgeElements = edges.map((edge, index) => {
-        const from = byId.get(edge.from)
-        const to = byId.get(edge.to)
-        if (from === undefined || to === undefined) return null
-        return h('path', {
-          key: `e${index}`,
-          d: edgePath(from, to),
-          fill: 'none',
-          stroke: 'var(--dsw-alias-border-l3)',
-          strokeWidth: 1.2,
-          markerEnd: `url(#rtp-arrow)`
-        })
-      })
-
-      const nodeElements = sized.map((node, index) => {
-        const isSelected = selected.indexOf(node.id) >= 0
-        const w = node.w
-        const hgt = node.h
-        const x = node.x
-        const y = node.y
-        const fontSize = node.fontSize
-        const lines = node.lines
-        const clipId = `rtp-clip-${String(card.id).replace(/[^a-zA-Z0-9_-]/g, '')}-${index}`
-        const accent = KIND_ACCENTS[node.kind] || KIND_ACCENTS.module
-        return h('g', {
-          key: node.id,
-          'data-node': node.id,
-          onClick: (event) => {
-            event.stopPropagation()
-            props.onToggle(node.id)
-          },
-          onPointerDown: (event) => event.stopPropagation(),
-          onMouseEnter: (event) => props.onNodeHover(event, [node.label, tipText(node.description), node.kind === 'module' ? node.id : `${t(KIND_LABELS[node.kind] || node.kind || '模块')} · ${node.id}`].filter((line) => String(line ?? '').trim() !== '')),
-          onMouseLeave: () => props.onNodeHoverEnd(),
-          style: { cursor: 'pointer' }
-        }, [
-          h('defs', { key: 'clipdef' }, [
-            h('clipPath', { key: 'cp', id: clipId }, [
-              h('rect', { x: x + 2, y: y + 2, width: Math.max(0, w - 4), height: Math.max(0, hgt - 4), rx: 7 })
-            ])
-          ]),
-          h('rect', {
-            key: 'hit',
-            x, y, width: w, height: hgt, rx: 9,
-            fill: isSelected ? 'color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,var(--dsw-alias-bg-layer-2))' : 'var(--dsw-alias-bg-layer-2)',
-            stroke: isSelected ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-border-l2)',
-            strokeWidth: isSelected ? 1.5 : 1
-          }),
-          h('rect', { key: 'accent', x: x + 0.5, y: y + 8, width: 3, height: hgt - 16, rx: 1.5, fill: accent, opacity: 0.9 }),
-          h('g', { key: 'text', clipPath: `url(#${clipId})` }, [
-            h('text', {
-              key: 'l1',
-              x: x + 13,
-              y: y + (lines.length > 1 ? hgt / 2 - 4 : hgt / 2 + 5),
-              fill: 'var(--dsw-alias-label-primary)',
-              fontSize,
-              fontWeight: 500,
-              fontFamily: 'inherit'
-            }, lines[0]),
-            lines.length > 1
-              ? h('text', {
-                  key: 'l2',
-                  x: x + 13,
-                  y: y + hgt / 2 + 13,
-                  fill: 'var(--dsw-alias-label-secondary)',
-                  fontSize,
-                  fontFamily: 'inherit'
-                }, lines[1])
-              : null
-          ]),
-        ])
-      })
-
-      return h('div', { className: 'rtp-canvas', ref: wrapRef }, [
-        h('svg', {
-          key: 'svg',
-          ref: svgRef,
-          viewBox: `${box.x} ${box.y} ${box.w} ${box.h}`,
-          onAuxClick: (event) => event.preventDefault(),
-          onContextMenu: (event) => event.preventDefault(),
-          onPointerDown: onDown,
-          onPointerMove: onMove,
-          onPointerUp: onUp,
-          onPointerLeave: onUp,
-          onDoubleClick: () => setView(null)
-        }, [
-          h('defs', { key: 'defs' }, [
-            h('pattern', { key: 'grid', id: gridId, width: 24, height: 24, patternUnits: 'userSpaceOnUse' }, [
-              h('circle', { key: 'd', cx: 1, cy: 1, r: 1, fill: 'var(--dsw-alias-border-l1)' })
-            ]),
-            h('marker', {
-              key: 'arrow',
-              id: 'rtp-arrow',
-              markerWidth: 7,
-              markerHeight: 7,
-              refX: 6,
-              refY: 3.5,
-              orient: 'auto'
-            }, [h('path', { key: 'p', d: 'M0,0 L7,3.5 L0,7 z', fill: 'var(--dsw-alias-border-l3)' })])
-          ]),
-          h('rect', {
-            key: 'bg',
-            x: box.x,
-            y: box.y,
-            width: box.w,
-            height: box.h,
-            fill: `url(#${gridId})`,
-            onClick: (event) => {
-              event.stopPropagation()
-              props.onClear()
-            }
-          }),
-          ...edgeElements,
-          ...nodeElements,
-          marquee === null ? null : h('rect', {
-            key: 'marquee',
-            x: Math.min(marquee.x0, marquee.x1),
-            y: Math.min(marquee.y0, marquee.y1),
-            width: Math.abs(marquee.x1 - marquee.x0),
-            height: Math.abs(marquee.y1 - marquee.y0),
-            fill: 'color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent)',
-            stroke: 'var(--dsw-alias-brand-primary)',
-            strokeWidth: 1,
-            strokeDasharray: '4 3'
-          })
-        ]),
-        h('div', { key: 'tools', className: 'rtp-tools' }, [
-          h('button', { key: 'out', type: 'button', title: t('缩小'), onClick: () => zoomTo((auto.w / box.w) * 0.85) }, '−'),
-          h('button', { key: 'pct', type: 'button', title: t('中键拖动平移，工具栏缩放，双击适应窗口'), onClick: () => setView(null), style: { width: '42px', fontSize: '13px' } }, `${zoom}%`),
-          h('button', { key: 'in', type: 'button', title: t('放大'), onClick: () => zoomTo((auto.w / box.w) * 1.15) }, '+')
-        ])
-      ])
-    }
+    /* One shared empty array keeps the flow's props identical when no node is
+       selected; a fresh [] on every render would defeat the flow memo below. */
+    const EMPTY_SELECTION = []
 
     /* React Flow is the only drawing dependency and is not needed until the
        user opens a card, so it lives in a package-local lazy chunk. The chunk
@@ -1286,14 +994,51 @@ function statusLabel(status) {
           })
         return () => { cancelled = true }
       }, [])
-      const nodes = (Array.isArray(props.card.nodes) ? props.card.nodes : []).map((node) => {
+      /* The panel re-reads its state every five seconds and builds fresh objects
+         each time, so the card arrives as a new reference even when nothing in
+         it changed. Key it on id and version and hold the old object while that
+         key stands: without this the whole flow subtree rebuilt on every poll,
+         and a pointer resting on a node saw its hover card blink. */
+      const cardKey = props.card === null || props.card === undefined
+        ? ''
+        : `${props.card.id}:${Number(props.card.version) || 0}`
+      const card = React.useMemo(() => props.card, [cardKey])
+      const nodes = React.useMemo(() => (Array.isArray(card?.nodes) ? card.nodes : []).map((node) => {
         const sized = sizeNode(node)
         return {
           ...sized,
           description: String(node.description ?? ''),
           hoverDescription: tipText(node.description)
         }
-      })
+      }), [card])
+      /* The caller rebuilds its closures on every render; the flow only needs
+         the current one when it calls back, so hand it stable wrappers and read
+         the live props at call time. That keeps the element below identical
+         across a poll and lets React skip the subtree outright. */
+      const latest = React.useRef(props)
+      latest.current = props
+      const handlers = React.useMemo(() => ({
+        onToggle: (id) => latest.current.onToggle(id),
+        onNodeHover: (event, lines, badges) => latest.current.onNodeHover(event, lines, badges),
+        onNodeHoverEnd: () => latest.current.onNodeHoverEnd(),
+        onMarquee: (ids) => latest.current.onMarquee(ids),
+        onClear: () => latest.current.onClear()
+      }), [])
+      /* Every hook above this line runs on every render: the early returns below
+         must stay after the last hook, or React sees a different hook count once
+         the lazy chunk arrives and replaces the panel with its error boundary. */
+      const selected = Array.isArray(props.selected) ? props.selected : EMPTY_SELECTION
+      /* `copy` is the locale tick: a language change has to rebuild the labels
+         baked into the nodes, so it is the one input that may break the memo. */
+      const flow = React.useMemo(() => (Flow === null ? null : h(Flow, {
+        key: cardKey,
+        card,
+        nodes,
+        selected,
+        ...handlers,
+        kindLabel: (kind) => t(KIND_LABELS[kind] || kind || '模块'),
+        accent: (kind) => KIND_ACCENTS[kind] || KIND_ACCENTS.module
+      })), [Flow, cardKey, card, nodes, selected, handlers, props.copy])
       if (error !== '') {
         return h('div', { className: 'rtp-canvas rtp-flow-state' }, [
           h('div', { key: 'title', className: 'rtp-flow-state-title' }, t('架构图组件加载失败')),
@@ -1306,19 +1051,7 @@ function statusLabel(status) {
           h('div', { key: 'body', className: 'rtp-flow-state-text' }, t('画布会在组件就绪后出现'))
         ])
       }
-      return h('div', { className: 'rtp-canvas rtp-canvas-flow' }, h(Flow, {
-        key: `${props.card.id}:${Number(props.card.version) || 0}`,
-        card: props.card,
-        nodes,
-        selected: props.selected || [],
-        onToggle: props.onToggle,
-        onNodeHover: props.onNodeHover,
-        onNodeHoverEnd: props.onNodeHoverEnd,
-        onMarquee: props.onMarquee,
-        onClear: props.onClear,
-        kindLabel: (kind) => t(KIND_LABELS[kind] || kind || '模块'),
-        accent: (kind) => KIND_ACCENTS[kind] || KIND_ACCENTS.module
-      }))
+      return h('div', { className: 'rtp-canvas rtp-canvas-flow' }, flow)
     })
 
     let pluginCtx = null
@@ -1508,11 +1241,36 @@ function statusLabel(status) {
 
       React.useEffect(() => { ensurePanelStyles() }, [])
 
+      /* The host answers a failed request with a stable code plus an English
+         message. Known codes carry their own copy here, so the panel reports a
+         failure in the reader's language instead of mixing the two; an unknown
+         code keeps the host detail behind a translated frame. */
+      const PANEL_ERROR_TEXT = {
+        'panel.untrusted': '面板请求必须来自本机界面',
+        'panel.no-project': '找不到这个会话所属的项目',
+        'panel.method': '不支持这个请求方式',
+        'panel.approval-mode': '审批模式只能是 required 或 auto',
+        'panel.decision-mode': '决策方式只能是 human 或 advisor',
+        'panel.decision': '决定只能是 approved 或 rejected',
+        'panel.zotero-key': 'Zotero 条目必须是 8 位 key',
+        'panel.no-card': '找不到这张架构卡',
+        'panel.empty-note': '备注内容为空',
+        'panel.unknown-op': '未知操作'
+      }
+
+      function panelErrorText(data, fallback) {
+        const code = data !== null && typeof data === 'object' && typeof data.code === 'string' ? data.code : ''
+        const copy = PANEL_ERROR_TEXT[code]
+        if (copy !== undefined) return t(copy)
+        const message = typeof fallback === 'string' && fallback !== '' ? fallback : ''
+        return tf('操作失败：{message}', { message })
+      }
+
       const load = React.useCallback(async () => {
         try {
           const response = await fetch(`${PANEL_ROUTE}?session=${encodeURIComponent(sessionId || '')}`)
           const data = await response.json()
-          if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`)
+          if (!response.ok || !data.ok) throw new Error(panelErrorText(data, data.error || `HTTP ${response.status}`))
           setState(data)
           setError('')
           setSelectedCard((current) => {
@@ -1626,7 +1384,7 @@ function statusLabel(status) {
             body: JSON.stringify({ ...payload, sessionId })
           })
           const data = await response.json()
-          if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`)
+          if (!response.ok || !data.ok) throw new Error(panelErrorText(data, data.error || `HTTP ${response.status}`))
           setState(data)
           setError('')
           setToast(message)
@@ -2007,6 +1765,7 @@ function statusLabel(status) {
               h(ArchitectureCanvas, {
                 key: 'canvas',
                 card,
+                copy: localeTick,
                 selected: selectedNodes,
                 onToggle: toggleNode,
                 onNodeHover: openTip,

@@ -279,9 +279,142 @@ test('the architecture canvas ignores tooltip-only renders', () => {
      React Flow: a fresh nodes array made the hovered node remount, which
      fired mouseleave and re-opened the same card in a loop. */
   assert.match(source, /const ArchitectureCanvas = React\.memo\(function ArchitectureCanvas/)
+  /* The five-second poll hands over a freshly parsed card every time. Keying it
+     on id and version, wrapping the callbacks and memoizing the flow element
+     keeps the drawing subtree mounted while the payload itself is unchanged. */
+  assert.match(source, /const cardKey = props\.card === null/)
+  assert.match(source, /const card = React\.useMemo\(\(\) => props\.card, \[cardKey\]\)/)
+  assert.match(source, /const handlers = React\.useMemo\(\(\) => \(\{/)
+  assert.match(source, /const flow = React\.useMemo\(\(\) => \(Flow === null \? null : h\(Flow, \{/)
+  assert.match(source, /copy: localeTick/, 'a language switch still reaches the canvas')
   assert.match(source, /const openTip = React\.useCallback/)
   assert.match(source, /onNodeHover: openTip/)
   assert.match(source, /onNodeHoverEnd: closeTip/)
+})
+
+test('the architecture canvas keeps every hook above its early returns', () => {
+  /* The lazy chunk starts as null, so the first render returns after seven
+     hooks. A memo placed below those returns made the second render call an
+     eighth hook, and React replaced the whole panel with 面板渲染失败. */
+  const start = source.indexOf('const ArchitectureCanvas = React.memo(function ArchitectureCanvas')
+  assert.notEqual(start, -1, 'ArchitectureCanvas is missing from panel/client.js')
+  const end = source.indexOf('\n    let pluginCtx', start)
+  assert.notEqual(end, -1, 'cannot find where ArchitectureCanvas ends')
+  const body = source.slice(start, end)
+  const firstReturn = body.indexOf("if (error !== '')")
+  assert.notEqual(firstReturn, -1, 'ArchitectureCanvas lost its failure return')
+  const hooks = (text) => (text.match(/React\.use[A-Z]/g) || []).length
+  assert.equal(hooks(body.slice(0, firstReturn)), hooks(body), 'a hook sits below an early return; the lazy chunk load will crash the panel')
+  assert.match(source, /const EMPTY_SELECTION = \[\]/, 'the flow fallback selection is undefined')
+})
+
+test('the real canvas renders through the lazy-load transition without changing its hook count', () => {
+  /* React's rule is only observable at runtime, so run the shipped component
+     against a hook engine that enforces it: the first render returns while the
+     chunk is still null, and the second render runs after the chunk loads. */
+  const start = source.indexOf('function ArchitectureCanvas(props) {')
+  assert.notEqual(start, -1, 'ArchitectureCanvas is missing from panel/client.js')
+  const close = source.indexOf('\n    })', start)
+  assert.notEqual(close, -1, 'cannot find where ArchitectureCanvas ends')
+  const fnSource = source.slice(start, close + '\n    }'.length)
+
+  const hooks = []
+  const setters = []
+  let index = 0
+  let previousCount = null
+  const sameDeps = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((value, i) => Object.is(value, b[i]))
+  const claim = (kind, init) => {
+    const at = index
+    index += 1
+    if (hooks[at] === undefined) hooks[at] = { kind, ...init }
+    else assert.equal(hooks[at].kind, kind, 'hook order changed between renders')
+    return hooks[at]
+  }
+  const React = {
+    memo: (component) => component,
+    useState(initial) {
+      const slot = claim('state', { value: initial })
+      const set = (next) => { slot.value = typeof next === 'function' ? next(slot.value) : next }
+      setters.push(set)
+      return [slot.value, set]
+    },
+    useEffect() { claim('effect', {}) },
+    useMemo(factory, deps) {
+      const slot = claim('memo', { deps: undefined, value: undefined })
+      if (slot.deps === undefined || !sameDeps(slot.deps, deps)) {
+        slot.value = factory()
+        slot.deps = deps
+      }
+      return slot.value
+    },
+    useRef(initial) {
+      return claim('ref', { current: initial })
+    },
+    useCallback(callback, deps) {
+      const slot = claim('callback', { deps: undefined, value: undefined })
+      if (slot.deps === undefined || !sameDeps(slot.deps, deps)) {
+        slot.value = callback
+        slot.deps = deps
+      }
+      return slot.value
+    }
+  }
+
+  function FakeFlow() { return null }
+  const flowProps = []
+  const h = (type, props, ...children) => {
+    if (type === FakeFlow) flowProps.push(props || {})
+    return { type, props: props || {}, children }
+  }
+  const empty = []
+  const Component = new Function(
+    'React', 'h', 't', 'sizeNode', 'tipText', 'KIND_LABELS', 'KIND_ACCENTS', 'loadArchFlow', 'EMPTY_SELECTION',
+    `${fnSource}\nreturn ArchitectureCanvas`
+  )(
+    React,
+    h,
+    (text) => text,
+    (node) => ({ ...node, x: 0, y: 0, w: 160, h: 56, lines: ['A'], fontSize: 14 }),
+    (value) => String(value ?? ''),
+    {},
+    { module: 'accent' },
+    () => new Promise(() => {}),
+    empty
+  )
+  const draw = (props) => {
+    index = 0
+    const element = Component(props)
+    if (previousCount !== null) {
+      assert.equal(index, previousCount, 'the canvas called a different number of hooks than the previous render')
+    }
+    previousCount = index
+    return element
+  }
+  const base = {
+    card: { id: 'arch', version: 1, nodes: [{ id: 'n1', label: 'Node', description: 'detail', kind: 'module' }] },
+    selected: undefined,
+    copy: 0,
+    onToggle() {},
+    onNodeHover() {},
+    onNodeHoverEnd() {},
+    onMarquee() {},
+    onClear() {}
+  }
+
+  draw(base)
+  setters[0](() => FakeFlow)
+  draw(base)
+  assert.equal(flowProps.length, 1, 'the loaded chunk did not draw the flow')
+  assert.equal(flowProps[0].selected, empty, 'a missing selection did not use the shared empty array')
+
+  /* The poll hands over an equal card under a new object identity; neither the
+     flow element nor its props may be rebuilt. */
+  draw({ ...base, card: { ...base.card } })
+  assert.equal(flowProps.length, 1, 'an equal card from the poll rebuilt the flow')
+  draw({ ...base, card: { ...base.card }, copy: 1 })
+  assert.equal(flowProps.length, 2, 'a language switch did not rebuild the node labels')
+  draw({ ...base, card: { ...base.card, version: 2 } })
+  assert.equal(flowProps.length, 3, 'a changed card did not rebuild the flow')
 })
 
 test('the architecture canvas zooms from its toolbar only', () => {

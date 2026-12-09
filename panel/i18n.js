@@ -7,8 +7,8 @@
  * between two "generated from panel/i18n.js" markers. Regenerate or verify it
  * with:
  *
- *   node tmp/build-panel-i18n.mjs          # rewrite the copy in panel/client.js
- *   node tmp/build-panel-i18n.mjs --check  # fail when the copy has drifted
+ *   node scripts/build-panel-i18n.mjs          # rewrite the copy in panel/client.js
+ *   node scripts/build-panel-i18n.mjs --check  # fail when the copy has drifted
  *
  * Chinese is the source language: the keys of both dictionaries are the exact
  * Chinese strings the panel renders, so `t()` can return its argument unchanged
@@ -158,7 +158,23 @@ export const MESSAGES = {
     '人工决策': '人工决策',
     '智能决策': '智能决策',
     '阻塞项改由 advisor 决策。': '阻塞项改由 advisor 决策。',
-    '阻塞项改由你决策。': '阻塞项改由你决策。'
+    '阻塞项改由你决策。': '阻塞项改由你决策。',
+    '面板渲染失败：{message}': '面板渲染失败：{message}',
+    '操作失败：{message}': '操作失败：{message}',
+    '面板请求必须来自本机界面': '面板请求必须来自本机界面',
+    '找不到这个会话所属的项目': '找不到这个会话所属的项目',
+    '不支持这个请求方式': '不支持这个请求方式',
+    '审批模式只能是 required 或 auto': '审批模式只能是 required 或 auto',
+    '决策方式只能是 human 或 advisor': '决策方式只能是 human 或 advisor',
+    '决定只能是 approved 或 rejected': '决定只能是 approved 或 rejected',
+    'Zotero 条目必须是 8 位 key': 'Zotero 条目必须是 8 位 key',
+    '找不到这张架构卡': '找不到这张架构卡',
+    '备注内容为空': '备注内容为空',
+    '未知操作': '未知操作',
+    '架构图组件加载失败': '架构图组件加载失败',
+    '正在加载图形组件': '正在加载图形组件',
+    '画布会在组件就绪后出现': '画布会在组件就绪后出现',
+    '打开架构图 {label}': '打开架构图 {label}'
   },
   en: {
     '输入': 'Input',
@@ -298,7 +314,23 @@ export const MESSAGES = {
     '人工决策': 'Human',
     '智能决策': 'Advisor',
     '阻塞项改由 advisor 决策。': 'Blockers are decided by the advisor now.',
-    '阻塞项改由你决策。': 'Blockers are yours to decide now.'
+    '阻塞项改由你决策。': 'Blockers are yours to decide now.',
+    '面板渲染失败：{message}': 'The panel failed to render: {message}',
+    '操作失败：{message}': 'Operation failed: {message}',
+    '面板请求必须来自本机界面': 'Panel requests must come from the local window',
+    '找不到这个会话所属的项目': 'Cannot resolve the project for this session',
+    '不支持这个请求方式': 'This request method is not supported',
+    '审批模式只能是 required 或 auto': 'Approval mode must be required or auto',
+    '决策方式只能是 human 或 advisor': 'Decision mode must be human or advisor',
+    '决定只能是 approved 或 rejected': 'Decision must be approved or rejected',
+    'Zotero 条目必须是 8 位 key': 'The Zotero item id must be an 8-character key',
+    '找不到这张架构卡': 'No such architecture card',
+    '备注内容为空': 'The note is empty',
+    '未知操作': 'Unknown operation',
+    '架构图组件加载失败': 'The architecture canvas failed to load',
+    '正在加载图形组件': 'Loading the drawing component',
+    '画布会在组件就绪后出现': 'The canvas appears once the component is ready',
+    '打开架构图 {label}': 'Open the architecture card {label}'
   }
 }
 

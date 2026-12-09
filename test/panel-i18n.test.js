@@ -7,7 +7,7 @@ import { MESSAGES } from '../panel/i18n.js'
 /*
  * `panel/client.js` is a prebuilt classic module, so it cannot import
  * `panel/i18n.js`; its copy of the module sits between these two markers and is
- * regenerated with `node tmp/build-panel-i18n.mjs`. This test fails when the two
+ * regenerated with `node scripts/build-panel-i18n.mjs`. This test fails when the two
  * copies drift apart, before the browser ever sees the stale one.
  */
 const BEGIN = '/* --- panel copy: generated from panel/i18n.js'
@@ -91,4 +91,39 @@ test('subscribers fire once per real locale change', () => {
   unsubscribe()
   copy.setLocale('en')
   assert.equal(calls, 2, 'unsubscribed listeners stay quiet')
+})
+
+/* A call site whose key is missing from the table renders Chinese everywhere.
+   The dictionaries are checked for symmetry above; these checks cover the other
+   direction, that every key a bundle asks for exists at all. */
+function literals(source) {
+  const found = new Set()
+  for (const match of source.matchAll(/\bt(?:f)?\(\s*'((?:[^'\\\n]|\\.)*)'/g)) found.add(match[1])
+  return found
+}
+
+test('every panel key a t() call uses exists in the dictionary', () => {
+  const source = fs.readFileSync(new URL('../panel/client.js', import.meta.url), 'utf8')
+  const missing = [...literals(source)].filter((key) => !(key in MESSAGES.zh))
+  assert.deepEqual(missing, [], `panel/client.js asks for unknown keys: ${missing.join(', ')}`)
+})
+
+test('every settings key a t() call uses exists in the dictionary', () => {
+  const source = fs.readFileSync(new URL('../client/index.js', import.meta.url), 'utf8')
+  const from = source.indexOf('const MESSAGES_EN = {')
+  const to = source.indexOf('\n    }\n', from)
+  assert.ok(from > -1 && to > from, 'client/index.js carries MESSAGES_EN')
+  const table = source.slice(from, to)
+  const keys = new Set([...table.matchAll(/^\s*'((?:[^'\\]|\\.)*)':/gm)].map((match) => match[1]))
+  const missing = [...literals(source)].filter((key) => !keys.has(key))
+  assert.deepEqual(missing, [], `client/index.js asks for unknown keys: ${missing.join(', ')}`)
+})
+
+test('an unknown settings failure keeps a translated frame', () => {
+  /* A body that fails JSON parsing carries no stable code. The formatter used
+     to run with no frame and pass undefined to tf(), which threw while the page
+     was already reporting the failure. */
+  const source = fs.readFileSync(new URL('../client/index.js', import.meta.url), 'utf8')
+  assert.match(source, /function settingsErrorText\(data, fallback, frame = '保存设置失败：\{message\}'\)/, 'the fallback frame is not the default argument')
+  assert.match(source, /settingsErrorText\(data, data\.error \|\| `HTTP \$\{response\.status\}`, '保存设置失败：\{message\}'\)/, 'the save path still calls the formatter without a frame')
 })

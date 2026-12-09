@@ -17,6 +17,7 @@ import {
   listArchitectureCards,
   layoutArchitectureCard,
   normalizeArchitectureCard,
+  panelState,
   readArchitectureCard,
   readExperimentSettings,
   sanitizeCardId,
@@ -306,6 +307,41 @@ test('teamRoster reports the Lead and continuable children with their work item'
   assert.equal(roster.some((row) => row.name.includes('/')), false)
   assert.equal((await teamRoster(ctx, 'missing', items)).length, 0)
   assert.equal((await teamRoster({}, 's-1', items)).length, 0)
+})
+
+test('panelState keeps the last good roster through a failed poll', async () => {
+  const root = makeRoot()
+  const sessionId = `s-panel-fallback-${Date.now()}`
+  fs.mkdirSync(path.join(root, '.research', 'team'), { recursive: true })
+  fs.writeFileSync(
+    path.join(root, '.research', 'team', 'members.jsonl'),
+    `${JSON.stringify({ id: 's-fb-child', name: 'builder', role: 'builder' })}\n`
+  )
+  const goodCtx = {
+    agents: { get: () => ({ id: sessionId, status: 'running' }) },
+    subagents: {
+      rootOf: () => ({ id: sessionId }),
+      listDescendants: async () => ([{ id: 's-fb-child', path: 'builder', mode: 'continuable' }])
+    },
+    sessionQuery: { observeSession: async () => ({ events: [] }) }
+  }
+  const first = await panelState(goodCtx, root, sessionId)
+  assert.deepEqual(first.team.map((row) => row.name), ['lead', 'builder'])
+
+  // The agent is briefly missing from the registry (turn handover): the route
+  // must answer with the previous rows instead of an empty team.
+  const failed = await panelState({}, root, sessionId)
+  assert.deepEqual(failed.team.map((row) => row.name), ['lead', 'builder'])
+
+  // A successful later read is authoritative: an archived teammate leaves the
+  // cached rows smaller, so the fallback cannot keep a stale member forever.
+  const archived = await panelState({
+    ...goodCtx,
+    subagents: { ...goodCtx.subagents, listDescendants: async () => [] }
+  }, root, sessionId)
+  assert.deepEqual(archived.team.map((row) => row.name), ['lead'])
+  const failedAgain = await panelState({}, root, sessionId)
+  assert.deepEqual(failedAgain.team.map((row) => row.name), ['lead'])
 })
 
 test('teamRoster reads the project members file and the legacy log once', async () => {

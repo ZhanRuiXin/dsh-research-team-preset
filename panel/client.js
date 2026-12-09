@@ -1188,6 +1188,11 @@ function statusLabel(status) {
       const [toast, setToast] = React.useState('')
       const [hover, setHover] = React.useState(null)
       const tipRef = React.useRef(null)
+      /* Overlapping polls can settle out of order: the five-second timer starts
+         the next read even when the previous one is still waiting on the
+         roster. Apply only the newest answer, or an older empty roster can
+         replace a fresh one and blank the team grid for a moment. */
+      const loadSeq = React.useRef(0)
       const [showFinished, setShowFinished] = React.useState(false)
       const [showFinishedRuns, setShowFinishedRuns] = React.useState(false)
       const [folded, setFolded] = React.useState(readFolded)
@@ -1267,9 +1272,12 @@ function statusLabel(status) {
       }
 
       const load = React.useCallback(async () => {
+        const seq = loadSeq.current + 1
+        loadSeq.current = seq
         try {
           const response = await fetch(`${PANEL_ROUTE}?session=${encodeURIComponent(sessionId || '')}`)
           const data = await response.json()
+          if (seq !== loadSeq.current) return
           if (!response.ok || !data.ok) throw new Error(panelErrorText(data, data.error || `HTTP ${response.status}`))
           setState(data)
           setError('')
@@ -1279,6 +1287,7 @@ function statusLabel(status) {
             return first === undefined ? '' : first.id
           })
         } catch (failure) {
+          if (seq !== loadSeq.current) return
           setError(failure.message)
         }
       }, [sessionId])

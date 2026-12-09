@@ -292,6 +292,18 @@ test('the architecture canvas ignores tooltip-only renders', () => {
   assert.match(source, /onNodeHoverEnd: closeTip/)
 })
 
+test('the panel applies only the newest poll', () => {
+  /* A slow roster read can let an older poll settle after a newer one. Without
+     a sequence check the older answer overwrites the fresh team, which the
+     panel shows as the member grid blanking and coming back. */
+  assert.match(source, /const loadSeq = React\.useRef\(0\)/)
+  assert.equal(
+    (source.match(/seq !== loadSeq\.current/g) || []).length,
+    2,
+    'the success and failure paths must both ignore a stale poll'
+  )
+})
+
 test('the architecture canvas keeps every hook above its early returns', () => {
   /* The lazy chunk starts as null, so the first render returns after seven
      hooks. A memo placed below those returns made the second render call an

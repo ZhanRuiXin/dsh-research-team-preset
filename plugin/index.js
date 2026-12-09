@@ -86,6 +86,12 @@ const legacyTeamCache = new Map()
 // members.jsonl is small but read on the same refresh; reuse the parsed rows
 // until the file changes.
 const teamMembersCache = new Map()
+// A roster read can fail transiently: listDescendants has a four-second
+// timeout, and the session's Agent is briefly unavailable while a turn hands
+// over. Keep the last good rows for a few polls so one failed read does not
+// blank the team grid and bring it back on the next poll.
+const TEAM_ROSTER_FALLBACK_MS = 30 * 1000
+const teamRosterFallback = new Map()
 
 const PLAN_TEMPLATE = (objective) => `# PLAN
 
@@ -2110,9 +2116,30 @@ export async function teamRoster(ctx, sessionId, items, projectRoot) {
 }
 
 /** Build one panel payload, including the live team for this session. */
-async function panelState(ctx, root, sessionId) {
+export async function panelState(ctx, root, sessionId) {
   const state = buildPanelState(root, { sessionId })
-  state.team = await teamRoster(ctx, sessionId, state.cards, root)
+  const rows = await teamRoster(ctx, sessionId, state.cards, root)
+  if (rows.length > 0) {
+    if (typeof sessionId === 'string' && sessionId !== '') {
+      teamRosterFallback.delete(sessionId)
+      teamRosterFallback.set(sessionId, { rows, at: Date.now() })
+      if (teamRosterFallback.size > CACHE_LIMIT) {
+        const oldest = teamRosterFallback.keys().next().value
+        if (oldest !== undefined) teamRosterFallback.delete(oldest)
+      }
+    }
+    state.team = rows
+    return state
+  }
+  const cached = typeof sessionId === 'string' && sessionId !== ''
+    ? teamRosterFallback.get(sessionId)
+    : undefined
+  if (cached !== undefined && Date.now() - cached.at <= TEAM_ROSTER_FALLBACK_MS) {
+    state.team = cached.rows
+    return state
+  }
+  if (typeof sessionId === 'string' && sessionId !== '') teamRosterFallback.delete(sessionId)
+  state.team = rows
   return state
 }
 

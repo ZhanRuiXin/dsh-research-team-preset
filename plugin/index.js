@@ -386,7 +386,7 @@ function renderScope(value) {
   const envelope = value?.envelope
   lines.push(envelope === null
     ? 'Envelope: unrestricted'
-    : `Envelope: ${Array.isArray(envelope) && envelope.length > 0 ? envelope.join(', ') : '(none — read-only)'}`)
+    : `Envelope: ${Array.isArray(envelope) && envelope.length > 0 ? envelope.join(', ') : '(none — write nothing)'}`)
   for (const file of Array.isArray(value?.violations) ? value.violations : []) {
     lines.push(`- outside envelope: ${file} — move it to its owning role, or record an approved exception on the work item before the handoff`)
   }
@@ -1176,16 +1176,21 @@ export function setRunApproval(root, runId, decision) {
 }
 
 /**
- * The `dsh-resource://file/absolute/…` address of an absolute path: the only
- * address the right sidebar's `openResource` opens. Segments are
- * component-encoded and a drive colon stays literal.
+ * The `dsh-resource://file/session/<id>/<path>` address of an absolute path.
+ * Only a session-scoped address is openable: the right sidebar's file preview
+ * claims nothing else, so an `absolute` address would throw at the click. The
+ * host reads the path against that session, and a workspace file read accepts
+ * an absolute path, so the address keeps naming the same file.
  */
-export function fileResourceAddress(absolute) {
-  const normalized = String(absolute).replace(/\\/g, '/').replace(/^\/+/, '')
-  return `dsh-resource://file/absolute/${normalized
+export function sessionFileResourceAddress(sessionId, absolute) {
+  const id = String(sessionId ?? '')
+  if (id === '') return ''
+  const normalized = String(absolute).replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')
+  const encoded = normalized
     .split('/')
     .map((segment) => encodeURIComponent(segment).replace(/%3A/gi, ':'))
-    .join('/')}`
+    .join('/')
+  return `dsh-resource://file/session/${encodeURIComponent(id).replace(/%3A/gi, ':')}/${encoded}`
 }
 
 export function zoteroItemUrl(key) {
@@ -1255,9 +1260,38 @@ export function openZoteroItem(key, spawn = spawnProcess) {
   return { ok: true, url }
 }
 
+/*
+ * Formats the right sidebar cannot show: media, archives, compiled objects,
+ * fonts, disk images and databases, Office formats no renderer claims, image
+ * formats without a viewer, and the binary artifacts of a training run. Each
+ * has no renderer and its bytes are never readable text, so the preview would
+ * either show an unsupported empty state or render the bytes as garbage: the
+ * click hands these to the OS instead. PDF, Office, plain text, source code,
+ * HTML, Markdown, CSV/TSV and the common image formats all have a viewer there
+ * and are opened as sidebar tabs.
+ */
 const NATIVE_OPEN_EXTENSIONS = new Set([
-  ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
-  ".zip", ".7z", ".rar", ".tar", ".gz", ".epub", ".mp4", ".mov", ".mp3", ".wav"
+  // video
+  ".mp4", ".mov", ".avi", ".mkv", ".webm", ".flv", ".wmv", ".m4v",
+  // audio
+  ".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".wma", ".opus",
+  // archives
+  ".zip", ".gz", ".tgz", ".bz2", ".xz", ".zst", ".7z", ".rar", ".tar", ".jar", ".epub",
+  // office and page formats with no renderer; `.key` stays out, because it
+  // collides with key and credential files that are readable text
+  ".odt", ".ods", ".odp", ".pages", ".numbers",
+  // compiled objects and executables
+  ".exe", ".dll", ".so", ".dylib", ".bin", ".o", ".class", ".pyc", ".wasm",
+  // fonts
+  ".ttf", ".otf", ".woff", ".woff2", ".eot",
+  // disk images and databases
+  ".dmg", ".iso", ".img", ".sqlite", ".db",
+  // image and design formats without a viewer
+  ".psd", ".ai", ".sketch", ".tiff", ".tif", ".heic", ".heif", ".avif",
+  // run artifacts and columnar or pickled data
+  ".pt", ".pth", ".ckpt", ".safetensors", ".onnx", ".h5", ".hdf5", ".mat",
+  ".npy", ".npz", ".pkl", ".pickle", ".joblib", ".sav", ".parquet", ".feather",
+  ".arrow", ".avro"
 ])
 
 export function deliveryNeedsNativeOpen(filePath) {
@@ -1265,9 +1299,9 @@ export function deliveryNeedsNativeOpen(filePath) {
 }
 
 /**
- * Open a delivered file with the OS default application. The sidebar preview
- * handles text and images; a PDF, an archive or an office file has no preview
- * tab, so the click used to do nothing. Only a file inside the project is
+ * Open a delivered file with the OS default application. That is the fallback
+ * for a file the right sidebar cannot preview (an archive or a media file) and
+ * for a click whose tab could not be opened. Only a file inside the project is
  * opened, and the path comes from the project worklog rather than the caller.
  */
 export function openProjectFile(root, target, spawn = spawnProcess) {
@@ -1369,7 +1403,27 @@ export function buildPanelState(root, options = {}) {
     return rank !== 0 ? rank : String(b.updated ?? '').localeCompare(String(a.updated ?? ''))
   })
   const finished = ordered.filter((item) => item.status === 'done' || item.status === 'canceled')
-  const cards = ordered.slice(0, 80).map((item) => ({
+  /* A step is drawn inside the gated item it serves, so shipping a step
+     without its parent makes the panel show it as a top-level deliverable the
+     user could accept. Take the cap first, then pull back in every parent the
+     cap cut. Only parents that exist on disk are added: a step whose parent
+     file is gone stays as it is, and the panel reports that separately. */
+  const CARD_LIMIT = 80
+  const byId = new Map(items.map((item) => [item.id, item]))
+  const kept = new Set(ordered.slice(0, CARD_LIMIT).map((item) => item.id))
+  let frontier = [...kept]
+  while (frontier.length > 0) {
+    const added = []
+    for (const id of frontier) {
+      const parent = byId.get(id)?.parent
+      if (typeof parent !== 'string' || parent === '' || parent === id || kept.has(parent)) continue
+      if (byId.has(parent) === false) continue
+      kept.add(parent)
+      added.push(parent)
+    }
+    frontier = added
+  }
+  const cards = ordered.filter((item) => kept.has(item.id)).map((item) => ({
     id: item.id,
     title: item.title,
     owner: item.owner,
@@ -1396,7 +1450,18 @@ export function buildPanelState(root, options = {}) {
           const rel = path.relative(root, abs)
           const inside = rel.length > 0 && !rel.startsWith('..') && !path.isAbsolute(rel)
           const exists = inside && fs.existsSync(abs)
-          return { label, path: file.path, kind: 'file', exists, address: exists ? fileResourceAddress(abs) : '', url: exists ? pathToFileURL(abs).href : '' }
+          /* The preview needs a session-scoped address; without a session the
+             panel falls back to handing the file to the host. */
+          const address = exists ? sessionFileResourceAddress(options.sessionId, abs) : ''
+          return {
+            label,
+            path: file.path,
+            kind: 'file',
+            exists,
+            native: deliveryNeedsNativeOpen(abs),
+            address,
+            url: exists ? pathToFileURL(abs).href : ''
+          }
         }).slice(0, 10)
       : []
   }))
@@ -2046,7 +2111,7 @@ export async function teamRoster(ctx, sessionId, items, projectRoot) {
 
 /** Build one panel payload, including the live team for this session. */
 async function panelState(ctx, root, sessionId) {
-  const state = buildPanelState(root)
+  const state = buildPanelState(root, { sessionId })
   state.team = await teamRoster(ctx, sessionId, state.cards, root)
   return state
 }
@@ -2675,7 +2740,7 @@ export function apply(ctx) {
   const disposeWorklog = ctx.tools.register({
     name: 'research_worklog',
     description:
-      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json, one items/<id>.json per item, and PROGRESS.md, an append-only English progress log); this is the only copy, there is no generated markdown mirror, so edit nothing by hand. ops: init (create the store; a legacy worklog/ at the root is reported, and research_migrate imports it), list, get (one item with its history), note (append one progress line: pass note, plus optional id and by; never rewrite earlier lines), progress (read the newest lines, default 20), update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar; architectures: an array of architecture-card ids shown under 关联 on the expanded item, and clicking one opens that card), claim (take an item as owner and set in_progress; only the owner named on the item may claim it, and the Lead can claim only owner=lead items; claiming a step also starts its still-todo parent; adding an open step to an item in in_review returns that item to in_progress), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. A done or canceled item refuses new open steps, so a review always covers its steps. Every kind=internal item must pass parent with the id of an existing kind=gated top-level item; a gated item cannot take a parent, and the hierarchy is at most one level. An existing internal item with no valid gated parent is refused until updated with one or converted to gated; the panel shows that step inside the item. The project decision mode (op=decision-mode) either leaves blockers to the user (human) or sends every new blocker to the advisor (advisor): in advisor mode a move into blocked is refused, so message the advisor with the question and its options, record the answer with research_decision, and set the agreed next step instead.',
+      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json, one items/<id>.json per item, and PROGRESS.md, an append-only English progress log); this is the only copy, there is no generated markdown mirror, so edit nothing by hand. ops: init (create the store; a legacy worklog/ at the root is reported, and research_migrate imports it), list, get (one item with its history), note (append one progress line: pass note, plus optional id and by; never rewrite earlier lines), progress (read the newest lines, default 20), update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar; architectures: an array of architecture-card ids shown under 关联 on the expanded item, and clicking one opens that card), claim (take an item as owner and set in_progress; only the owner named on the item may claim it, and the Lead can claim only owner=lead items; claiming a step also starts its still-todo parent; adding an open step to an item in in_review returns that item to in_progress), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next; objective is the one-line title at the top of the Research panel). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. A done or canceled item refuses new open steps, so a review always covers its steps. Every kind=internal item must pass parent with the id of an existing kind=gated top-level item; a gated item cannot take a parent, and the hierarchy is at most one level. An existing internal item with no valid gated parent is refused until updated with one or converted to gated; the panel shows that step inside the item. The project decision mode (op=decision-mode) either leaves blockers to the user (human) or sends every new blocker to the advisor (advisor): in advisor mode a move into blocked is refused, so message the advisor with the question and its options, record the answer with research_decision, and set the agreed next step instead.',
     parameters: {
       type: 'object',
       properties: {
@@ -2725,7 +2790,7 @@ export function apply(ctx) {
           type: 'string',
           description: 'Who records this; a gated item needs by: "user" before it can be closed as done.'
         },
-        objective: { type: 'string', description: 'op=plan: the project objective.' },
+        objective: { type: 'string', description: 'op=plan: the project objective; it is the one-line title at the top of the Research panel.' },
         milestone: { type: 'string', description: 'op=plan: the current milestone.' },
         milestones: { type: 'array', items: { type: 'string' }, description: 'op=plan: the milestone list.' }
       },

@@ -23,6 +23,7 @@ import {
   saveArchitectureCard,
   setArchitectureArchived,
   setRunApproval,
+  sessionFileResourceAddress,
   teamRoster,
   writeExperimentSettings
 } from '../plugin/index.js'
@@ -431,6 +432,45 @@ test('the panel summarises work items and counts the finished ones', () => {
   assert.equal(state.cards.find((entry) => entry.id === 'gamma').status, 'done')
 })
 
+test('a step never outlives its parent in the panel payload', () => {
+  const root = makeRoot()
+  /* A step sorts ahead of the gated item it serves whenever the step is
+     further along (an in_review step under a todo gate). Fill the cap with
+     items that sort between the two, so the step makes the cut and its parent
+     does not. The panel draws a step inside its parent, so shipping it alone
+     made it read as a top-level deliverable the user could accept. */
+  for (let index = 0; index < 80; index += 1) {
+    const id = `fill-${String(index).padStart(2, '0')}`
+    upsertItem(root, { id, title: `Fill ${index}`, owner: 'builder', status: 'in_progress', kind: 'gated' })
+  }
+  upsertItem(root, { id: 'late-gate', title: 'Late gate', owner: 'lead', status: 'todo', kind: 'gated' })
+  upsertItem(root, { id: 'late-step', title: 'Late step', owner: 'builder', status: 'in_review', kind: 'internal', parent: 'late-gate' })
+
+  /* A step whose parent file is gone stays as it is: there is no parent to
+     pull back in, and inventing one would draw a gate that does not exist. */
+  const items = path.join(root, '.research', 'worklog', 'items')
+  fs.writeFileSync(path.join(items, 'ghost-step.json'), JSON.stringify({
+    id: 'ghost-step',
+    title: 'Ghost step',
+    owner: 'builder',
+    status: 'in_review',
+    kind: 'internal',
+    parent: 'ghost-gate',
+    updated: '2000-01-01'
+  }))
+
+  const state = buildPanelState(root)
+  const ids = state.cards.map((entry) => entry.id)
+  assert.equal(state.itemsTotal, 83)
+  assert.ok(ids.includes('late-step'), 'the step that made the cut is missing')
+  assert.ok(ids.includes('late-gate'), 'the parent of a shipped step is not in the payload')
+  const gate = state.cards.find((entry) => entry.id === 'late-gate')
+  assert.equal(gate.status, 'todo')
+  assert.equal(gate.kind, 'gated')
+  assert.equal(state.cards.find((entry) => entry.id === 'ghost-step').parent, 'ghost-gate')
+  assert.ok(!ids.includes('ghost-gate'), 'a parent that does not exist on disk was invented')
+})
+
 
 test('deliverables resolve to openable files and http links', () => {
   const root = makeRoot()
@@ -449,13 +489,16 @@ test('deliverables resolve to openable files and http links', () => {
       { label: 'Escape', path: '../outside.md' }
     ]
   })
-  const state = buildPanelState(root)
+  const state = buildPanelState(root, { sessionId: 'session-1' })
   const files = state.cards.find((entry) => entry.id === 'e2').deliverables
   assert.equal(files.length, 4)
   assert.equal(files[0].exists, true)
   assert.ok(files[0].url.startsWith('file://'))
-  assert.ok(files[0].address.startsWith('dsh-resource://file/absolute/'))
+  /* The sidebar's file preview claims only a session-scoped address: an
+     `absolute` one has no claimant and the click would throw. */
+  assert.ok(files[0].address.startsWith('dsh-resource://file/session/session-1/'))
   assert.ok(files[0].address.endsWith('/reports/e2.md'))
+  assert.equal(files[0].native, false)
   assert.equal(files[1].exists, false)
   assert.equal(files[1].url, '')
   assert.equal(files[1].address, '')
@@ -465,6 +508,28 @@ test('deliverables resolve to openable files and http links', () => {
   assert.equal(files[3].exists, false)
   assert.equal(files[3].url, '')
   assert.equal(files[3].address, '')
+})
+
+test('a deliverable address stays empty without the session that reads it', () => {
+  const root = makeRoot()
+  fs.mkdirSync(path.join(root, 'reports'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'reports', 'e3.md'), '# E3 report\n')
+  upsertItem(root, {
+    id: 'e3',
+    title: 'E3 report',
+    owner: 'writer',
+    status: 'todo',
+    kind: 'gated',
+    deliverables: [{ label: 'E3 report', path: 'reports/e3.md' }]
+  })
+  const file = buildPanelState(root).cards.find((entry) => entry.id === 'e3').deliverables[0]
+  assert.equal(file.exists, true)
+  assert.equal(file.address, '')
+})
+
+test('a session file address component-encodes the path but keeps a drive colon', () => {
+  const address = sessionFileResourceAddress('s 1', 'E:\\Repo dir\\a#b.md')
+  assert.equal(address, 'dsh-resource://file/session/s%201/E:/Repo%20dir/a%23b.md')
 })
 
 test('checkArchitectureCard audits the laid-out diagram, not stale coordinates', () => {

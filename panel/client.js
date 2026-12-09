@@ -56,6 +56,7 @@ window.__ModuleLoader__.load({
         '启动中': '启动中',
         '需要你验收': '需要你验收',
         '内部步骤': '内部步骤',
+        '有 {count} 个未关闭的内部步骤找不到父工作项，无法显示：{ids}': '有 {count} 个未关闭的内部步骤找不到父工作项，无法显示：{ids}',
         '阻塞：{text}': '阻塞：{text}',
         '取消：{text}': '取消：{text}',
         '证据 {count} 条': '证据 {count} 条',
@@ -195,6 +196,7 @@ window.__ModuleLoader__.load({
         '启动中': 'Starting',
         '需要你验收': 'Needs your sign-off',
         '内部步骤': 'Internal step',
+        '有 {count} 个未关闭的内部步骤找不到父工作项，无法显示：{ids}': '{count} open internal steps name a parent work item the panel does not have, so they stay off the list: {ids}',
         '阻塞：{text}': 'Blocked: {text}',
         '取消：{text}': 'Canceled: {text}',
         '证据 {count} 条': 'Evidence: {count}',
@@ -505,6 +507,10 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
       }
     }
 
+    /* In review is the one status where the work is finished and only the
+       user's acceptance is missing, so it must not share the amber tone of
+       waiting and needs approval. The business blue reads as "yours to check"
+       and stays distinct from in progress, which uses the neutral brand tone. */
     function statusTone(status) {
       const value = String(status ?? '').toLowerCase()
       if (value === 'awaiting_approval' || value === 'planned') return 'var(--dsw-alias-state-warn-primary)'
@@ -514,7 +520,8 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
       if (value === 'rejected' || value === 'failed') return 'var(--dsw-alias-state-error-primary)'
       if (value === 'in_progress' || value === 'running') return 'var(--dsw-alias-brand-primary)'
       if (value === 'blocked' || value === 'failed') return 'var(--dsw-alias-state-error-primary)'
-      if (value === 'in_review' || value === 'waiting') return 'var(--dsw-alias-state-warn-primary)'
+      if (value === 'in_review') return 'var(--dsw-alias-state-business-primary)'
+      if (value === 'waiting') return 'var(--dsw-alias-state-warn-primary)'
       if (value === 'done' || value === 'passed') return 'var(--dsw-alias-state-success-primary)'
       return 'var(--dsw-alias-label-tertiary)'
     }
@@ -638,7 +645,12 @@ function statusLabel(status) {
 .rtp-sechead.is-foldable:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .rtp-secchev{flex:0 0 auto;color:var(--dsw-alias-label-tertiary)}
 .rtp-secacts{display:contents}
-.rtp-items,.rtp-exp,.rtp-lit{max-height:min(520px,62vh);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--dsw-alias-border-l2) transparent;padding-right:4px;margin-right:-4px}
+/* Each of these lists is a scroll box nested in the panel's own scroller, so
+   the wheel left over at their first or last row has to chain out to
+   .rtp-root. That is why overscroll-behavior keeps its default auto value
+   here: the contain value would swallow the leftover wheel and leave it dead
+   over every card. */
+.rtp-items,.rtp-exp,.rtp-lit{max-height:min(520px,62vh);overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--dsw-alias-border-l2) transparent;padding-right:4px;margin-right:-4px}
 .rtp-items::-webkit-scrollbar,.rtp-exp::-webkit-scrollbar,.rtp-lit::-webkit-scrollbar{width:8px}
 .rtp-items::-webkit-scrollbar-thumb,.rtp-exp::-webkit-scrollbar-thumb,.rtp-lit::-webkit-scrollbar-thumb{background:var(--dsw-alias-border-l2);border-radius:8px}
 .rtp-items::-webkit-scrollbar-track,.rtp-exp::-webkit-scrollbar-track,.rtp-lit::-webkit-scrollbar-track{background:transparent}
@@ -757,11 +769,6 @@ function statusLabel(status) {
 .rtp-flow-state-title{font-size:13.5px;font-weight:600;color:var(--dsw-alias-label-secondary)}
 .rtp-flow-state-text{max-width:100%;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
 .rtp-canvas,.rtp-canvas *{user-select:none;-webkit-user-select:none}
-.rtp-archdetail{display:flex;flex-direction:column;gap:4px;margin-top:7px}
-.rtp-archdetail-row{display:flex;align-items:baseline;gap:6px;min-width:0;padding:5px 8px;border-radius:7px;background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l1);font-size:12.5px}
-.rtp-archdetail-name{flex:0 0 auto;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550;color:var(--dsw-alias-label-primary)}
-.rtp-archdetail-kind{flex:0 0 auto;padding:0 5px;border-radius:4px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);color:var(--dsw-alias-brand-primary);font-size:10.5px}
-.rtp-archdetail-desc{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary)}
 .rtp-tools{position:absolute;top:8px;right:8px;display:flex;gap:2px;padding:2px;border-radius:7px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent);border:.5px solid var(--dsw-alias-border-l2);backdrop-filter:blur(6px)}
 .rtp-tools button{width:27px;height:27px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:16px;line-height:1;cursor:pointer}
 .rtp-tools button:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
@@ -1255,7 +1262,16 @@ function statusLabel(status) {
     // section or switching cards shows the whole graph at the best scale.
     // Percentage padding is required here: a bare number is treated as px.
     // Middle-button panning is guarded against the browser's auto-scroll.
+    // The wheel must not zoom the card: the toolbar buttons are the only zoom
+    // control, and a plain wheel scrolls the whole panel instead.
+    // A narrow canvas fits the same card at a smaller scale, which used to
+    // shrink the connectors to a sub-pixel, 12%-ink hairline: the nodes stayed
+    // readable and the lines between them read as missing. The chunk floors
+    // the stroke and the arrow against the current zoom.
     // Bumping this file refreshes the lazy chunk URL revision.
+    // The chunk also carries the canvas CSS that keeps the edge layer out of
+    // the mobile shell's blanket svg max-width, so a chunk edit without a bump
+    // would keep serving a canvas whose connectors never render.
     const ArchitectureCanvas = React.memo(function ArchitectureCanvas(props) {
       const [Flow, setFlow] = React.useState(null)
       const [error, setError] = React.useState('')
@@ -1637,10 +1653,9 @@ function statusLabel(status) {
         postPanel({ op: 'approve', runId, decision }, decision === 'approved' ? t('实验已批准。') : t('实验已拒绝。'))
       }
 
-      // The sidebar preview handles text and images; a PDF, an archive or an
-    // office file has no preview tab, so opening it there did nothing.
-      const NATIVE_OPEN = /\.(pdf|docx?|xlsx?|pptx?|zip|7z|rar|tar|gz|epub|mp4|mov|mp3|wav)$/i
-
+      // The sidebar preview opens text, code, images, PDF and office files; an
+      // archive or a media file has no viewer there, so the host hands it to
+      // the OS. The host decides which, from the file's suffix.
       function openThroughHost(filePath) {
         void fetch(PANEL_ROUTE, {
           method: 'POST',
@@ -1664,12 +1679,13 @@ function statusLabel(status) {
           return
         }
         const filePath = typeof file.path === 'string' ? file.path : ''
-        if (filePath !== '' && NATIVE_OPEN.test(filePath)) {
+        if (file.native === true) {
           openThroughHost(filePath)
           return
         }
-        // openResource takes a dsh-resource:// address, never a plain file URL;
-        // the host sends the address it resolved for the deliverable.
+        // openResource takes a dsh-resource:// address, never a plain file URL,
+        // and the sidebar's file preview claims only a session-scoped address;
+        // the host builds that address for this session.
         if (typeof file.address === 'string' && file.address.length > 0
           && api !== undefined && typeof api.openResource === 'function') {
           try {
@@ -1976,10 +1992,6 @@ function statusLabel(status) {
             ].filter(Boolean))
           })))
 
-      const detailNodes = selectedNodes
-        .map((id) => (card?.nodes || []).find((node) => node.id === id))
-        .filter((node) => node !== undefined)
-        .slice(0, 3)
       const archSection = h(Section, {
         key: 'arch',
         id: 'rtp-arch-section',
@@ -2002,17 +2014,20 @@ function statusLabel(status) {
                 onMarquee: extendSelection,
                 onClear: clearSelection
               }),
-              detailNodes.length === 0 ? null : h('div', { key: 'detail', className: 'rtp-archdetail' },
-                detailNodes.map((node) => h('div', { key: node.id, className: 'rtp-archdetail-row' }, [
-                  h('span', { key: 'name', className: 'rtp-archdetail-name' }, node.label || node.id),
-                  h('span', { key: 'kind', className: 'rtp-archdetail-kind' }, t(KIND_LABELS[node.kind] || node.kind || '模块')),
-                  h('span', { key: 'desc', className: 'rtp-archdetail-desc' }, node.description || '')
-                ]))),
+              /* The node rows that used to sit here repeated the labels and
+                 summaries the canvas already draws, and they pushed the
+                 selection bar away from the diagram as soon as a few nodes were
+                 picked. The canvas is the reading surface: select and quote
+                 straight from it. */
               h('div', { key: 'annot', className: 'rtp-annot' }, [
                 selectedNodes.length === 0
                   ? h('span', { key: 'l' }, t('单击或框选节点，针对它提问'))
                   : h('span', { key: 'l' }, tf('已选择 {count} 个节点', { count: selectedNodes.length })),
-                ...selectedNodes.slice(0, 4).map((id) => h('span', { key: id, className: 'rtp-pill' }, id)),
+               /* A node id is shown with a # wherever it appears as a chip, the
+                  same way the hover card's id badge does it, so a bare slug
+                  such as "pet" never reads as another label. The quoted text
+                  keeps the bare ids: that is what the tool accepts. */
+                ...selectedNodes.slice(0, 4).map((id) => h('span', { key: id, className: 'rtp-pill' }, `#${id}`)),
                 selectedNodes.length > 4 ? h('span', { key: 'more', className: 'rtp-pill' }, `+${selectedNodes.length - 4}`) : null,
                 selectedNodes.length === 0
                   ? null
@@ -2042,7 +2057,22 @@ function statusLabel(status) {
         return showFinished === false && isFinishedCard(cardById.get(parent))
       }
       const visibleCards = cards.filter((entry) => parentHidden(entry) === false && (isChildCard(entry) || showFinished || isFinishedCard(entry) === false))
-      const finishedCount = cards.filter((entry) => isChildCard(entry) === false && isFinishedCard(entry)).length
+      /* A step whose parent is missing from the payload is still a step: drawn
+         as a top-level row it reads as a deliverable waiting for acceptance, and
+         its 确认完成/退回 actions would be wrong. The host ships every parent, so
+         this only covers data whose parent file was deleted; group those rows and
+         say why instead of quietly promoting them. */
+      const hasParentRef = (entry) => {
+        const parent = parentIdOf(entry)
+        return parent !== '' && parent !== entry.id
+      }
+      const cardIdSet = new Set(cards.map((entry) => entry.id))
+      const orphanSteps = cards.filter((entry) => hasParentRef(entry) && cardIdSet.has(parentIdOf(entry)) === false)
+      const orphanIds = new Set(orphanSteps.map((entry) => entry.id))
+      /* A finished step is not shown anyway, so only the open ones are worth a
+         line of their own; finished orphans stay filtered out and silent. */
+      const openOrphans = orphanSteps.filter((entry) => isFinishedCard(entry) === false)
+      const finishedCount = cards.filter((entry) => isChildCard(entry) === false && orphanIds.has(entry.id) === false && isFinishedCard(entry)).length
       const visibleIds = new Set(visibleCards.map((entry) => entry.id))
       const childrenOf = new Map()
       const nested = new Set()
@@ -2057,7 +2087,7 @@ function statusLabel(status) {
       const stepOrder = (a, b) => (STEP_BUCKET[a.status] ?? 9) - (STEP_BUCKET[b.status] ?? 9)
         || String(a.created || a.updated || '').localeCompare(String(b.created || b.updated || ''))
       for (const list of childrenOf.values()) list.sort(stepOrder)
-      const topCards = visibleCards.filter((entry) => nested.has(entry.id) === false)
+      const topCards = visibleCards.filter((entry) => nested.has(entry.id) === false && orphanIds.has(entry.id) === false)
       const autoOpen = (entry, depth) => depth === 0 && entry.status === 'in_progress'
       const isOpen = (entry, depth) => openItems === null ? autoOpen(entry, depth) : openItems.has(entry.id)
       const toggleItem = (entry, depth) => {
@@ -2097,7 +2127,11 @@ function statusLabel(status) {
               atButton('ref', referenceOfItem(entry))
             ]),
             h('div', { key: 'm', className: 'rtp-rowmeta' }, [
-              h('span', { key: 'id', className: 'rtp-id' }, entry.id),
+              /* An id reads as a #tag everywhere it is shown, matching the
+                 hover card badge and the reference text the @ button drops:
+                 "#cardiac-fapi-guide-cleanup". A bare slug would look like
+                 another word in the meta line. */
+              h('span', { key: 'id', className: 'rtp-id' }, `#${entry.id}`),
               entry.owner ? ` · @${entry.owner}` : '',
               entry.next ? tf(' · 下一步 {next}', { next: entry.next }) : '',
               entry.deliverables && entry.deliverables.length ? tf(' · 附件 {count}', { count: entry.deliverables.length }) : '',
@@ -2164,9 +2198,20 @@ function statusLabel(status) {
             h('option', { key: 'advisor', value: 'advisor' }, t('智能决策'))
           ])
         ])
-      }, topCards.length === 0
+      }, topCards.length === 0 && openOrphans.length === 0
         ? h('div', { key: 'empty', className: 'rtp-empty' }, t('暂无工作项'))
-        : h('div', { key: 'list', className: 'rtp-items' }, topCards.map((entry) => itemRow(entry, 0))))
+        : [
+            topCards.length === 0
+              ? null
+              : h('div', { key: 'list', className: 'rtp-items' }, topCards.map((entry) => itemRow(entry, 0))),
+            openOrphans.length === 0
+              ? null
+              : h('div', { key: 'orphans', className: 'rtp-hint' }, tf('有 {count} 个未关闭的内部步骤找不到父工作项，无法显示：{ids}', {
+                  count: String(openOrphans.length),
+                  ids: openOrphans.slice(0, 6).map((entry) => `#${entry.id}`).join(', ') +
+                    (openOrphans.length > 6 ? ` +${openOrphans.length - 6}` : '')
+                }))
+          ])
 
       const approvalSelect = h('select', {
         key: 'mode',

@@ -109,6 +109,49 @@ test('the list sections scroll inside their own taller boxes', () => {
   assert.match(source, /className: 'rtp-lit'/, 'the literature list is not wrapped in the scroller')
 })
 
+test('a list scroll box hands the leftover wheel to the panel', () => {
+  /* These lists are scroll boxes nested in the panel's own scroller. contain
+     stops the wheel at their first and last row and leaves it dead over the
+     card, so the default chaining behaviour has to stay on both layers. */
+  assert.doesNotMatch(source, /overscroll-behavior\s*:\s*contain/, 'the panel contains a scroll chain somewhere')
+  assert.doesNotMatch(chunk, /overscroll-behavior\s*:\s*contain/, 'the architecture canvas contains the scroll chain')
+  assert.match(source, /\.rtp-root\{[^}]*overflow-y:auto/, 'the panel is no longer the outer scroller')
+  assert.match(source, /\.rtp-items,\.rtp-exp,\.rtp-lit\{[^}]*overflow-y:auto/, 'the lists no longer scroll on their own first')
+})
+
+test('the selection bar sits straight under the canvas', () => {
+  /* The node rows only ever rendered for selected nodes, so they appeared
+     exactly when a selection was made: between the canvas and the bar, with
+     labels the canvas already draws. */
+  assert.doesNotMatch(source, /rtp-archdetail/, 'the node detail rows are back between the canvas and the selection bar')
+  assert.doesNotMatch(source, /const detailNodes =/, 'the detail rows are still computed')
+  assert.ok(
+    source.indexOf("className: 'rtp-annot'") > source.indexOf('onClear: clearSelection'),
+    'the selection bar no longer follows the canvas'
+  )
+  assert.match(source, /tf\('已选择 \{count\} 个节点'/, 'the selection bar lost its count')
+  assert.match(source, /onClick: quoteSelection/, 'the selection bar lost its quote button')
+})
+
+test('an id chip carries the same # as the hover badge', () => {
+  /* The hover card already showed "#pet" while the selection bar under it and
+     the work-item meta line showed a bare slug, so the same id read as two
+     different things. A chip always carries the #; the quoted text stays bare
+     because that is the id form the tools accept. */
+  assert.match(chunk, /\{ text: `#\$\{data\.id\}`,/, 'the hover card lost the # on its node id')
+  assert.match(
+    source,
+    /\.map\(\(id\) => h\('span', \{ key: id, className: 'rtp-pill' \}, `#\$\{id\}`\)\)/,
+    'the selection bar shows a bare node id'
+  )
+  assert.match(
+    source,
+    /className: 'rtp-id' \}, `#\$\{entry\.id\}`\)/,
+    'the work-item meta line shows a bare work-item id'
+  )
+  assert.match(source, /Nodes: \$\{selectedNodes\.join\(', '\)\}/, 'the quoted node ids stopped being bare')
+})
+
 test('selecting an architecture chip adds no width', () => {
   assert.doesNotMatch(source, /\.rtp-arch\.on::before/, 'a selection dot still takes flow width')
   assert.doesNotMatch(source, /\.rtp-arch\.on\{[^}]*font-weight/, 'selected text still changes weight and width')
@@ -239,4 +282,115 @@ test('the architecture canvas ignores tooltip-only renders', () => {
   assert.match(source, /const openTip = React\.useCallback/)
   assert.match(source, /onNodeHover: openTip/)
   assert.match(source, /onNodeHoverEnd: closeTip/)
+})
+
+test('the architecture canvas zooms from its toolbar only', () => {
+  /* React Flow zooms on the wheel by default, including the pinch gesture that
+     arrives as ctrl+wheel, so setting the button callback alone is not enough:
+     every wheel path has to be switched off and the wheel left to scroll the
+     whole panel. */
+  assert.match(chunk, /zoomOnScroll: false/, 'the wheel still zooms the canvas')
+  assert.match(chunk, /zoomOnPinch: false/, 'ctrl+wheel still zooms the canvas')
+  assert.match(chunk, /zoomActivationKeyCode: null/, 'a held key still enables wheel zoom')
+  assert.match(chunk, /preventScrolling: false/, 'React Flow still swallows the wheel instead of letting the panel scroll')
+  assert.match(chunk, /flowRef\.current\?\.zoomOut\(\)/, 'the toolbar lost its zoom-out button')
+  assert.match(chunk, /flowRef\.current\?\.zoomIn\(\)/, 'the toolbar lost its zoom-in button')
+})
+
+test('an item waiting for acceptance is blue rather than amber', () => {
+  /* in_review is the one status where the work is finished and only the user's
+     acceptance is missing. It shared the amber tone of waiting and "needs
+     approval", so a finished item read as still pending; the business blue
+     separates it, and the dot and chip both read this one function. */
+  const start = source.indexOf('function statusTone(status) {')
+  assert.notEqual(start, -1, 'statusTone is missing from panel/client.js')
+  const end = source.indexOf('\n    }', start)
+  assert.notEqual(end, -1, 'cannot find where statusTone ends')
+  const body = source.slice(start, end)
+  assert.match(body, /value === 'in_review'\) return 'var\(--dsw-alias-state-business-primary\)'/, 'a waiting-for-acceptance item is not blue')
+  assert.doesNotMatch(body, /value === 'in_review' \|\| value === 'waiting'/, 'in_review still shares the waiting tone')
+  assert.match(body, /value === 'waiting'\) return 'var\(--dsw-alias-state-warn-primary\)'/, 'waiting lost its amber tone')
+  assert.match(body, /value === 'in_progress' \|\| value === 'running'\) return 'var\(--dsw-alias-brand-primary\)'/, 'in progress changed tone')
+  assert.match(body, /value === 'done' \|\| value === 'passed'\) return 'var\(--dsw-alias-state-success-primary\)'/, 'accepted work lost its green')
+  assert.match(source, /className: 'rtp-dot', style: \{ background: statusTone\(entry\.status\) \}/, 'the work-item dot no longer takes the status tone')
+  assert.match(source, /className: 'rtp-chip',[\s\S]{0,160}?color: statusTone\(entry\.status\)/, 'the work-item status chip no longer takes the status tone')
+})
+
+test('a step with no parent is reported instead of promoted to the top level', () => {
+  /* The host ships every parent a step names, so this only covers a project
+     whose parent file was deleted. Drawn as a top-level row the step reads as a
+     deliverable waiting for acceptance, and its accept/return actions would be
+     wrong; the list keeps it out and says which ids it left out. */
+  assert.match(source, /const orphanSteps = cards\.filter\(\(entry\) => hasParentRef\(entry\) && cardIdSet\.has\(parentIdOf\(entry\)\) === false\)/, 'a step whose parent is missing is not detected')
+  assert.match(source, /const orphanIds = new Set\(orphanSteps\.map\(\(entry\) => entry\.id\)\)/, 'the detected steps are not keyed by id')
+  assert.match(source, /const openOrphans = orphanSteps\.filter\(\(entry\) => isFinishedCard\(entry\) === false\)/, 'finished steps are still reported instead of staying silent')
+  assert.match(source, /const topCards = visibleCards\.filter\(\(entry\) => nested\.has\(entry\.id\) === false && orphanIds\.has\(entry\.id\) === false\)/, 'a parentless step still becomes a top-level row')
+  assert.match(source, /const finishedCount = cards\.filter\(\(entry\) => isChildCard\(entry\) === false && orphanIds\.has\(entry\.id\) === false && isFinishedCard\(entry\)\)\.length/, 'a parentless step still counts as a finished item')
+  assert.match(source, /className: 'rtp-hint' \}, tf\('有 \{count\} 个未关闭的内部步骤找不到父工作项/, 'the panel does not say which steps it left out')
+  assert.match(source, /tf\('有 \{count\} 个未关闭的内部步骤找不到父工作项，无法显示：\{ids\}'/, 'the note lost its text')
+  assert.match(source, /orphanSteps\.slice\(0, 6\)|openOrphans\.slice\(0, 6\)/, 'the note lists every id instead of the first few')
+})
+
+test('a narrow canvas keeps its connectors above a hairline', () => {
+  /* The card is fitted to its box, so a phone-width canvas draws the same graph
+     at roughly 0.3 scale. A 1.2-unit stroke lands under 0.4 of a CSS pixel and
+     a 7-unit arrow under 2, in twelve percent ink: the nodes stay readable as
+     filled shapes while the lines between them read as absent. The floors below
+     hold a connector near one CSS pixel at any zoom and step aside once the
+     zoom carries them on its own. */
+  const start = chunk.indexOf('function edgeStrokeWidth(zoom) {')
+  assert.notEqual(start, -1, 'edgeStrokeWidth is missing from the canvas chunk')
+  const end = chunk.indexOf('function ArchitectureNode(props) {', start)
+  assert.notEqual(end, -1, 'cannot find where the edge helpers end')
+  const helpers = new Function(`${chunk.slice(start, end)}\nreturn { edgeStrokeWidth, edgeArrowScale, arrowPath, EDGE_STROKE }`)()
+  /* What the user reads is the stroke after the viewport scale, so the floor has
+     to be measured there, not in graph units. */
+  for (const zoom of [0.15, 0.29, 0.305, 0.45, 0.693]) {
+    const cssStroke = helpers.edgeStrokeWidth(zoom) * zoom
+    assert.ok(cssStroke >= 1.04, `at ${zoom} scale the connector is ${cssStroke.toFixed(3)} CSS px wide`)
+    const cssArrow = 7 * helpers.edgeArrowScale(zoom) * zoom
+    assert.ok(cssArrow >= 5.5, `at ${zoom} scale the arrowhead is ${cssArrow.toFixed(2)} CSS px long`)
+  }
+  /* A wide canvas must keep the size it always had, or the fix trades one
+     unreadable state for another. */
+  assert.equal(helpers.edgeStrokeWidth(1), 1.2, 'the connector grew on a full-width canvas')
+  assert.equal(helpers.edgeArrowScale(1), 1, 'the arrowhead grew on a full-width canvas')
+  assert.equal(helpers.edgeStrokeWidth(NaN), 1.2, 'a missing zoom does not fall back to the plain width')
+  assert.equal(helpers.edgeArrowScale(undefined), 1, 'a missing zoom does not fall back to the plain arrow')
+  /* The arrowhead is a closed triangle with its tip on the target point, and it
+     now takes its size from the caller instead of a constant inside the path. */
+  const arrow = helpers.arrowPath(100, 50, 80, 50, 7, 4.4)
+  const points = [...arrow.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((hit) => [Number(hit[1]), Number(hit[2])])
+  assert.equal(points.length, 3, 'the arrowhead is not a triangle')
+  assert.deepEqual(points[0], [100, 50], 'the arrowhead tip left the target point')
+  const span = Math.max(...points.map((point) => Math.abs(point[0] - 100)))
+  assert.equal(Math.round(span), 7, 'the arrowhead ignores the length it is given')
+  /* A theme token that resolves to nothing would leave the stroke unpainted,
+     which is the same "no lines" report by another route. */
+  assert.match(helpers.EDGE_STROKE, /^var\(--dsw-alias-border-l3,\s*rgba\(/, 'the connector has no fallback ink')
+  assert.match(chunk, /strokeWidth: edgeStrokeWidth\(viewportZoom\)/, 'the connector ignores the current zoom')
+  assert.match(chunk, /const arrow = edgeArrowScale\(viewportZoom\)/, 'the arrowhead ignores the current zoom')
+  assert.match(chunk, /const viewportZoom = Number\(data\.zoom\)/, 'the edge no longer receives the zoom')
+  assert.match(chunk, /boxes: boxMap, zoom: zoom3 \/ 100 \}/, 'the edges are not rebuilt with the current zoom')
+  assert.match(chunk, /\}, \[edges, nodes, zoom3\]\)/, 'the edge memo does not rerun when the zoom changes')
+})
+
+test('a shell that caps every svg cannot collapse the edge layer', () => {
+  /* React Flow gives every edge its own absolutely positioned <svg> that keeps
+     its intrinsic 300x150 box inside a zero-width edge container, so the path
+     can draw outside the canvas box. dsh-mobile's shell caps every image, video,
+     canvas and svg at max-width:100% for the narrow screen; against that
+     zero-width parent the cap resolves to zero, the svg keeps a width of zero,
+     and the browser paints none of the connectors while the HTML nodes stay
+     exactly where they were. The canvas re-asserts the edge layer out of any
+     such blanket cap. */
+  const css = chunk.match(/module2\.exports = '\.rtp-flow\{([\s\S]*?)';/)[1]
+  const counter = '.rtp-flow .react-flow__edges svg{max-width:none}'
+  assert.ok(css.includes(counter), 'the edge svg is back under a shell max-width cap')
+  /* Two class selectors beat the shell's one class, so the cascade needs no
+     !important here. */
+  assert.equal(counter.slice(0, counter.indexOf('{')).split('.').length - 1, 2, 'the counter rule is too weak to outrank a shell cap')
+  /* No other canvas rule may cap an svg, or the same collapse comes back. */
+  const capsSvg = css.split('\\n').filter((rule) => /svg/.test(rule) && /max-width:\s*(?!none)/.test(rule))
+  assert.deepEqual(capsSvg, [], 'another canvas rule caps the svg width')
 })

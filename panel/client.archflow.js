@@ -9600,7 +9600,13 @@ var require_xyflow = __commonJS({
 // archflow.css
 var require_archflow = __commonJS({
   "archflow.css"(exports2, module2) {
-    module2.exports = '.rtp-flow{position:relative;width:100%;height:320px;overflow:hidden;background:var(--dsw-alias-bg-layer-1);touch-action:none;overscroll-behavior:contain}\n.rtp-flow .react-flow{background:var(--dsw-alias-bg-layer-1)}\n.rtp-flow .react-flow__background{background:var(--dsw-alias-bg-layer-1)}\n.rtp-flow .react-flow__pane{cursor:crosshair}\n.rtp-flow .react-flow__node{font-family:inherit;pointer-events:all!important}\n.rtp-flow-node{box-sizing:border-box;position:relative;display:block;overflow:hidden;border:.5px solid var(--dsw-alias-border-l2);border-radius:9px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);cursor:pointer;transition:border-color .12s ease,box-shadow .12s ease}\n.rtp-flow-node:hover{border-color:var(--dsw-alias-border-l3)}\n.rtp-flow-node:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}\n.rtp-flow-node.is-selected{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 38%,transparent)}\n.rtp-flow-node.is-selected .rtp-flow-title{color:var(--dsw-alias-label-primary)}\n.rtp-flow-accent{position:absolute;left:.5px;top:8px;bottom:8px;width:3px;border-radius:1.5px;opacity:.9}\n.rtp-flow-title{display:flex;flex-direction:column;gap:3px;padding:7px 10px 0 13px;font-size:14px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-primary);overflow:hidden}\n.rtp-flow-titletext{min-width:0;overflow:hidden;overflow-wrap:anywhere}\n.rtp-flow-titletext>div{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}\n.rtp-flow-titlekind{align-self:flex-start;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:16px;padding:0 4px;border:.5px solid;border-radius:4px;font-size:10.5px;font-weight:500;line-height:14px;white-space:nowrap}\n.rtp-flow-desc-body{padding:3px 10px 0 13px;font-size:12.5px;line-height:16px;color:var(--dsw-alias-label-tertiary);overflow:hidden}\n.rtp-flow-desc-body>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.rtp-flow-edge-label{position:absolute;pointer-events:none;max-width:150px;padding:1px 4px;border-radius:4px;background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.rtp-flow-marquee{position:absolute;pointer-events:none;border:1px dashed var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);border-radius:2px}\n.rtp-flow-tools{position:absolute;top:8px;right:8px;z-index:10;display:flex;gap:2px;padding:2px;border-radius:7px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent);border:.5px solid var(--dsw-alias-border-l2);backdrop-filter:blur(6px)}\n.rtp-flow-tools button{width:27px;height:27px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:16px;line-height:1;cursor:pointer}\n.rtp-flow-tools button:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}\n.rtp-flow .react-flow__attribution{display:none}\n.rtp-flow[data-zoom="compact"] .rtp-flow-edge-label{display:none}\n';
+    /* React Flow draws every edge in its own absolutely positioned <svg> that
+       keeps its intrinsic 300x150 box inside a zero-width edge container, so
+       the path can overflow the canvas. A shell that caps every svg at
+       max-width:100% collapses that box to zero and the connectors vanish while
+       the HTML nodes stay put; the rule below keeps the edge layer out of any
+       such blanket cap. */
+    module2.exports = '.rtp-flow{position:relative;width:100%;height:320px;overflow:hidden;background:var(--dsw-alias-bg-layer-1);touch-action:none}\n.rtp-flow .react-flow{background:var(--dsw-alias-bg-layer-1)}\n.rtp-flow .react-flow__background{background:var(--dsw-alias-bg-layer-1)}\n.rtp-flow .react-flow__pane{cursor:crosshair}\n.rtp-flow .react-flow__edges svg{max-width:none}\n.rtp-flow .react-flow__node{font-family:inherit;pointer-events:all!important}\n.rtp-flow-node{box-sizing:border-box;position:relative;display:block;overflow:hidden;border:.5px solid var(--dsw-alias-border-l2);border-radius:9px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);cursor:pointer;transition:border-color .12s ease,box-shadow .12s ease}\n.rtp-flow-node:hover{border-color:var(--dsw-alias-border-l3)}\n.rtp-flow-node:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}\n.rtp-flow-node.is-selected{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 38%,transparent)}\n.rtp-flow-node.is-selected .rtp-flow-title{color:var(--dsw-alias-label-primary)}\n.rtp-flow-accent{position:absolute;left:.5px;top:8px;bottom:8px;width:3px;border-radius:1.5px;opacity:.9}\n.rtp-flow-title{display:flex;flex-direction:column;gap:3px;padding:7px 10px 0 13px;font-size:14px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-primary);overflow:hidden}\n.rtp-flow-titletext{min-width:0;overflow:hidden;overflow-wrap:anywhere}\n.rtp-flow-titletext>div{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}\n.rtp-flow-titlekind{align-self:flex-start;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:16px;padding:0 4px;border:.5px solid;border-radius:4px;font-size:10.5px;font-weight:500;line-height:14px;white-space:nowrap}\n.rtp-flow-desc-body{padding:3px 10px 0 13px;font-size:12.5px;line-height:16px;color:var(--dsw-alias-label-tertiary);overflow:hidden}\n.rtp-flow-desc-body>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.rtp-flow-edge-label{position:absolute;pointer-events:none;max-width:150px;padding:1px 4px;border-radius:4px;background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.rtp-flow-marquee{position:absolute;pointer-events:none;border:1px dashed var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);border-radius:2px}\n.rtp-flow-tools{position:absolute;top:8px;right:8px;z-index:10;display:flex;gap:2px;padding:2px;border-radius:7px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent);border:.5px solid var(--dsw-alias-border-l2);backdrop-filter:blur(6px)}\n.rtp-flow-tools button{width:27px;height:27px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:16px;line-height:1;cursor:pointer}\n.rtp-flow-tools button:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}\n.rtp-flow .react-flow__attribution{display:none}\n.rtp-flow[data-zoom="compact"] .rtp-flow-edge-label{display:none}\n';
   }
 });
 
@@ -9677,16 +9683,34 @@ function boxExit(box, inside, outside) {
   const t = Math.min(...candidates);
   return { x: inside.x + dx * t, y: inside.y + dy * t };
 }
-function arrowPath(x, y, fromX, fromY) {
+/* The card keeps the whole graph in view whatever the panel width, so a narrow
+   panel fits the same drawing into a small zoom. At 0.3x a fixed 1.2-unit
+   stroke lands under a third of a CSS pixel and a 7-unit arrow under three, at
+   twelve percent ink: the connectors stop reading as lines at all, while the
+   nodes stay legible because they are filled shapes. These two floors keep the
+   stroke near a CSS pixel and the arrow the size it has on a wide panel at any
+   zoom, and step aside once the zoom is large enough to carry them. */
+function edgeStrokeWidth(zoom) {
+  const scale = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+  return Math.max(1.2, 1.05 / scale);
+}
+function edgeArrowScale(zoom) {
+  const scale = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+  return Math.max(1, 0.8 / scale);
+}
+/* A missing theme token would leave the stroke with no paint at all, which is
+   exactly the "no lines" report this floor is guarding against; the fallback is
+   only reached when the token is absent. */
+var EDGE_STROKE = "var(--dsw-alias-border-l3, rgba(128,128,128,0.55))";
+function arrowPath(x, y, fromX, fromY, length, width) {
   const angle = Math.atan2(y - fromY, x - fromX);
-  const length = 7;
-  const width = 4.4;
   const backX = x - Math.cos(angle) * length;
   const backY = y - Math.sin(angle) * length;
   const nx = -Math.sin(angle) * width;
   const ny = Math.cos(angle) * width;
   return `M${x},${y} L${backX + nx},${backY + ny} L${backX - nx},${backY - ny} Z`;
 }
+
 function ArchitectureNode(props) {
   const data = props.data;
   const selected = data.selected === true;
@@ -9748,6 +9772,7 @@ function ArchitectureNode(props) {
 function ArchitectureEdge(props) {
   const data = props.data || {};
   const boxes = data.boxes || {};
+  const viewportZoom = Number(data.zoom);
   const raw = Array.isArray(data.points) ? data.points : [];
   let path = "";
   let labelX = 0;
@@ -9780,16 +9805,17 @@ function ArchitectureEdge(props) {
     labelY = y;
   }
   const label = String(data.label || "");
+  const arrow = edgeArrowScale(viewportZoom);
   return h(Fragment, null, [
     h(BaseEdge, {
       key: "line",
       path,
-      style: { stroke: "var(--dsw-alias-border-l3)", strokeWidth: 1.2, fill: "none" }
+      style: { stroke: EDGE_STROKE, strokeWidth: edgeStrokeWidth(viewportZoom), fill: "none" }
     }),
     h("path", {
       key: "arrow",
-      d: arrowPath(end.x, end.y, before.x, before.y),
-      fill: "var(--dsw-alias-border-l3)"
+      d: arrowPath(end.x, end.y, before.x, before.y, 7 * arrow, 4.4 * arrow),
+      fill: EDGE_STROKE
     }),
     label !== "" ? h(EdgeLabelRenderer, { key: "label" }, [
       h("div", {
@@ -9849,9 +9875,9 @@ function ArchitectureFlow(props) {
       sourceHandle: "s",
       targetHandle: "t",
       type: "arch",
-      data: { label: edge.label || "", points: edge.points || [], boxes: boxMap }
+      data: { label: edge.label || "", points: edge.points || [], boxes: boxMap, zoom: zoom3 / 100 }
     }));
-  }, [edges, nodes]);
+  }, [edges, nodes, zoom3]);
   function localPoint(event) {
     const rect = wrapRef.current.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
@@ -9978,6 +10004,10 @@ function ArchitectureFlow(props) {
       elementsSelectable: false,
       panOnDrag: [1, 2],
       selectionOnDrag: false,
+      zoomOnScroll: false,
+      zoomOnPinch: false,
+      zoomActivationKeyCode: null,
+      preventScrolling: false,
       zoomOnDoubleClick: false,
       minZoom: 0.15,
       maxZoom: 2.5,

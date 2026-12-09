@@ -64,9 +64,27 @@ test('a directory is refused', () => {
   assert.match(result.error, /not a file/)
 })
 
-test('binary deliverables go to the OS instead of a preview tab', () => {
-  assert.equal(deliveryNeedsNativeOpen('reports/paper.pdf'), true)
-  assert.equal(deliveryNeedsNativeOpen('reports/SLIDES.PPTX'), true)
+test('only formats with no sidebar preview go to the OS', () => {
+  /* PDF, office, text, code, html and image files all have a sidebar viewer;
+     the click must open that tab instead of leaving the app. */
+  assert.equal(deliveryNeedsNativeOpen('reports/paper.pdf'), false)
+  assert.equal(deliveryNeedsNativeOpen('reports/SLIDES.PPTX'), false)
+  assert.equal(deliveryNeedsNativeOpen('reports/data.xlsx'), false)
+  assert.equal(deliveryNeedsNativeOpen('reports/data.docx'), false)
   assert.equal(deliveryNeedsNativeOpen('reports/table.csv'), false)
   assert.equal(deliveryNeedsNativeOpen('notes.md'), false)
+  assert.equal(deliveryNeedsNativeOpen('src/main.py'), false)
+  assert.equal(deliveryNeedsNativeOpen('figures/plot.png'), false)
+  assert.equal(deliveryNeedsNativeOpen('figures/plot.svg'), false)
+  assert.equal(deliveryNeedsNativeOpen('reports/index.html'), false)
+  /* Archives, media and binary run artifacts have no renderer there, so the
+     host opens them with the OS instead of showing garbage. */
+  assert.equal(deliveryNeedsNativeOpen('reports/bundle.zip'), true)
+  assert.equal(deliveryNeedsNativeOpen('runs/model.tar'), true)
+  assert.equal(deliveryNeedsNativeOpen('media/demo.MP4'), true)
+  assert.equal(deliveryNeedsNativeOpen('media/talk.mp3'), true)
+  assert.equal(deliveryNeedsNativeOpen('runs/best.pt'), true)
+  assert.equal(deliveryNeedsNativeOpen('runs/best.ckpt'), true)
+  assert.equal(deliveryNeedsNativeOpen('data/train.parquet'), true)
+  assert.equal(deliveryNeedsNativeOpen('runs/dump.npz'), true)
 })

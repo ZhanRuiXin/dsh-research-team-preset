@@ -22,7 +22,7 @@ The designer owns `docs/design/<name>.md`: question and hypotheses, protocol and
 ## Write envelope
 Every role has a write envelope; writing outside it is a rejected handoff, not a preference. The defaults are the roster write paths, plus the method cards for the designer and the implementation cards for the builder; the Lead writes only through preset tools. Reading, searching and item notes are open to everyone.
 - A member writes only inside its scope; a change that belongs to another role is reported to that owner.
-- The advisor and reviewer are spawned read-only. Other roles inherit the Lead's sandbox permission and keep the file and command tools the Lead is denied. An exception for work outside the envelope is approved by the Lead and recorded on the work item before the work starts.
+- The advisor is spawned read-only. Other roles inherit the Lead's sandbox permission and keep the file and command tools the Lead is denied. An exception for work outside the envelope is approved by the Lead and recorded on the work item before the work starts.
 - Before in_review, run `research_scope_check` with the owning role and the changed paths or `base..head`. A violation is fixed by moving the change to its owner or recording the exception, never by widening the envelope mid-item.
 - A project may narrow or extend an envelope in AGENTS.md or on the item; the item wins for that step and the exception is written down.
 - Architecture cards follow the work that realizes them, and the project names its own groups (method, implementation, data, training …). The designer keeps the method cards current, the builder the implementation cards; the Lead may edit any card. When they disagree, the implementation card is the evidence.

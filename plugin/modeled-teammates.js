@@ -145,8 +145,15 @@ function replacementName(role, used) {
 }
 
 
-/** Roles whose teammate session runs read-only unless the Lead asks otherwise. */
-const READ_ONLY_ROLES = new Set(['advisor', 'reviewer'])
+/**
+ * Roles whose teammate session runs read-only unless the Lead asks otherwise.
+ * The advisor is the only one: it reasons about the project but never executes
+ * anything, so read-only costs it no capability. The reviewer does run the
+ * acceptance commands, so it inherits the Lead mode like every other member and
+ * its empty write envelope, not the sandbox, is what keeps a review from
+ * changing the artifact.
+ */
+const READ_ONLY_ROLES = new Set(['advisor'])
 
 /** Tools that can change project files; consulted only when the sandbox override is missing. */
 const FILE_WRITE_TOOLS = new Set([
@@ -843,7 +850,7 @@ export function apply(ctx, config = {}) {
   const disposeTool = ctx.tools.register({
     name: 'spawn_teammate_with_model',
     description:
-      'Create one durable teammate on the route configured for its role in the Plugins page. The team is limited to the eight standard roles (advisor, researcher, data, designer, builder, runner, reviewer, writer); the teammate name is its role, so a custom name is refused (Omit model to use that configured default; this is not the same as spawn_teammate). Pass model {provider, model, reasoningEffort} to override. If the role has no configured route, the teammate inherits the Lead route and the result says so in diagnostics. The teammate runs the same preset as the Lead, and its role brief is injected into that child session\'s system prompt automatically; the task message carries only the work, not the brief. The advisor and reviewer roles spawn read-only; every other role inherits the Lead sandbox mode. Pass permission to override. Only the Lead can call this tool.',
+      'Create one durable teammate on the route configured for its role in the Plugins page. The team is limited to the eight standard roles (advisor, researcher, data, designer, builder, runner, reviewer, writer); the teammate name is its role, so a custom name is refused (Omit model to use that configured default; this is not the same as spawn_teammate). Pass model {provider, model, reasoningEffort} to override. If the role has no configured route, the teammate inherits the Lead route and the result says so in diagnostics. The teammate runs the same preset as the Lead, and its role brief is injected into that child session\'s system prompt automatically; the task message carries only the work, not the brief. The advisor spawns read-only; every other role, the reviewer included, inherits the Lead sandbox mode. Pass permission to override. Only the Lead can call this tool.',
     parameters: {
       type: 'object',
       properties: {
@@ -865,7 +872,7 @@ export function apply(ctx, config = {}) {
         permission: {
           type: 'string',
           enum: ['read-only', 'workspace-write', 'danger-full-access'],
-          description: "Sandbox permission for the teammate session. Defaults to read-only for the advisor and reviewer roles and to the Lead's current sandbox mode for every other role; pass a value only to override that default."
+          description: "Sandbox permission for the teammate session. Defaults to read-only for the advisor role and to the Lead's current sandbox mode for every other role, the reviewer included; pass a value only to override that default."
         },
         role: {
           type: 'string',
@@ -968,7 +975,7 @@ export function apply(ctx, config = {}) {
         permission: {
           type: 'string',
           enum: ['read-only', 'workspace-write', 'danger-full-access'],
-          description: 'Reset only: sandbox permission for the replacement. Defaults to read-only for the advisor and reviewer roles and to the Lead\'s current mode otherwise.'
+          description: 'Reset only: sandbox permission for the replacement. Defaults to read-only for the advisor role and to the Lead\'s current mode otherwise.'
         }
       },
       required: ['op'],

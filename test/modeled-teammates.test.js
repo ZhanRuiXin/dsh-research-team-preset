@@ -458,6 +458,20 @@ test("a non-read-only role inherits the Lead's sandbox mode", async () => {
   assert.deepEqual(events, [{ id: 'child-1', type: 'sandbox/mode', data: { mode: 'danger-full-access' } }])
 })
 
+test('the reviewer inherits the Lead sandbox mode and is not gated as read-only', async () => {
+  writeSettingsFile(v2File())
+  const { tools, events, guards } = fakeContext({ defaultMode: 'read-only', leadMode: 'workspace-write' })
+  const result = await tools.spawn_teammate_with_model.execute(
+    { name: 'reviewer', description: 'Review the design', prompt: 'Review the design.' },
+    { agent }
+  )
+
+  assert.equal(result.permission.mode, 'workspace-write')
+  assert.deepEqual(events, [{ id: 'child-1', type: 'sandbox/mode', data: { mode: 'workspace-write' } }])
+  assert.equal(guards[0]({ agent: { session: { id: 'child-1' } }, name: 'bash' }), undefined)
+  assert.equal(guards[0]({ agent: { session: { id: 'child-1' } }, name: 'write' }), undefined)
+})
+
 test('the advisor stays read-only even when the Lead has broader access', async () => {
   writeSettingsFile(v2File())
   const { tools, events } = fakeContext({ defaultMode: 'workspace-write', leadMode: 'danger-full-access' })

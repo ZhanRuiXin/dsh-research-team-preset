@@ -150,3 +150,13 @@ test('the shared prompt carries the delivery naming rule', () => {
   assert.match(lead, /note, progress, update, claim, gate, plan, decision-mode/)
   assert.match(lead, /research_migrate/)
 })
+
+test('the Lead keeps the Research panel title current', () => {
+  const lead = readFileSync(new URL('../prompt/roles/lead.md', import.meta.url), 'utf8')
+  assert.match(lead, /The plan's `objective` is the one-line title at the top of the Research panel/)
+  assert.match(lead, /`research_worklog op=plan`/)
+
+  const plugin = readFileSync(new URL('../plugin/index.js', import.meta.url), 'utf8')
+  assert.match(plugin, /it is the one-line title at the top of the Research panel/)
+  assert.match(plugin, /objective is the one-line title at the top of the Research panel/)
+})

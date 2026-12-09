@@ -304,6 +304,27 @@ test('a name outside the eight roles is refused', async () => {
   assert.equal(activations.length, 0)
 })
 
+test('a spawn without the first task is refused before the host sees it', async () => {
+  writeSettingsFile(v2File())
+  const { tools, activations } = fakeContext()
+  await assert.rejects(
+    tools.spawn_teammate_with_model.execute(
+      { name: 'writer', role: 'writer', description: 'Paper and figures' },
+      { agent }
+    ),
+    /needs a first task/
+  )
+  assert.equal(activations.length, 0)
+  await assert.rejects(
+    tools.spawn_teammate_with_model.execute(
+      { name: 'writer', role: 'writer', description: '   ', prompt: 'Write it.' },
+      { agent }
+    ),
+    /needs a short description/
+  )
+  assert.equal(activations.length, 0)
+})
+
 test('a fork inherits the context instead of selecting the member preset', async () => {
   writeSettingsFile(v2File())
   const { tools, activations } = fakeContext()

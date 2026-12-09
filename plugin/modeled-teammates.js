@@ -756,6 +756,16 @@ async function spawnTeammate(ctx, agent, spec, exec, runtime) {
   if (typeof role !== 'string' || TEAMMATE_ROLES.includes(role) === false) {
     throw new Error(`the team is limited to the eight standard roles (${TEAMMATE_ROLES.join(', ')})`)
   }
+  // The host stores the first task as an inbox message and requires every part
+  // to survive a JSON round trip. A missing prompt becomes `{ text: undefined }`,
+  // which the host rejects with an opaque "agent/inbox/spliced carries
+  // non-JSON-serializable data"; fail here instead, where the caller can fix it.
+  if (typeof spec.prompt !== 'string' || spec.prompt.trim() === '') {
+    throw new Error('a teammate needs a first task: pass prompt with the work the new teammate starts on (the role brief is injected separately)')
+  }
+  if (typeof spec.description !== 'string' || spec.description.trim() === '') {
+    throw new Error('a teammate needs a short description of the responsibility it takes')
+  }
   const context = spec.context === 'fork' ? 'fork' : 'fresh'
   const explicit = spec.model === undefined ? undefined : readModel({ model: spec.model })
   const resolved = explicit === undefined

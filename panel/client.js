@@ -108,6 +108,8 @@ window.__ModuleLoader__.load({
         '把这张架构卡移出面板，可用 research_architecture 的 restore 操作恢复': '把这张架构卡移出面板，可用 research_architecture 的 restore 操作恢复',
         '归档': '归档',
         '暂无架构卡片': '暂无架构卡片',
+        '调整架构图高度': '调整架构图高度',
+        '拖动底部边缘调整高度，双击恢复默认': '拖动底部边缘调整高度，双击恢复默认',
         '单击或框选节点，针对它提问': '单击或框选节点，针对它提问',
         '已选择 {count} 个节点': '已选择 {count} 个节点',
         '引用': '引用',
@@ -264,6 +266,8 @@ window.__ModuleLoader__.load({
         '把这张架构卡移出面板，可用 research_architecture 的 restore 操作恢复': 'Take this architecture card off the panel; bring it back with the restore operation of research_architecture',
         '归档': 'Archive',
         '暂无架构卡片': 'No architecture cards yet',
+        '调整架构图高度': 'Resize the architecture diagram',
+        '拖动底部边缘调整高度，双击恢复默认': 'Drag the bottom edge to resize; double-click to reset',
         '单击或框选节点，针对它提问': 'Click or drag-select nodes to ask about them',
         '已选择 {count} 个节点': 'Nodes selected: {count}',
         '引用': 'Cite',
@@ -785,6 +789,12 @@ function statusLabel(status) {
 .rtp-seed.on{background:var(--dsw-alias-brand-primary)}
 .rtp-canvas{position:relative;margin-top:8px;border:.5px solid var(--dsw-alias-border-l2);border-radius:10px;overflow:hidden;background:var(--dsw-alias-bg-layer-1)}
 .rtp-canvas-flow{height:320px;padding:0}
+.rtp-canvas-flow .rtp-flow{height:100%}
+.rtp-arch-resize{display:flex;align-items:center;justify-content:center;height:16px;margin:-3px 0 0;border-radius:0 0 10px 10px;cursor:ns-resize;outline:none;touch-action:none;color:var(--dsw-alias-label-tertiary)}
+.rtp-arch-resize::before{content:'';width:46px;height:3px;border-radius:999px;background:var(--dsw-alias-border-l3);opacity:.6;transition:opacity .12s ease,background .12s ease}
+.rtp-arch-resize:hover::before{opacity:1;background:var(--dsw-alias-label-tertiary)}
+.rtp-arch-resize.is-dragging::before{opacity:1;background:var(--dsw-alias-brand-primary)}
+.rtp-arch-resize:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:-2px}
 .rtp-flow-state{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;height:320px;padding:0 20px;text-align:center}
 .rtp-flow-state-title{font-size:13.5px;font-weight:600;color:var(--dsw-alias-label-secondary)}
 .rtp-flow-state-text{max-width:100%;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
@@ -1028,6 +1038,10 @@ function statusLabel(status) {
          must stay after the last hook, or React sees a different hook count once
          the lazy chunk arrives and replaces the panel with its error boundary. */
       const selected = Array.isArray(props.selected) ? props.selected : EMPTY_SELECTION
+      /* The panel already clamps the stored value; clamp once more here so a
+         stale or hand-edited preference cannot draw an unusable canvas. */
+      const requestedHeight = Number(props.height)
+      const height = Number.isFinite(requestedHeight) ? Math.max(180, Math.min(1000, Math.round(requestedHeight))) : 320
       /* `copy` is the locale tick: a language change has to rebuild the labels
          baked into the nodes, so it is the one input that may break the memo. */
       const flow = React.useMemo(() => (Flow === null ? null : h(Flow, {
@@ -1040,18 +1054,18 @@ function statusLabel(status) {
         accent: (kind) => KIND_ACCENTS[kind] || KIND_ACCENTS.module
       })), [Flow, cardKey, card, nodes, selected, handlers, props.copy])
       if (error !== '') {
-        return h('div', { className: 'rtp-canvas rtp-flow-state' }, [
+        return h('div', { className: 'rtp-canvas rtp-flow-state', style: { height: `${height}px` } }, [
           h('div', { key: 'title', className: 'rtp-flow-state-title' }, t('架构图组件加载失败')),
           h('div', { key: 'body', className: 'rtp-flow-state-text' }, error)
         ])
       }
       if (Flow === null) {
-        return h('div', { className: 'rtp-canvas rtp-flow-state' }, [
+        return h('div', { className: 'rtp-canvas rtp-flow-state', style: { height: `${height}px` } }, [
           h('div', { key: 'title', className: 'rtp-flow-state-title' }, t('正在加载图形组件')),
           h('div', { key: 'body', className: 'rtp-flow-state-text' }, t('画布会在组件就绪后出现'))
         ])
       }
-      return h('div', { className: 'rtp-canvas rtp-canvas-flow' }, flow)
+      return h('div', { className: 'rtp-canvas rtp-canvas-flow', style: { height: `${height}px` } }, flow)
     })
 
     let pluginCtx = null
@@ -1095,6 +1109,55 @@ function statusLabel(status) {
         store.setItem(FOLDED_KEY, JSON.stringify(kept))
       } catch (error) {
         /* a browser that refuses storage still keeps the fold for this page */
+      }
+    }
+
+    /* The architecture canvas height is a local display preference, kept per
+     * card: a tall diagram must not stretch every other card in the panel. */
+    const ARCH_HEIGHT_KEY = 'dsh-research-team-panel:arch-height-v1'
+    const ARCH_HEIGHT_DEFAULT = 320
+    const ARCH_HEIGHT_MIN = 180
+    const ARCH_HEIGHT_MAX = 1000
+
+    function clampArchHeight(value) {
+      const height = Number(value)
+      if (!Number.isFinite(height)) return ARCH_HEIGHT_DEFAULT
+      return Math.max(ARCH_HEIGHT_MIN, Math.min(ARCH_HEIGHT_MAX, Math.round(height)))
+    }
+
+    function readArchHeights() {
+      try {
+        const store = typeof window === 'undefined' ? null : window.localStorage
+        if (store === null || store === undefined) return {}
+        const parsed = JSON.parse(store.getItem(ARCH_HEIGHT_KEY) || '{}')
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+        const heights = {}
+        for (const id of Object.keys(parsed).slice(0, 80)) {
+          const key = String(id).trim()
+          if (key === '' || key.length > 80 || key === '__proto__') continue
+          if (typeof parsed[id] !== 'number') continue
+          heights[key] = clampArchHeight(parsed[id])
+        }
+        return heights
+      } catch (error) {
+        return {}
+      }
+    }
+
+    function writeArchHeights(heights) {
+      try {
+        const store = typeof window === 'undefined' ? null : window.localStorage
+        if (store === null || store === undefined) return
+        const kept = {}
+        for (const id of Object.keys(heights).slice(0, 80)) {
+          const key = String(id).trim()
+          if (key === '' || key.length > 80 || key === '__proto__') continue
+          if (typeof heights[id] !== 'number') continue
+          kept[key] = clampArchHeight(heights[id])
+        }
+        store.setItem(ARCH_HEIGHT_KEY, JSON.stringify(kept))
+      } catch (error) {
+        /* a browser that refuses storage still keeps the height for this page */
       }
     }
 
@@ -1197,6 +1260,10 @@ function statusLabel(status) {
       const [showFinishedRuns, setShowFinishedRuns] = React.useState(false)
       const [folded, setFolded] = React.useState(readFolded)
       const [litOpen, setLitOpen] = React.useState(readLitOpen)
+      const [archHeights, setArchHeights] = React.useState(readArchHeights)
+      const [archResizing, setArchResizing] = React.useState(false)
+      const archHeightsRef = React.useRef(archHeights)
+      const archDragRef = React.useRef(null)
       const toggleSection = (name) => {
         const next = { ...folded, [name]: folded[name] !== true }
         foldedSent = true
@@ -1759,6 +1826,70 @@ function statusLabel(status) {
             ].filter(Boolean))
           })))
 
+      /* The resize handle changes one card's height while it is dragged; the
+         value is committed to localStorage on release, so a drag does not
+         rewrite storage on every pointer move. */
+      const archHeightOf = (entry) => {
+        if (entry === null || entry === undefined) return ARCH_HEIGHT_DEFAULT
+        return clampArchHeight(archHeights[entry.id] ?? ARCH_HEIGHT_DEFAULT)
+      }
+      const applyArchHeight = (id, value) => {
+        const next = { ...archHeightsRef.current, [id]: clampArchHeight(value) }
+        archHeightsRef.current = next
+        setArchHeights(next)
+      }
+      const beginArchResize = (event) => {
+        if (event.button !== undefined && event.button !== 0) return
+        if (card === undefined) return
+        event.preventDefault()
+        archDragRef.current = {
+          pointerId: event.pointerId,
+          startY: event.clientY,
+          startHeight: archHeightOf(card)
+        }
+        setArchResizing(true)
+        const handle = event.currentTarget
+        if (handle === null || typeof handle.setPointerCapture !== 'function') return
+        try { handle.setPointerCapture(event.pointerId) } catch (failure) { void failure }
+      }
+      const moveArchResize = (event) => {
+        const drag = archDragRef.current
+        if (drag === null || drag.pointerId !== event.pointerId || card === undefined) return
+        applyArchHeight(card.id, drag.startHeight + event.clientY - drag.startY)
+      }
+      const endArchResize = (event) => {
+        const drag = archDragRef.current
+        if (drag === null) return
+        if (event !== undefined && event.pointerId !== undefined && event.pointerId !== drag.pointerId) return
+        archDragRef.current = null
+        setArchResizing(false)
+        writeArchHeights(archHeightsRef.current)
+        const handle = event === undefined ? null : event.currentTarget
+        if (handle === null || typeof handle.releasePointerCapture !== 'function') return
+        try { handle.releasePointerCapture(drag.pointerId) } catch (failure) { void failure }
+      }
+      const resetArchHeight = (event) => {
+        if (event !== undefined) event.preventDefault()
+        if (card === undefined) return
+        applyArchHeight(card.id, ARCH_HEIGHT_DEFAULT)
+        writeArchHeights(archHeightsRef.current)
+      }
+      const stepArchHeight = (event) => {
+        if (card === undefined) return
+        if (event.key === 'Home') {
+          resetArchHeight(event)
+          return
+        }
+        const direction = event.key === 'ArrowDown' || event.key === 'PageDown' ? 1
+          : event.key === 'ArrowUp' || event.key === 'PageUp' ? -1
+            : 0
+        if (direction === 0) return
+        event.preventDefault()
+        const step = event.key === 'PageDown' || event.key === 'PageUp' ? 64 : 24
+        applyArchHeight(card.id, archHeightOf(card) + direction * step)
+        writeArchHeights(archHeightsRef.current)
+      }
+
       const archSection = h(Section, {
         key: 'arch',
         id: 'rtp-arch-section',
@@ -1774,6 +1905,7 @@ function statusLabel(status) {
               h(ArchitectureCanvas, {
                 key: 'canvas',
                 card,
+                height: archHeightOf(card),
                 copy: localeTick,
                 selected: selectedNodes,
                 onToggle: toggleNode,
@@ -1781,6 +1913,25 @@ function statusLabel(status) {
                 onNodeHoverEnd: closeTip,
                 onMarquee: extendSelection,
                 onClear: clearSelection
+              }),
+              h('div', {
+                key: 'resize',
+                className: `rtp-arch-resize${archResizing ? ' is-dragging' : ''}`,
+                role: 'separator',
+                'aria-orientation': 'horizontal',
+                'aria-label': t('调整架构图高度'),
+                'aria-valuemin': ARCH_HEIGHT_MIN,
+                'aria-valuemax': ARCH_HEIGHT_MAX,
+                'aria-valuenow': archHeightOf(card),
+                title: t('拖动底部边缘调整高度，双击恢复默认'),
+                tabIndex: 0,
+                onPointerDown: beginArchResize,
+                onPointerMove: moveArchResize,
+                onPointerUp: endArchResize,
+                onPointerCancel: endArchResize,
+                onLostPointerCapture: endArchResize,
+                onDoubleClick: resetArchHeight,
+                onKeyDown: stepArchHeight
               }),
               /* The node rows that used to sit here repeated the labels and
                  summaries the canvas already draws, and they pushed the

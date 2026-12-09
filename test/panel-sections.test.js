@@ -442,6 +442,61 @@ test('the architecture canvas zooms from its toolbar only', () => {
   assert.match(chunk, /flowRef\.current\?\.zoomIn\(\)/, 'the toolbar lost its zoom-in button')
 })
 
+test('the architecture canvas height is draggable and remembered per card', () => {
+  /* The drawing used to be a fixed 320 px box. The bottom edge is now a
+     separator the pointer can drag; the height is kept per card, so a tall
+     method diagram does not stretch the implementation card too. */
+  assert.match(source, /const ARCH_HEIGHT_KEY = 'dsh-research-team-panel:arch-height-v1'/, 'the canvas height has no storage key')
+  assert.match(source, /const \[archHeights, setArchHeights\] = React\.useState\(readArchHeights\)/, 'a stored height is not restored on load')
+  assert.match(source, /const \[archResizing, setArchResizing\] = React\.useState\(false\)/, 'a drag has no visual state')
+  assert.match(source, /height: archHeightOf\(card\)/, 'the canvas is still drawn at a fixed height')
+  assert.match(source, /className: `rtp-arch-resize\$\{archResizing \? ' is-dragging' : ''\}`/, 'the bottom edge is not a resize handle')
+  assert.match(source, /role: 'separator'/, 'the handle is not exposed as a separator')
+  assert.match(source, /onPointerDown: beginArchResize/, 'the handle cannot start a drag')
+  assert.match(source, /onPointerMove: moveArchResize/, 'the drag does not follow the pointer')
+  assert.match(source, /onPointerUp: endArchResize/, 'the drag does not commit on release')
+  assert.match(source, /onLostPointerCapture: endArchResize/, 'a cancelled capture leaves the drag open')
+  assert.match(source, /onDoubleClick: resetArchHeight/, 'a double-click does not restore the default height')
+  assert.match(source, /onKeyDown: stepArchHeight/, 'the handle cannot be resized from the keyboard')
+  assert.match(source, /\.rtp-arch-resize\{[^}]*cursor:ns-resize/, 'the handle does not show a resize cursor')
+  assert.match(source, /\.rtp-arch-resize\{[^}]*touch-action:none/, 'a touch drag scrolls the panel instead of resizing')
+  assert.match(source, /\.rtp-canvas-flow \.rtp-flow\{height:100%\}/, 'the lazy canvas ignores the new height')
+  assert.match(source, /writeArchHeights\(archHeightsRef\.current\)/, 'a released height is not persisted')
+})
+
+test('the stored architecture height is clamped and scoped per card', () => {
+  const start = source.indexOf('    const ARCH_HEIGHT_KEY')
+  assert.notEqual(start, -1, 'the height store is missing from panel/client.js')
+  const end = source.indexOf('\n    function readLitOpen', start)
+  assert.notEqual(end, -1, 'cannot find where the height store ends')
+  const store = new Map()
+  const storage = {
+    getItem(key) { return store.has(key) ? store.get(key) : null },
+    setItem(key, value) { store.set(key, String(value)) }
+  }
+  const helper = new Function(
+    'window',
+    `${source.slice(start, end)}\nreturn { clampArchHeight, readArchHeights, writeArchHeights }`
+  )({ localStorage: storage })
+
+  assert.equal(helper.clampArchHeight(10), 180, 'a too-short drag is not raised to the floor')
+  assert.equal(helper.clampArchHeight(99999), 1000, 'a too-tall drag is not capped')
+  assert.equal(helper.clampArchHeight('nope'), 320, 'a non-numeric value does not fall back to the default')
+  assert.equal(helper.clampArchHeight(487.6), 488, 'a fractional height is not rounded')
+
+  helper.writeArchHeights({ method: 480, broken: 'x', ['__proto__']: 500 })
+  const key = 'dsh-research-team-panel:arch-height-v1'
+  assert.deepEqual(JSON.parse(store.get(key)), { method: 480 }, 'invalid entries reached storage')
+  assert.deepEqual(helper.readArchHeights(), { method: 480 }, 'a stored height does not read back')
+
+  store.set(key, JSON.stringify({ tall: 5000, small: 1, text: 'x' }))
+  assert.deepEqual(helper.readArchHeights(), { tall: 1000, small: 180 }, 'a stored height is not clamped on read')
+  store.set(key, '[1]')
+  assert.deepEqual(helper.readArchHeights(), {}, 'a non-object store is not ignored')
+  store.set(key, '{not json')
+  assert.deepEqual(helper.readArchHeights(), {}, 'a corrupt store is not ignored')
+})
+
 test('an item waiting for acceptance is blue rather than amber', () => {
   /* in_review is the one status where the work is finished and only the user's
      acceptance is missing. It shared the amber tone of waiting and "needs

@@ -415,6 +415,72 @@ test('experiments move through the lifecycle through the tool functions', () => 
   assert.match(finishRun(root, { run: 'exp-1', state: 'nonsense' }).error, /must be completed, stopped or failed/)
 })
 
+test('experiments record the real times of a launch and an ending the tool did not see', () => {
+  const root = makeRoot()
+  registerRun(root, { run: 'exp-backfill', decisionRule: 'stop below 0.8' })
+  setRunApproval(root, 'exp-backfill', 'approved')
+  const started = startRun(root, { run: 'exp-backfill', startedAt: '2026-11-09T00:00:00.000Z' })
+  assert.equal(started.state, 'running')
+  assert.equal(started.startedAt, '2026-11-09T00:00:00.000Z')
+  const stored = JSON.parse(fs.readFileSync(path.join(root, 'runs', 'exp-backfill', 'manifest.json'), 'utf8'))
+  assert.equal(stored.startedAtSource, 'reported')
+
+  const finished = finishRun(root, { run: 'exp-backfill', state: 'completed', finishedAt: '2026-11-09T02:00:00.000Z' })
+  assert.equal(finished.finishedAt, '2026-11-09T02:00:00.000Z')
+  const closed = JSON.parse(fs.readFileSync(path.join(root, 'runs', 'exp-backfill', 'manifest.json'), 'utf8'))
+  assert.equal(closed.finishedAtSource, 'reported')
+  const row = buildPanelState(root).runs.find((entry) => entry.name === 'exp-backfill')
+  assert.equal(row.startedAt, '2026-11-09T00:00:00.000Z')
+  assert.equal(row.elapsedMs, 2 * 60 * 60 * 1000)
+})
+
+test('a run whose launch was never recorded closes without a fabricated start', () => {
+  const root = makeRoot()
+  registerRun(root, { run: 'exp-crash', decisionRule: 'stop below 0.8' })
+  setRunApproval(root, 'exp-crash', 'approved')
+  const closed = finishRun(root, { run: 'exp-crash', state: 'failed', reason: 'launcher aborted at 50 steps' })
+  assert.equal(closed.state, 'failed')
+  const stored = JSON.parse(fs.readFileSync(path.join(root, 'runs', 'exp-crash', 'manifest.json'), 'utf8'))
+  assert.equal(stored.startedAt, undefined)
+  assert.equal(stored.finishedAtSource, 'tool')
+  const row = buildPanelState(root).runs.find((entry) => entry.name === 'exp-crash')
+  assert.equal(row.startedAt, '')
+  assert.equal(row.elapsedMs, 0)
+  assert.notEqual(row.finishedAt, '')
+})
+
+test('the lifecycle refuses a completed run with no start, a reversed order and a future time', () => {
+  const root = makeRoot()
+  registerRun(root, { run: 'exp-guard', decisionRule: 'stop below 0.8' })
+  setRunApproval(root, 'exp-guard', 'approved')
+  assert.match(finishRun(root, { run: 'exp-guard', state: 'completed' }).error, /no recorded start/)
+  assert.match(
+    finishRun(root, {
+      run: 'exp-guard',
+      state: 'stopped',
+      startedAt: '2026-11-09T02:00:00.000Z',
+      finishedAt: '2026-11-09T01:00:00.000Z'
+    }).error,
+    /before startedAt/
+  )
+  assert.match(finishRun(root, { run: 'exp-guard', state: 'stopped', finishedAt: '2999-01-01T00:00:00.000Z' }).error, /in the future/)
+  assert.match(startRun(root, { run: 'exp-guard', startedAt: '2999-01-01T00:00:00.000Z' }).error, /in the future/)
+  assert.equal(finishRun(root, { run: 'exp-guard', state: 'stopped', reason: 'queued, cancelled before launch' }).state, 'stopped')
+  assert.match(finishRun(root, { run: 'exp-guard', state: 'stopped' }).error, /already stopped/)
+})
+
+test('register and approval keep the legacy status field in step with the lifecycle state', () => {
+  const root = makeRoot()
+  registerRun(root, { run: 'exp-status', decisionRule: 'stop below 0.8' })
+  let stored = JSON.parse(fs.readFileSync(path.join(root, 'runs', 'exp-status', 'manifest.json'), 'utf8'))
+  assert.equal(stored.state, 'awaiting_approval')
+  assert.equal(stored.status, 'awaiting_approval')
+  setRunApproval(root, 'exp-status', 'approved')
+  stored = JSON.parse(fs.readFileSync(path.join(root, 'runs', 'exp-status', 'manifest.json'), 'utf8'))
+  assert.equal(stored.state, 'approved')
+  assert.equal(stored.status, 'approved')
+})
+
 test('architecture cards keep the group the project defines', () => {
   const root = makeRoot()
   const saved = saveArchitectureCard(root, {

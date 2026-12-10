@@ -2164,7 +2164,7 @@ function statusLabel(status) {
         : h('div', { key: 'list', className: 'rtp-exp' }, visibleRuns.map((entry) => {
             const state = entry.state === undefined ? entry.status : entry.state
             const pending = state === 'awaiting_approval'
-            const elapsed = formatElapsed(entry.elapsedMs)
+            const elapsed = entry.startedAt ? formatElapsed(entry.elapsedMs) : ''
             const timed = state === 'running' ? tf('已进行 {elapsed}', { elapsed }) : state === 'completed' || state === 'stopped' || state === 'failed' ? tf('用时 {elapsed}', { elapsed }) : ''
             const meta = [
               elapsed === '' ? '' : timed,

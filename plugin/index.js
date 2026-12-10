@@ -1044,6 +1044,22 @@ function validRunId(value) {
   return /^[A-Za-z0-9._-]+$/.test(id) && id !== '.' && id !== '..' ? id : ''
 }
 
+/**
+ * Read an instant a caller reports for a run, so a launch the tool did not
+ * witness (a scheduled supervisor, a host restart) can carry its real time
+ * instead of the call's clock. An absent value means "use now"; only the
+ * shape and the future are checked here, and the caller compares the two
+ * instants it ends up with.
+ */
+function parseRunInstant(value, label) {
+  if (value === undefined || value === null || value === '') return {}
+  if (typeof value !== 'string') return { error: `${label} must be an ISO 8601 timestamp` }
+  const at = Date.parse(value)
+  if (Number.isNaN(at)) return { error: `${label} must be an ISO 8601 timestamp, got "${value}"` }
+  if (at > Date.now() + 60 * 1000) return { error: `${label} is in the future` }
+  return { at }
+}
+
 export function deriveRunState(parsed, settings) {
   const raw = typeof parsed?.state === 'string' ? parsed.state.toLowerCase() : ''
   if (EXPERIMENT_STATES.includes(raw)) return raw
@@ -1090,7 +1106,7 @@ export function registerRun(root, input = {}) {
   const now = new Date().toISOString()
   const manifest = {
     run: id,
-    status: 'planned',
+    status: auto ? 'approved' : 'awaiting_approval',
     state: auto ? 'approved' : 'awaiting_approval',
     question: String(input.question ?? ''),
     hypothesis: String(input.hypothesis ?? ''),
@@ -1113,12 +1129,17 @@ export function startRun(root, input = {}) {
   const state = deriveRunState(manifest, settings)
   if (state === 'running') return { error: `run "${id}" is already running` }
   if (TERMINAL_RUN_STATES.has(state)) return { error: `run "${id}" is already ${state}` }
+  const reported = parseRunInstant(input.startedAt, 'startedAt')
+  if (reported.error !== undefined) return { error: reported.error }
   const approval = typeof manifest.approval === 'object' && manifest.approval !== null ? manifest.approval.state : ''
   if (settings.approval === 'required' && approval !== 'approved' && approval !== 'auto') {
     return { error: `run "${id}" is ${state}; it needs the user's approval before it can start` }
   }
-  const startedAt = typeof manifest.startedAt === 'string' ? manifest.startedAt : new Date().toISOString()
+  const recorded = typeof manifest.startedAt === 'string' && !Number.isNaN(Date.parse(manifest.startedAt)) ? manifest.startedAt : ''
+  const startedAt = reported.at !== undefined ? new Date(reported.at).toISOString() : recorded !== '' ? recorded : new Date().toISOString()
   const next = { ...manifest, state: 'running', status: 'running', startedAt }
+  if (reported.at !== undefined) next.startedAtSource = 'reported'
+  else if (typeof manifest.startedAtSource !== 'string' || manifest.startedAtSource === '') next.startedAtSource = 'tool'
   if (approval === 'auto') next.approval = { ...(manifest.approval ?? {}), state: 'auto' }
   writeRunManifest(root, id, next)
   return { run: id, state: 'running', startedAt }
@@ -1135,8 +1156,21 @@ export function finishRun(root, input = {}) {
   if (manifest === undefined) return { error: `run "${id}" has no manifest` }
   const settings = readExperimentSettings(root)
   const current = deriveRunState(manifest, settings)
-  if (current !== 'running') return { error: `run "${id}" is ${current}, not running` }
-  const finishedAt = new Date().toISOString()
+  if (TERMINAL_RUN_STATES.has(current)) return { error: `run "${id}" is already ${current}` }
+  const reportedStart = parseRunInstant(input.startedAt, 'startedAt')
+  if (reportedStart.error !== undefined) return { error: reportedStart.error }
+  const reportedEnd = parseRunInstant(input.finishedAt, 'finishedAt')
+  if (reportedEnd.error !== undefined) return { error: reportedEnd.error }
+  const recorded = typeof manifest.startedAt === 'string' && !Number.isNaN(Date.parse(manifest.startedAt)) ? Date.parse(manifest.startedAt) : NaN
+  const startedMs = reportedStart.at !== undefined ? reportedStart.at : recorded
+  const finishedMs = reportedEnd.at !== undefined ? reportedEnd.at : Date.now()
+  if (!Number.isNaN(startedMs) && finishedMs < startedMs) {
+    return { error: `run "${id}": finishedAt is before startedAt` }
+  }
+  if (state === 'completed' && Number.isNaN(startedMs)) {
+    return { error: `run "${id}" has no recorded start; pass startedAt from the launcher log, or close it as stopped` }
+  }
+  const finishedAt = new Date(finishedMs).toISOString()
   const next = {
     ...manifest,
     state,
@@ -1145,6 +1179,11 @@ export function finishRun(root, input = {}) {
     reason: String(input.reason ?? ''),
     evidence: String(input.evidence ?? '')
   }
+  if (reportedStart.at !== undefined) {
+    next.startedAt = new Date(reportedStart.at).toISOString()
+    next.startedAtSource = 'reported'
+  }
+  next.finishedAtSource = reportedEnd.at !== undefined ? 'reported' : 'tool'
   writeRunManifest(root, id, next)
   return { run: id, state, finishedAt }
 }
@@ -1173,6 +1212,7 @@ export function setRunApproval(root, runId, decision) {
   const next = {
     ...parsed,
     state: lifecycle,
+    status: lifecycle,
     approval: { state: decision, at: new Date().toISOString(), by: 'user' }
   }
   const temp = `${file}.tmp-${process.pid}`
@@ -1508,17 +1548,16 @@ export function buildPanelState(root, options = {}) {
         parsed = JSON.parse(manifest)
       } catch { continue }
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) continue
-      let modified = 0
-      try {
-        modified = fs.statSync(manifestPath).mtimeMs
-      } catch {}
-      const startedAt = typeof parsed.startedAt === 'string' ? Date.parse(parsed.startedAt) : modified
-      const finishedAt = typeof parsed.finishedAt === 'string' ? Date.parse(parsed.finishedAt) : NaN
+      // A manifest without startedAt is a run this tool never saw start. The
+      // file's mtime says when the record was written, not when training
+      // began, so it is not a substitute: the panel shows no duration until a
+      // real start time is recorded.
+      const startedMs = typeof parsed.startedAt === 'string' ? Date.parse(parsed.startedAt) : NaN
+      const finishedMs = typeof parsed.finishedAt === 'string' ? Date.parse(parsed.finishedAt) : NaN
       const status = typeof parsed.status === 'string' ? parsed.status : ''
       const state = deriveRunState(parsed, settings)
       const running = state === 'running'
-      const measured = running ? now : finishedAt
-      const end = Number.isNaN(measured) ? NaN : measured
+      const measured = running ? now : finishedMs
       let approval
       if (typeof parsed.approval === 'object' && parsed.approval !== null && typeof parsed.approval.state === 'string') {
         approval = parsed.approval.state
@@ -1537,9 +1576,9 @@ export function buildPanelState(root, options = {}) {
         evidence: text(parsed.evidence, 300),
         seeds: typeof parsed.seeds === 'string' ? parsed.seeds : '',
         budget: typeof parsed.budget === 'string' ? parsed.budget : '',
-        startedAt: Number.isNaN(startedAt) ? '' : new Date(startedAt).toISOString(),
-        finishedAt: Number.isNaN(finishedAt) ? '' : new Date(finishedAt).toISOString(),
-        elapsedMs: Number.isNaN(startedAt) || Number.isNaN(end) ? 0 : Math.max(0, end - startedAt),
+        startedAt: Number.isNaN(startedMs) ? '' : new Date(startedMs).toISOString(),
+        finishedAt: Number.isNaN(finishedMs) ? '' : new Date(finishedMs).toISOString(),
+        elapsedMs: Number.isNaN(startedMs) || Number.isNaN(measured) ? 0 : Math.max(0, measured - startedMs),
         running,
         approval
       })
@@ -2740,7 +2779,7 @@ export function apply(ctx) {
   const disposeExperiment = ctx.tools.register({
     name: 'research_experiment',
     description:
-      'Record and drive one experiment through its lifecycle instead of hand-editing runs/<run>/manifest.json. ops: list, get, register, start, finish. register writes the manifest with the decision rule, seeds and budget, and puts the run in awaiting_approval (or approved when the project mode is auto). start refuses until the user approved the run, then records startedAt and state running. finish closes the run as completed, stopped or failed with a reason and evidence. A run moves planned -> awaiting_approval -> approved -> running -> completed, stopped or failed, and rejected when the user declines it in the panel; approve or decline it there, or the project mode auto approves on register. The sidebar reads the same file and shows the state, elapsed time, seeds and budget, newest first.',
+      'Record and drive one experiment through its lifecycle instead of hand-editing runs/<run>/manifest.json. ops: list, get, register, start, finish. register writes the manifest with the decision rule, seeds and budget, and puts the run in awaiting_approval (or approved when the project mode is auto). start refuses until the user approved the run, then records state running and startedAt; pass startedAt when the launch happened outside this tool, so the record carries the real time. finish closes the run as completed, stopped or failed with a reason and evidence, from a running run or from one whose launch was never recorded; pass startedAt and finishedAt to reconcile a run that started and ended outside the tool. completed needs a known start time, and stopped covers a queued run that never launched. A run moves planned -> awaiting_approval -> approved -> running -> completed, stopped or failed, and rejected when the user declines it in the panel; approve or decline it there, or the project mode auto approves on register. The sidebar reads the same file and shows the state, elapsed time, seeds and budget, newest first; a run with no recorded start shows no duration.',
     parameters: {
       type: 'object',
       properties: {
@@ -2751,6 +2790,8 @@ export function apply(ctx) {
         decisionRule: { type: 'string', description: 'register: the pre-registered expected outcome, kill criterion and effect size.' },
         seeds: { type: 'string', description: 'register: planned seeds, e.g. 4.' },
         budget: { type: 'string', description: 'register: compute budget, e.g. 6 GPU-hours.' },
+        startedAt: { type: 'string', description: 'start/finish: ISO 8601 time the run actually started, when this tool did not see the launch; defaults to now.' },
+        finishedAt: { type: 'string', description: 'finish: ISO 8601 time the run actually ended; defaults to now, and it must not precede startedAt.' },
         state: { type: 'string', enum: ['completed', 'stopped', 'failed'], description: 'finish: terminal state.' },
         reason: { type: 'string', description: 'finish: why it ended, especially for stopped or failed.' },
         evidence: { type: 'string', description: 'finish: where the numbers are (log, table, summary path).' }

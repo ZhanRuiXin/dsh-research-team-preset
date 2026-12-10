@@ -328,40 +328,148 @@ test('export asks for a bibliography format for the given keys', async () => {
   assert.equal(calls[0].pathname, '/api/users/0/items?format=bibtex&itemkey=ABCD1234')
 })
 
-test('attach uploads a stored file through the three-phase flow', async () => {
+function attachFixture(content = 'PDFDATA') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'research-attach-'))
   const file = path.join(dir, 'paper.pdf')
-  fs.writeFileSync(file, 'PDFDATA')
-  const md5 = createHash('md5').update('PDFDATA').digest('hex')
-  const { calls, fetchImpl } = recorder({
+  fs.writeFileSync(file, content)
+  return { file, md5: createHash('md5').update(content).digest('hex') }
+}
+
+function storedFileUrl(file) {
+  return `file:///${path.resolve(file).replace(/\\/g, '/')}`
+}
+
+function attachRoutes({ file, md5, authorize, upload, stored }) {
+  return {
     'GET /api/users/0/items?limit=1': () => jsonResponse(200, []),
     'POST /api/local/authorize': () => jsonResponse(200, { key: 'KEY1', remember: false }),
-    'POST /api/users/0/items': jsonResponse(200, { successful: { 0: { key: 'ATTACH01', version: 9 } }, failed: {} }),
-    '~^POST /api/users/0/items/ATTACH01/file\\?md5=': jsonResponse(200, {
-      url: '/api/local/uploads/UP1',
-      uploadKey: 'UP1',
-      contentType: 'application/pdf'
-    }),
-    'POST /api/local/uploads/UP1': jsonResponse(201, undefined),
-    '~^POST /api/users/0/items/ATTACH01/file\\?upload=UP1$': jsonResponse(204, undefined, { 'last-modified-version': '10' })
-  })
-  const client = createLibraryClient({ fetch: fetchImpl })
+    'POST /api/users/0/items': () => jsonResponse(200, { successful: { 0: { key: 'ATTACH01', version: 9 } }, failed: {} }),
+    'POST /api/users/0/items/ATTACH01/file': (init) => {
+      const body = String(init.body ?? '')
+      if (body.startsWith('upload=')) return jsonResponse(204, undefined, { 'last-modified-version': '10' })
+      return (
+        authorize ??
+        jsonResponse(200, { url: '/api/local/uploads/UP1', uploadKey: 'UP1', params: { key: md5 } })
+      )
+    },
+    'POST /api/local/uploads/UP1': () => upload ?? jsonResponse(201, ''),
+    'GET /api/users/0/items/ATTACH01/file': () =>
+      new Response(null, { status: 302, headers: { location: storedFileUrl(stored ?? file) } }),
+    'GET /api/users/0/items/ATTACH01': () => jsonResponse(200, { key: 'ATTACH01', version: 11, data: { key: 'ATTACH01', version: 11, itemType: 'attachment' } }),
+    'PATCH /api/users/0/items/ATTACH01': () => jsonResponse(204, undefined, { 'last-modified-version': '12' })
+  }
+}
+
+test('attach authorizes with a form body, uploads one multipart file part and registers', async () => {
+  const { file, md5 } = attachFixture()
+  const { calls, fetchImpl } = recorder(attachRoutes({ file, md5 }))
+  const client = createLibraryClient({ fetch: fetchImpl, keyFile: false })
   const attached = await client.attach('ABCD1234', file)
-  assert.equal(attached.key, 'ATTACH01')
-  assert.equal(attached.uploaded, true)
-  assert.equal(attached.bytes, 7)
-  assert.equal(attached.version, 10)
-  const opened = calls.find((call) => call.pathname.includes('md5='))
-  assert.match(opened.pathname, new RegExp(`md5=${md5}`))
-  assert.match(opened.pathname, /filename=paper\.pdf/)
-  assert.match(opened.pathname, /filesize=7/)
+  assert.deepEqual(
+    { key: attached.key, uploaded: attached.uploaded, bytes: attached.bytes, version: attached.version },
+    { key: 'ATTACH01', uploaded: true, bytes: 7, version: 10 }
+  )
+
+  const authorize = calls.find(
+    (call) => call.method === 'POST' && call.pathname === '/api/users/0/items/ATTACH01/file' && String(call.body).startsWith('md5=')
+  )
+  assert.equal(authorize.headers['Content-Type'], 'application/x-www-form-urlencoded')
+  assert.equal(authorize.headers['If-None-Match'], '*')
+  assert.equal(authorize.headers['Zotero-API-Key'], 'KEY1')
+  const form = new URLSearchParams(String(authorize.body))
+  assert.equal(form.get('md5'), md5)
+  assert.equal(form.get('filename'), 'paper.pdf')
+  assert.equal(form.get('filesize'), '7')
+  assert.equal(form.get('contentType'), 'application/pdf')
+  assert.equal(form.get('params'), '1')
+  assert.ok(Number(form.get('mtime')) > 1e12, 'mtime is in milliseconds')
+
   const upload = calls.find((call) => call.pathname === '/api/local/uploads/UP1')
-  assert.equal(String(upload.body), 'PDFDATA')
-  assert.equal(upload.headers['Content-Type'], 'application/pdf')
+  assert.match(upload.headers['Content-Type'], /^multipart\/form-data; boundary=/)
+  const boundary = upload.headers['Content-Type'].slice('multipart/form-data; boundary='.length)
+  const body = String(upload.body)
+  assert.ok(body.startsWith(`--${boundary}\r\n`))
+  assert.match(body, /name="file"; filename="paper\.pdf"/)
+  assert.ok(body.includes('PDFDATA'))
+  assert.ok(body.endsWith(`--${boundary}--\r\n`))
+
+  const register = calls.find(
+    (call) => call.method === 'POST' && call.pathname === '/api/users/0/items/ATTACH01/file' && String(call.body).startsWith('upload=')
+  )
+  assert.equal(String(register.body), 'upload=UP1')
+  assert.equal(register.headers['If-None-Match'], '*')
+  assert.ok(calls.some((call) => call.method === 'GET' && call.pathname === '/api/users/0/items/ATTACH01/file'))
+
   const created = JSON.parse(calls.find((call) => call.method === 'POST' && call.pathname === '/api/users/0/items').body)
   assert.equal(created[0].itemType, 'attachment')
   assert.equal(created[0].parentItem, 'ABCD1234')
   assert.equal(created[0].linkMode, 'imported_file')
+})
+
+test('a rejected upload moves the new attachment row to the trash', async () => {
+  const { file, md5 } = attachFixture()
+  const routes = attachRoutes({ file, md5 })
+  routes['POST /api/local/uploads/UP1'] = () => jsonResponse(400, 'File MD5 does not match expected')
+  const { calls, fetchImpl } = recorder(routes)
+  const client = createLibraryClient({ fetch: fetchImpl, keyFile: false })
+  await assert.rejects(
+    () => client.attach('ABCD1234', file),
+    (error) => {
+      assert.ok(error instanceof LibraryError)
+      assert.equal(error.code, 'LIBRARY_UPLOAD')
+      assert.match(error.message, /moved to the trash/)
+      return true
+    }
+  )
+  const rollback = calls.find((call) => call.method === 'PATCH' && call.pathname === '/api/users/0/items/ATTACH01')
+  assert.deepEqual(JSON.parse(rollback.body), { deleted: true })
+  assert.equal(rollback.headers['If-Unmodified-Since-Version'], '11')
+})
+
+test('attach trusts an exists answer without uploading again', async () => {
+  const { file, md5 } = attachFixture()
+  const { calls, fetchImpl } = recorder(attachRoutes({ file, md5, authorize: jsonResponse(200, { exists: 1 }) }))
+  const client = createLibraryClient({ fetch: fetchImpl, keyFile: false })
+  const attached = await client.attach('ABCD1234', file)
+  assert.deepEqual({ uploaded: attached.uploaded, existed: attached.existed }, { uploaded: false, existed: true })
+  assert.equal(calls.some((call) => call.pathname === '/api/local/uploads/UP1'), false)
+  assert.equal(calls.some((call) => call.method === 'PATCH'), false)
+})
+
+test('a registered attachment whose stored size disagrees is rolled back', async () => {
+  const { file, md5 } = attachFixture()
+  const wrong = attachFixture('XX')
+  const { calls, fetchImpl } = recorder(attachRoutes({ file, md5, stored: wrong.file }))
+  const client = createLibraryClient({ fetch: fetchImpl, keyFile: false })
+  await assert.rejects(
+    () => client.attach('ABCD1234', file),
+    (error) => error instanceof LibraryError && error.code === 'LIBRARY_UPLOAD' && /bytes instead of 7/.test(error.message)
+  )
+  const rollback = calls.find((call) => call.method === 'PATCH' && call.pathname === '/api/users/0/items/ATTACH01')
+  assert.deepEqual(JSON.parse(rollback.body), { deleted: true })
+})
+
+test('create refuses a linked attachment that has no path or url', async () => {
+  let registered = null
+  const ctx = {
+    tools: {
+      register(definition) {
+        registered = definition
+        return () => {}
+      }
+    }
+  }
+  applyLibrary(ctx)
+  const pathlessLink = await registered.execute(
+    { op: 'create', data: { itemType: 'attachment', parentItem: 'ABCD1234', linkMode: 'linked_file', filename: 'x.pdf' } },
+    { agent: { session: { id: 's1', header: { cwd: os.tmpdir() } } } }
+  )
+  assert.match(pathlessLink.error, /LIBRARY_INVALID: a linked_file attachment needs an absolute path/)
+  const pathlessUrl = await registered.execute(
+    { op: 'create', data: { itemType: 'attachment', parentItem: 'ABCD1234', linkMode: 'linked_url', title: 'a page' } },
+    { agent: { session: { id: 's1', header: { cwd: os.tmpdir() } } } }
+  )
+  assert.match(pathlessUrl.error, /LIBRARY_INVALID: a linked_url attachment needs a url/)
 })
 
 test('annotations keeps only annotation children', async () => {

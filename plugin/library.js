@@ -18,6 +18,15 @@
  *
  * Every write is appended to `<project>/.research/library-log.jsonl` by the
  * tool layer, and nothing in this module deletes objects.
+ *
+ * `attach` follows Zotero's three-phase upload literally: the authorize and
+ * register phases are POSTs whose parameters live in an
+ * `application/x-www-form-urlencoded` body (a JSON body or query-string
+ * parameters are rejected with 400), and the bytes go to the returned upload
+ * URL as a `multipart/form-data` part named `file`. A failure after the
+ * attachment row exists moves that row to the trash, and a registered file is
+ * only reported as stored after `GET .../file` resolves to a file of the
+ * expected size.
  */
 
 import crypto from 'node:crypto'
@@ -75,6 +84,48 @@ const CONTENT_TYPES = {
 
 function contentTypeFor(file) {
   return CONTENT_TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream'
+}
+
+/**
+ * Reject attachment objects that Zotero can never resolve. A stored-file row
+ * may legitimately be created first and filled by `op=attach` (or by copying a
+ * file into its storage directory during a repair), so only linked attachments
+ * without their path or url are refused here.
+ */
+function attachmentCreateProblem(list) {
+  for (const item of list) {
+    if (item === null || typeof item !== 'object' || item.itemType !== 'attachment') continue
+    const mode = typeof item.linkMode === 'string' ? item.linkMode : ''
+    if (mode === 'linked_file') {
+      if (typeof item.path !== 'string' || item.path.trim().length === 0) {
+        return 'a linked_file attachment needs an absolute path; without one Zotero stores a record that cannot open its file.'
+      }
+    }
+    if (mode === 'linked_url') {
+      if (typeof item.url !== 'string' || item.url.trim().length === 0) {
+        return 'a linked_url attachment needs a url.'
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * Body for the local API's upload receiver. Zotero reads multipart bodies as a
+ * byte-preserving string, so the payload must be one `file` part preceded by
+ * CRLF headers and followed by the closing boundary.
+ */
+function multipartFileBody(field, filename, contentType, bytes) {
+  const boundary = `----dsh-zotero-${crypto.randomBytes(16).toString('hex')}`
+  const safeName = String(filename).replace(/["\r\n]/g, '_')
+  const head = Buffer.from(
+    `--${boundary}\r\n` +
+      `Content-Disposition: form-data; name="${field}"; filename="${safeName}"\r\n` +
+      `Content-Type: ${contentType}\r\n\r\n`,
+    'utf8'
+  )
+  const tail = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8')
+  return { boundary, body: Buffer.concat([head, bytes, tail]) }
 }
 
 function escapeHtml(text) {
@@ -474,12 +525,21 @@ export function createLibraryClient(options = {}) {
     return pendingAuthorization
   }
 
-  async function write(method, pathname, body, headers = {}) {
+  async function write(method, pathname, body, headers = {}, options = {}) {
     const id = await serverId()
+    // Zotero's file endpoints read their parameters from an
+    // application/x-www-form-urlencoded body; everything else JSON-encodes.
+    const form = options.form === true
+    const payload = body === undefined ? undefined : form ? new URLSearchParams(body).toString() : JSON.stringify(body)
     const run = async (apiKey) =>
       send(method, pathname, {
-        headers: { 'Content-Type': 'application/json', 'Zotero-Server-ID': id, 'Zotero-API-Key': apiKey, ...headers },
-        body: body === undefined ? undefined : JSON.stringify(body)
+        headers: {
+          'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json',
+          'Zotero-Server-ID': id,
+          'Zotero-API-Key': apiKey,
+          ...headers
+        },
+        body: payload
       })
     const stored = await loadRemembered(id)
     let apiKey = stored !== null ? stored.key : await authorizeOnce(id)
@@ -528,6 +588,33 @@ export function createLibraryClient(options = {}) {
       index,
       message: typeof entry?.message === 'string' ? entry.message : typeof entry === 'string' ? entry : JSON.stringify(entry)
     }))
+  }
+
+  /** Resolve the path an attachment currently points at, or throw. */
+  async function resolveAttachmentPath(key) {
+    const { response, text } = await send('GET', `${LIBRARY_PATH}/items/${key}/file`, { redirect: 'manual' })
+    const status = statusOf(response)
+    if (status === 404) throw new LibraryError('LIBRARY_NOT_FOUND', `Zotero has no attachment ${key}.`, 404)
+    if (![200, 301, 302, 303, 307, 308].includes(status)) {
+      throw new LibraryError('LIBRARY_UNAVAILABLE', failure('Zotero could not resolve the attachment file', response, text), status)
+    }
+    const location = typeof response.headers?.get === 'function' ? (response.headers.get('location') ?? '') : ''
+    return location.startsWith('file:') ? decodeURIComponent(location.replace(/^file:\/\/\/?/u, '')) : location
+  }
+
+  /** Best-effort cleanup of an attachment row that never received its file. */
+  async function discardAttachment(key) {
+    try {
+      const { response, json } = await send('GET', `${LIBRARY_PATH}/items/${key}`)
+      const version = Number(typeof json?.version === 'number' ? json.version : (json?.data?.version ?? 0)) || 0
+      if (!response.ok || version === 0) {
+        return ` The incomplete attachment ${key} could not be read back for cleanup (${statusOf(response) || 'no version'}).`
+      }
+      await write('PATCH', `${LIBRARY_PATH}/items/${key}`, { deleted: true }, { 'If-Unmodified-Since-Version': String(version) })
+      return ` The incomplete attachment ${key} was moved to the trash.`
+    } catch (error) {
+      return ` The incomplete attachment ${key} could not be moved to the trash (${error?.message ?? error}); remove it by hand.`
+    }
   }
 
   return {
@@ -714,55 +801,107 @@ export function createLibraryClient(options = {}) {
       }
       if (!stat.isFile()) throw new LibraryError('LIBRARY_INVALID', `${absolute} is not a file.`)
       if (stat.size > 4 * 1024 * 1024 * 1024) throw new LibraryError('LIBRARY_INVALID', 'Zotero stores files under 4 GB.')
+      if (options.linkMode !== undefined && options.linkMode !== 'imported_file') {
+        // The upload path stores a copy inside the library. A linked file lives
+        // outside it and breaks as soon as the library moves to another machine,
+        // so it is not something this operation should produce.
+        throw new LibraryError(
+          'LIBRARY_INVALID',
+          `attach stores a copy inside the library; "${options.linkMode}" attachments are not supported.`
+        )
+      }
       const filename = path.basename(absolute)
       const contentType = typeof options.contentType === 'string' && options.contentType.length > 0 ? options.contentType : contentTypeFor(absolute)
+      const bytes = await fs.promises.readFile(absolute)
+      const md5 = await md5File(absolute)
       const created = await this.create([
         {
           itemType: 'attachment',
           parentItem: parent,
-          linkMode: options.linkMode ?? 'imported_file',
+          linkMode: 'imported_file',
           title: typeof options.title === 'string' && options.title.length > 0 ? options.title : filename,
           filename,
           contentType
         }
       ])
       const key = created.key
-      const params = new URLSearchParams({
-        md5: await md5File(absolute),
-        filename,
-        filesize: String(stat.size),
-        mtime: String(Math.round(stat.mtimeMs))
-      })
-      const first = await write('POST', `${LIBRARY_PATH}/items/${key}/file?${params.toString()}`, undefined, { 'If-None-Match': '*' })
-      if (first.json?.exists === 1) return { key, parent, uploaded: false, existed: true }
-      const href = typeof first.json?.url === 'string' ? first.json.url : ''
-      if (href.length === 0) throw new LibraryError('LIBRARY_INVALID', failure('Zotero did not return an upload URL', first.response, first.text), statusOf(first.response))
-      const upload = await sendAbsolute(absoluteUploadUrl(href), {
-        method: 'POST',
-        headers: { 'Content-Type': contentType },
-        body: await fs.promises.readFile(absolute)
-      })
-      if (![200, 201].includes(statusOf(upload.response))) {
-        throw new LibraryError('LIBRARY_UPLOAD', failure('Zotero rejected the file upload', upload.response, upload.text), statusOf(upload.response))
+      try {
+        // Phase 1: authorize. Every parameter belongs in the form body; Zotero
+        // ignores query-string parameters here and answers 400 without them.
+        const first = await write(
+          'POST',
+          `${LIBRARY_PATH}/items/${key}/file`,
+          {
+            md5,
+            filename,
+            filesize: String(stat.size),
+            mtime: String(Math.round(stat.mtimeMs)),
+            contentType,
+            params: '1'
+          },
+          { 'If-None-Match': '*' },
+          { form: true }
+        )
+        if (first.json?.exists === 1) return { key, parent, uploaded: false, existed: true }
+        const href = typeof first.json?.url === 'string' ? first.json.url : ''
+        const uploadKey = typeof first.json?.uploadKey === 'string' ? first.json.uploadKey : ''
+        if (href.length === 0 || uploadKey.length === 0) {
+          throw new LibraryError(
+            'LIBRARY_UPLOAD',
+            failure('Zotero did not return an upload URL and upload key', first.response, first.text),
+            statusOf(first.response)
+          )
+        }
+        // Phase 2: bytes. The local upload receiver reads a multipart body and
+        // takes the part named "file" as the byte source.
+        const multipart = multipartFileBody('file', filename, contentType, bytes)
+        const upload = await sendAbsolute(absoluteUploadUrl(href), {
+          method: 'POST',
+          headers: { 'Content-Type': `multipart/form-data; boundary=${multipart.boundary}` },
+          body: multipart.body
+        })
+        if (![200, 201].includes(statusOf(upload.response))) {
+          throw new LibraryError('LIBRARY_UPLOAD', failure('Zotero rejected the file upload', upload.response, upload.text), statusOf(upload.response))
+        }
+        // Phase 3: register. The upload key travels in the form body too.
+        const done = await write(
+          'POST',
+          `${LIBRARY_PATH}/items/${key}/file`,
+          { upload: uploadKey },
+          { 'If-None-Match': '*' },
+          { form: true }
+        )
+        // A 204 is not proof the file landed: resolve the stored path and check
+        // that its size matches, so a half-written attachment is never reported
+        // as a success.
+        const storedPath = await resolveAttachmentPath(key)
+        let storedSize = -1
+        try {
+          storedSize = (await fs.promises.stat(storedPath)).size
+        } catch {
+          storedSize = -1
+        }
+        if (storedSize !== stat.size) {
+          throw new LibraryError(
+            'LIBRARY_UPLOAD',
+            `Zotero accepted the upload but ${storedPath || 'the stored file'} holds ` +
+              `${storedSize < 0 ? 'no file' : `${storedSize} bytes instead of ${stat.size}`}.`
+          )
+        }
+        const versionHeader = typeof done.response.headers?.get === 'function' ? done.response.headers.get('last-modified-version') : null
+        return { key, parent, uploaded: true, existed: false, bytes: stat.size, version: Number(versionHeader ?? 0) || 0 }
+      } catch (error) {
+        const rollback = await discardAttachment(key)
+        const code = error instanceof LibraryError ? error.code : 'LIBRARY_UPLOAD'
+        const status = error instanceof LibraryError ? error.status : undefined
+        throw new LibraryError(code, `${error?.message ?? String(error)}${rollback}`, status)
       }
-      const uploadKey = typeof first.json?.uploadKey === 'string' ? first.json.uploadKey : ''
-      const done = await write('POST', `${LIBRARY_PATH}/items/${key}/file?upload=${encodeURIComponent(uploadKey)}`, undefined, { 'If-None-Match': '*' })
-      const versionHeader = typeof done.response.headers?.get === 'function' ? done.response.headers.get('last-modified-version') : null
-      return { key, parent, uploaded: true, existed: false, bytes: stat.size, version: Number(versionHeader ?? 0) || 0 }
     },
 
     async file(ref) {
       const key = itemKey(ref)
       if (key.length === 0) throw new LibraryError('LIBRARY_INVALID', `"${ref ?? ''}" is not a Zotero attachment key.`)
-      const { response, text } = await send('GET', `${LIBRARY_PATH}/items/${key}/file`, { redirect: 'manual' })
-      const status = statusOf(response)
-      if (status === 404) throw new LibraryError('LIBRARY_NOT_FOUND', `Zotero has no attachment ${key}.`, 404)
-      if (![200, 301, 302, 303, 307, 308].includes(status)) {
-        throw new LibraryError('LIBRARY_UNAVAILABLE', failure('Zotero could not resolve the attachment file', response, text), status)
-      }
-      const location = typeof response.headers?.get === 'function' ? (response.headers.get('location') ?? '') : ''
-      const filePath = location.startsWith('file:') ? decodeURIComponent(location.replace(/^file:\/\/\/?/u, '')) : location
-      return { key, path: filePath }
+      return { key, path: await resolveAttachmentPath(key) }
     },
 
     async fulltext(ref) {
@@ -995,6 +1134,7 @@ export function apply(ctx) {
       'Write ops: create, update, attach, note, noteUpdate, noteDelete, tags, collections, collection, collectionUpdate, collectionDelete, delete, restore, saveSearch, deleteSavedSearch, fulltextPut, tagDelete. ' +
       'Reads need no key. The first write opens a Zotero dialog ("Always Allow" keeps the key, so it is asked once and reused from the host credentials store, or from a key file when the profile composes no credentials service); afterwards writes run without a per-change plan card and each one is appended to .research/library-log.jsonl. ' +
       'attach uploads a local file as a stored-file attachment (three-phase upload) and is how a paper\'s full text enters the library: create the item first, then attach the PDF to it. ' +
+      'A failed attach moves its newly created attachment row to the trash instead of leaving an empty record, and a successful one is verified to resolve to a file of the uploaded size. ' +
       'Search by DOI before create. update/tags/collections read the item, merge, and write back under its version, so a concurrent edit fails with LIBRARY_CONFLICT instead of overwriting. ' +
       'delete moves an item to the trash and requires confirm:true; noteDelete, collectionDelete, tagDelete and deleteSavedSearch require it too. This tool never erases data permanently.',
     parameters: {
@@ -1113,6 +1253,8 @@ export function apply(ctx) {
         if (op === 'create') {
           const list = Array.isArray(args?.data) ? args.data : args?.data !== undefined ? [args.data] : []
           if (list.length === 0) return { error: 'LIBRARY_INVALID: op=create needs data (an item object or an array of them).' }
+          const problem = attachmentCreateProblem(list)
+          if (problem !== null) return { error: `LIBRARY_INVALID: ${problem}` }
           if (dryRun) return { dryRun: true, op, wouldCreate: list }
           const created = await client.create(list)
           log({ op, keys: [created.key], version: created.version })

@@ -152,6 +152,22 @@ Jede Konsultation wird vom Lead vorbereitet, statt das Gespräch weiterzuleiten.
 
 Braucht die Aufgabe einen Innovationspunkt, sendet der Lead einen eigenen Ideen-Brief, der die Lücke, die Evidenz und ihren Geltungsbereich, die Randbedingungen und das Budget nennt. Der Advisor antwortet mit einem kleinen, geordneten Portfolio unterscheidbarer, prüfbarer Ideen, jede mit ihrer Neuheit gegenüber der nächsten verwandten Arbeit, dem minimalen Experiment, das sie widerlegen würde, der wichtigsten Konfundierung oder dem Risiko und einem groben Aufwand. Der Lead wählt, welche Idee er mit `research_decision` festhält; der Designer verantwortet weiterhin das formale Protokoll, und ein Review behält das Format proceed / revise / stop.
 
+## Externe Mitarbeiter
+
+Ein Teammitglied ist ein Session-Kind dieses Presets; ein externer Mitarbeiter ist es nicht: Er ist eine Helfersitzung, die eine andere Agent-CLI besitzt, und wird über das Agent Client Protocol mit `research_external_spawn`, `research_external_send`, `research_external_read`, `research_external_list`, `research_external_stop` und `research_external_delete` gesteuert. Codex ist die erste Engine: Das Preset startet den `codex-acp`-Adapter und sucht ihn auf `PATH`, im npx-Cache oder unter dem Pfad in `DSH_CODEX_ACP`. Die Antigravity-CLI (`agy acp`, `DSH_AGY_CLI`) und ein Claude-Code-ACP-Adapter (`DSH_CLAUDE_ACP`) nutzen dieselbe Schnittstelle.
+
+Sinnvoll ist er für lange eigenständige Läufe, für eine zweite Modellmeinung oder wenn jede Rolle besetzt ist — nicht für Arbeit, die eine Rolle bereits verantwortet, denn ein externer Mitarbeiter gibt auf, was ein Teammitglied hat: Der Host kennt ihn nicht, `send_message` und `list_agents` erreichen ihn nicht, und er besitzt kein Arbeitselement. Jede Runde startet einen CLI-Prozess, setzt die eigene Sitzung der CLI fort, sendet einen Prompt und beendet sich, sodass das Gespräch diesen DSH-Prozess überlebt und nach einem Neustart fortgesetzt werden kann.
+
+Konto und Mitschnitte liegen unter `.research/external/<id>/`: `session.json` hält Engine, Modell und CLI-Sitzungs-ID, und eine JSONL-Datei pro Runde hält die rohen Protokollereignisse, die Berechtigungsentscheidungen und den endgültigen Text. Nichts davon ist festgehalten, bevor der Lead es festhält. Das Panel zeigt externe Mitarbeiter im selben Teamraster wie die Mitglieder und kennzeichnet sie als extern.
+
+Die Ausführungsgrenze ist die eigene Einstellung der Engine, nicht ein Satz im Prompt. Codex erhält `sandbox_mode` pro Sitzung über `_meta.codex.config`, bei jeder Fortsetzung erneut gesetzt, weil jeder Lauf ein neuer Prozess ist: `auto` schreibt innerhalb des Projekts ohne Nachfrage und fragt außerhalb weiter nach, `read-only` kann gar nicht schreiben, und die maschinenweite `config.toml` bleibt unberührt, sodass eine anderswo gestartete Codex-Sitzung sich wie konfiguriert verhält. Antigravity trägt dieselbe Stufe in seinem ACP-Modus, wo `plan` erzwungen statt empfohlen wird. Beide behalten so oder so ihre eigenen MCP-Server: eine ACP-Sitzung sendet eine leere `mcpServers`-Liste, und ein dort eingeschleuster Server erreichte bei codex-acp und agy das Modell nicht.
+
+```text
+research_external_spawn engine=codex task="..." label=codex-reviewer
+research_external_send  id=ext-01 task="..."
+research_external_read  id=ext-01 turn=2
+```
+
 ## Design-Verantwortung
 
 Der Lead verfasst das Experiment-Design nicht. Bei designlastiger Arbeit verantwortet der Designer ein Design-Dokument im Projekt-Workspace (`docs/design/<name>.md` oder am bestehenden Design-Ort des Projekts): Fragestellung und Hypothesen, Protokoll und Kontrollen, Baselines, Ablationen, Metriken und statistischer Plan, Compute-Budget sowie ein Änderungsprotokoll für Design-Änderungen, die während laufender Läufe vorgenommen werden.

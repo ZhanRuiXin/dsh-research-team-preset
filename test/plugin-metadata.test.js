@@ -117,7 +117,7 @@ test('every README states the docs naming rule and keeps its heading skeleton', 
     assert.match(readme, /`deliverables`/, `${file}: deliverables registration is missing`)
     const h2 = readme.match(/^## /gm)?.length ?? 0
     const h3 = readme.match(/^### /gm)?.length ?? 0
-    assert.equal(h2, 23, `${file}: expected 23 level-two headings`)
+    assert.equal(h2, 24, `${file}: expected 24 level-two headings`)
     assert.equal(h3, 13, `${file}: expected 13 level-three headings`)
   }
   assert.match(english, /one canonical file/, 'the English README states the canonical-file rule')

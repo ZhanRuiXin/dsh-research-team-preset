@@ -152,6 +152,22 @@ researcher 把用户的 Zotero 文库作为团队的共享文献源。它先检�
 
 任务需要一个创新点时，Lead 另发一份 idea brief，写明 gap、证据及其范围、约束和预算。advisor 回答一组数量不多、按优先级排序且彼此不同的可检验 idea；每个 idea 要给出相对最近先行工作的新意、能将其证伪的最小实验、主要 confound 或风险，以及粗略成本。Lead 选定一个后用 `research_decision` 记录；正式协议仍由 designer 拥有，评审仍使用 proceed / revise / stop 格式。
 
+## 外部协作者
+
+队友是本预设的会话子节点；外部协作者不是——它是由另一个 agent CLI 拥有的协作会话，通过 Agent Client Protocol 用 `research_external_spawn`、`research_external_send`、`research_external_read`、`research_external_list`、`research_external_stop` 和 `research_external_delete` 驱动。codex 是第一个引擎：预设会启动 `codex-acp` 适配器，依次在 `PATH`、npx 缓存或 `DSH_CODEX_ACP` 指向的路径中查找。Antigravity CLI（`agy acp`，`DSH_AGY_CLI`）与 Claude Code 的 ACP 适配器（`DSH_CLAUDE_ACP`）使用同一套接口。
+
+适合交给它的工作：需要长时间独立推进的、值得再要一份模型判断的，或者所有角色都占满的时候——不适合角色本来就负责的事，因为外部协作者放弃的正是队友拥有的东西：宿主不认识它，`send_message` 与 `list_agents` 联系不到它，它也不持有工作项。每一轮启动一个 CLI 进程、续接该 CLI 自己的会话、发送一条提示后退出，因此这段对话比本 DSH 进程活得更久，重启之后仍可继续。
+
+账本与转写放在 `.research/external/<id>/` 下：`session.json` 记录引擎、模型与 CLI 会话 id，每一轮一个 JSONL 文件，保存原始协议事件、权限决定与最终文本。它产出的东西在 Lead 记录进账本之前都不算留痕。面板会把外部协作者和成员放在同一张团队网格里，并标出它是外部的。
+
+执行边界由引擎自己的设置决定，而不是提示词里的一句话。codex 通过 `_meta.codex.config` 按会话接收 `sandbox_mode`，并在每次续接时重新下发，因为每一轮都是新进程：`auto` 在项目内写入不再询问、写到项目外仍然询问，`read-only` 完全不能写，机器级的 `config.toml` 保持不动，所以在别处启动的 codex 会话仍按配置运行。Antigravity 把同一个档位放在 ACP 模式里，`plan` 是被机制强制而不是建议。两种引擎都保留自己的 MCP：ACP 会话带的是空的 `mcpServers` 列表，往里注入服务器实测在 codex-acp 与 agy 上到不了模型。
+
+```text
+research_external_spawn engine=codex task="..." label=codex-reviewer
+research_external_send  id=ext-01 task="..."
+research_external_read  id=ext-01 turn=2
+```
+
 ## 设计归属
 
 Lead 不撰写实验设计。对于以设计为主的工作，designer 在项目工作区中拥有一份设计文档（`docs/design/<name>.md` 或项目已有的设计位置）：问题与假设、协议与对照、基线、消融、指标与统计计划、算力预算，以及在运行进行中做出的设计变更日志。

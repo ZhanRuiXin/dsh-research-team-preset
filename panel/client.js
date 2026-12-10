@@ -65,6 +65,9 @@ window.__ModuleLoader__.load({
         '关联架构': '关联架构',
         '未命名成员': '未命名成员',
         '未分配工作项': '未分配工作项',
+        '外援，不占工作项': '外援，不占工作项',
+        '外部协作者': '外部协作者',
+        '外部协作者 · {engine}': '外部协作者 · {engine}',
         '旧版成员：名册来自会话早期的 team/member 记录': '旧版成员：名册来自会话早期的 team/member 记录',
         '模型：未知': '模型：未知',
         '模型：{model}': '模型：{model}',
@@ -223,6 +226,9 @@ window.__ModuleLoader__.load({
         '关联架构': 'Linked architecture',
         '未命名成员': 'Unnamed member',
         '未分配工作项': 'No work item assigned',
+        '外援，不占工作项': 'External helper: owns no work item',
+        '外部协作者': 'External',
+        '外部协作者 · {engine}': 'External collaborator · {engine}',
         '旧版成员：名册来自会话早期的 team/member 记录': 'Legacy member: this roster entry comes from early team/member records in the session',
         '模型：未知': 'Model: unknown',
         '模型：{model}': 'Model: {model}',
@@ -612,6 +618,10 @@ function statusLabel(status) {
       lines.push(member.role === 'lead'
         ? `${member.name || 'lead'} · ${memberLabel(member.status)}`
         : `${member.name || t('未命名成员')} · ${memberLabel(member.status)}`)
+      if (member.role === 'external') {
+        const engine = String(member.engine || '').toUpperCase()
+        lines.push(tf('外部协作者 · {engine}', { engine: engine || 'CLI' }))
+      }
       const item = member.item
       if (item !== null && item !== undefined) {
         const when = item.updated ? tf('（{since}更新）', { since: formatSince(item.updated) }) : ''
@@ -620,7 +630,7 @@ function statusLabel(status) {
         lines.push(tf('状态：{status}', { status: statusLabel(item.status) }))
         if (item.next) lines.push(tf('下一步：{next}', { next: item.next }))
       } else {
-        lines.push(t('未分配工作项'))
+        lines.push(t(member.role === 'external' ? '外援，不占工作项' : '未分配工作项'))
       }
       if (member.legacy === true) lines.push(t('旧版成员：名册来自会话早期的 team/member 记录'))
       const model = shortModel(member.model)
@@ -754,6 +764,8 @@ function statusLabel(status) {
 .rtp-membody{min-width:0;flex:1}
 .rtp-memname{display:flex;align-items:center;gap:5px;min-width:0;margin-top:3px}
 .rtp-membername{font-size:13.5px;font-weight:600;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtp-exttag{flex:0 0 auto;display:inline-flex;align-items:center;height:15px;padding:0 4px;border-radius:4px;font-size:10px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;background:color-mix(in srgb,var(--dsw-alias-label-tertiary) 14%,transparent);border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary)}
+.rtp-mem.is-external{background:color-mix(in srgb,var(--dsw-alias-label-tertiary) 5%,transparent)}
 .rtp-rolechip{flex:0 0 auto;display:inline-flex;align-items:center;height:17px;padding:0 5px;border-radius:4px;font-size:11.5px;font-weight:500;background:var(--dsw-alias-bg-layer-3);border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary)}
 .rtp-memmeta{display:flex;align-items:center;gap:5px;margin-top:3px;min-width:0;font-size:12px;color:var(--dsw-alias-label-tertiary)}
 .rtp-memitem{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1811,7 +1823,7 @@ function statusLabel(status) {
             const model = shortModel(member.model)
             return h('div', {
               key: member.id || member.name,
-              className: `rtp-mem${member.role === 'lead' ? ' is-lead' : ''}`,
+              className: `rtp-mem${member.role === 'lead' ? ' is-lead' : ''}${member.role === 'external' ? ' is-external' : ''}`,
               'aria-label': memberBrief(member).replaceAll('\n', '; '),
               onMouseEnter: (event) => openTip(event, memberBrief(member).split('\n')),
               onMouseLeave: () => setHover(null)
@@ -1821,6 +1833,9 @@ function statusLabel(status) {
                 on ? h('span', { key: 'p', className: 'rtp-pulse' }) : null
               ].filter(Boolean)),
               h('span', { key: 'nm', className: 'rtp-membername' }, member.name || t('未命名成员')),
+              member.role === 'external'
+                ? h('span', { key: 'ext', className: 'rtp-exttag', title: t('外部协作者') }, String(member.engine || 'CLI').toUpperCase())
+                : null,
               h('span', { key: 'grow', style: { flex: '1 1 auto' } }),
               teamPill(member.status)
             ].filter(Boolean))

@@ -70,7 +70,7 @@ npm test
 
 Parse `cordis.patch.yml` with the `yaml` package after stripping `!!js` tags, confirm the single `research-team` preset carries the prompt row, the role-brief row and the `research-modeled-teammates` row, then check `prompt/core.md` and every `prompt/roles/*.md` (`node tmp/val-prompt.cjs`). Keep the 12 READMEs structurally in sync (same `## ` and `### ` headings in each).
 
-`prompt/core.md` is the whole team's system prompt, so it has a budget: about 20,000 characters, enforced by `test/prompt.test.js`. Every member pays for it on every turn; when a section grows, cut elsewhere in the same edit, and leave role duties in `prompt/roles/*.md` rather than in the shared core.
+`prompt/core.md` is the whole team's system prompt, so it has a budget: about 22,000 characters, enforced by `test/prompt.test.js`. Every member pays for it on every turn; when a section grows, cut elsewhere in the same edit, and leave role duties in `prompt/roles/*.md` rather than in the shared core.
 
 The reviewer's fresh final review is one scoped `subagent`. It needs `subagents.maxDepth >= 2` (the desktop profile sets 2); when the host keeps the default 1, the `subagent` call is refused at the depth limit and the reviewer falls back to its own review.
 

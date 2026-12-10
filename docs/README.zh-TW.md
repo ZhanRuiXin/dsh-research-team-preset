@@ -152,6 +152,22 @@ advisor 是科學上的共同思考者，而不是守門人。它先說明計畫
 
 當任務需要創新點時，Lead 會送出一份獨立的構想簡報，點名缺口、證據及其範圍、限制與預算。advisor 以一小組排序過的構想作答，每個構想都可檢驗且彼此不同，並附上它相對於最接近既有工作的新穎性、能證偽它的最小實驗、主要混淆因素或風險，以及粗略成本。Lead 選擇要以 `research_decision` 記錄哪個構想；正式協定仍由 designer 擁有，審查仍維持 proceed / revise / stop 格式。
 
+## 外部協作者
+
+隊友是本預設的會話子節點；外部協作者不是——它是由另一個 agent CLI 擁有的協作會話，透過 Agent Client Protocol 用 `research_external_spawn`、`research_external_send`、`research_external_read`、`research_external_list`、`research_external_stop` 和 `research_external_delete` 驅動。codex 是第一個引擎：預設會啟動 `codex-acp` 適配器，依次在 `PATH`、npx 快取或 `DSH_CODEX_ACP` 指向的路徑中尋找。Antigravity CLI（`agy acp`，`DSH_AGY_CLI`）與 Claude Code 的 ACP 適配器（`DSH_CLAUDE_ACP`）使用同一套介面。
+
+適合交給它的工作：需要長時間獨立推進的、值得再要一份模型判斷的，或者所有角色都佔滿的時候——不適合角色本來就負責的事，因為外部協作者放棄的正是隊友擁有的東西：宿主不認識它，`send_message` 與 `list_agents` 聯絡不到它，它也不持有工作項。每一輪啟動一個 CLI 程序、續接該 CLI 自己的會話、發送一條提示後退出，因此這段對話比本 DSH 程序活得更久，重新啟動之後仍可繼續。
+
+帳本與轉寫放在 `.research/external/<id>/` 下：`session.json` 記錄引擎、模型與 CLI 會話 id，每一輪一個 JSONL 檔案，保存原始協議事件、權限決定與最終文字。它產出的東西在 Lead 記錄進帳本之前都不算留痕。面板會把外部協作者和成員放在同一張團隊網格裡，並標出它是外部的。
+
+執行邊界由引擎自己的設定決定，而不是提示詞裡的一句話。codex 透過 `_meta.codex.config` 按工作階段接收 `sandbox_mode`，並在每次續接時重新下發，因為每一輪都是新行程：`auto` 在專案內寫入不再詢問、寫到專案外仍然詢問，`read-only` 完全不能寫，機器層級的 `config.toml` 保持不動，所以在別處啟動的 codex 工作階段仍按設定運行。Antigravity 把同一個等級放在 ACP 模式裡，`plan` 是被機制強制而不是建議。兩種引擎都保留自己的 MCP：ACP 工作階段帶的是空的 `mcpServers` 清單，往裡注入伺服器實測在 codex-acp 與 agy 上都到不了模型。
+
+```text
+research_external_spawn engine=codex task="..." label=codex-reviewer
+research_external_send  id=ext-01 task="..."
+research_external_read  id=ext-01 turn=2
+```
+
 ## 設計歸屬
 
 Lead 不撰寫實驗設計。對於以設計為主的工作，designer 在專案工作區中擁有一份設計文件（`docs/design/<name>.md` 或專案既有的設計位置）：問題與假設、協定與對照、基線、消融、指標與統計計畫、算力預算，以及執行進行中所做的設計變更日誌。

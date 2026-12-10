@@ -1647,7 +1647,7 @@ function readBody(req) {
   })
 }
 
-async function projectRootOf(ctx, exec) {
+export async function projectRootOf(ctx, exec) {
   const cwd = exec?.agent?.session?.header?.cwd
   if (typeof cwd !== 'string' || cwd.length === 0) return undefined
   const workspace = await ctx.workspaceRegistry.resolveByPath(cwd).catch(() => undefined)
@@ -1956,6 +1956,62 @@ export function renderState(value) {
   return [{ type: 'text', text: lines.join(NL) }]
 }
 
+/**
+ * A panel row for an external collaborator.
+ *
+ * It cannot go through `rosterRow`: there is no host Agent behind an `ext-NN`
+ * id, so the live read would answer undefined and the status would be a
+ * permanent `inactive`, and the model would come back as the DSH route that
+ * `modelForRole` resolves instead of the model the CLI is actually running.
+ * The panel only knows four statuses — anything else silently renders as
+ * idle — so the mapping below stays inside them.
+ *
+ * @param {object} session one ledger entry, with `running` from the CLI side
+ */
+function externalRow(session) {
+  const status = session?.running === true
+    ? 'running'
+    : session?.status === 'starting'
+      ? 'provisioning'
+      : session?.status === 'failed'
+        ? 'failed'
+        : 'inactive'
+  return {
+    id: String(session?.id ?? ''),
+    name: typeof session?.label === 'string' && session.label !== '' ? session.label : String(session?.id ?? 'external'),
+    role: 'external',
+    engine: typeof session?.engine === 'string' ? session.engine : '',
+    status,
+    description: '',
+    model: typeof session?.model === 'string' ? session.model : '',
+    effort: typeof session?.effort === 'string' ? session.effort : '',
+    modelSource: 'external',
+    // An external collaborator owns no work item: it advises, the Lead records.
+    item: null
+  }
+}
+
+/**
+ * The external-collaborator module, loaded on demand.
+ *
+ * The team roster is the one place this module reaches into the external
+ * subsystem, and the roster must survive its absence: a helper runtime that
+ * cannot load (a missing subprocess API, a broken install) must cost the panel
+ * its external rows, never the team tools. A failed import is remembered so a
+ * poll loop does not retry a module that will not load.
+ *
+ * @returns {Promise<{ listExternalCollaborators?: (root: string) => object[], error?: string }>}
+ */
+let externalLoader
+async function externalModuleForRoster() {
+  if (externalLoader === undefined) {
+    externalLoader = import('./external.js').catch((error) => ({
+      error: error instanceof Error ? error.message : String(error)
+    }))
+  }
+  return await externalLoader
+}
+
 function rosterRow(ctx, id, name, role, items, routeRole = '') {
   const list = Array.isArray(items) ? items : []
   const open = list.find((item) => item.owner === name)
@@ -2168,6 +2224,25 @@ export async function teamRoster(ctx, sessionId, items, projectRoot) {
       row.description = member.description
       row.legacy = true
       rows.push(row)
+    }
+    // External collaborators are not in the subagent tree and carry no
+    // session history, so they are read from their own project ledger. They
+    // share the grid with the members because that is the question the panel
+    // answers: who is working, whichever runtime they run in.
+    if (typeof projectRoot === 'string' && projectRoot !== '') {
+      // Loaded on demand and failure-tolerant: an external subsystem that
+      // cannot load must not empty the team roster.
+      const external = await externalModuleForRoster()
+      const list = typeof external?.listExternalCollaborators === 'function'
+        ? external.listExternalCollaborators(projectRoot)
+        : []
+      for (const session of list) {
+        if (session?.archived === true) continue
+        const row = externalRow(session)
+        if (row.id === '' || seen.has(row.id)) continue
+        seen.add(row.id)
+        rows.push(row)
+      }
     }
     return rows
   } catch {

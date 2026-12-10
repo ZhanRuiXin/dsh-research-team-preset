@@ -152,6 +152,22 @@ researcher は、ユーザーの Zotero ライブラリをチームの共有文�
 
 タスクにイノベーションの要点が必要なとき、Lead はギャップ、証拠とその範囲、制約、予算を記した別個のアイデア創出ブリーフを送る。advisor は、互いに異なり検証可能なアイデアの小さなランキング付きポートフォリオで答え、各アイデアには、最も近い先行研究に対する新規性、それを反証する最小の実験、主な交絡またはリスク、おおよそのコストを添える。どのアイデアを `research_decision` で記録するかは Lead が選ぶ。正式なプロトコルは引き続き designer が所有し、レビューは proceed / revise / stop の形式を保つ。
 
+## 外部コラボレーター
+
+チームメイトはこのプリセットのセッション子ノードですが、外部コラボレーターは違います。別の agent CLI が所有する協働セッションで、Agent Client Protocol を介して `research_external_spawn`、`research_external_send`、`research_external_read`、`research_external_list`、`research_external_stop`、`research_external_delete` で操作します。codex が最初のエンジンです。プリセットは `codex-acp` アダプターを起動し、`PATH`、npx キャッシュ、`DSH_CODEX_ACP` の順に探します。Antigravity CLI（`agy acp`、`DSH_AGY_CLI`）と Claude Code の ACP アダプター（`DSH_CLAUDE_ACP`）も同じインターフェースを使います。
+
+任せるのに向くのは、長時間の独立した実行、別モデルの判断も欲しいとき、すべてのロールが埋まっているときです。ロールがすでに担っている仕事には向きません。外部コラボレーターはチームメイトが持つものを手放しているからです。ホストはそれを知らず、`send_message` も `list_agents` も届かず、作業項目も持ちません。1 ターンごとに CLI プロセスを起動し、その CLI 自身のセッションを再開し、プロンプトを 1 つ送って終了します。会話はこの DSH プロセスより長生きし、再起動後も続けられます。
+
+台帳と記録は `.research/external/<id>/` に置きます。`session.json` にはエンジン、モデル、CLI セッション id が入り、1 ターンにつき 1 つの JSONL ファイルが生のプロトコルイベント、権限の判断、最終テキストを保持します。Lead が記録するまで、それが生み出したものは記録に残りません。パネルは外部コラボレーターをチームと同じグリッドに表示し、外部であることを示します。
+
+実行の境界はエンジン自身の設定であり、プロンプトの一文ではない。codex は `_meta.codex.config` を通じてセッションごとに `sandbox_mode` を受け取り、毎回の再開時に再適用する（ターンごとに新しいプロセスだからである）。`auto` はプロジェクト内なら問い合わせずに書き、外側では依然として問い合わせる。`read-only` は一切書けない。マシン全体の `config.toml` には手を付けないので、他所で起動した codex セッションは設定どおりに動く。Antigravity は同じ段階を ACP モードで持ち、そこでは `plan` が提案ではなく強制される。いずれの場合も各 CLI は自前の MCP サーバーを保つ。ACP セッションは空の `mcpServers` リストを送るのであり、そこへサーバーを注入する方法は検証済みで、codex-acp でも agy でもモデルには届かない。
+
+```text
+research_external_spawn engine=codex task="..." label=codex-reviewer
+research_external_send  id=ext-01 task="..."
+research_external_read  id=ext-01 turn=2
+```
+
 ## 設計のオーナーシップ
 
 Lead は実験設計を書きません。設計が中心となる作業では、designer がプロジェクトワークスペース内の設計ドキュメント（`docs/design/<name>.md` またはプロジェクト既存の設計場所）を所有します。内容は、問いと仮説、プロトコルと対照、ベースライン、アブレーション、メトリクスと統計計画、計算予算、および実行中に行われた設計変更の変更ログです。

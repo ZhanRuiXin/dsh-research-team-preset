@@ -152,22 +152,6 @@ Cada consulta é preparada pelo Lead em vez de repassar a conversa. O Lead tradu
 
 Quando a tarefa precisa de um ponto de inovação, o Lead envia um brief de idealização separado, nomeando a lacuna, a evidência e seu alcance, as restrições e o orçamento. O advisor responde com um pequeno portfólio ranqueado de ideias distintas e testáveis, cada uma com sua novidade em relação ao trabalho anterior mais próximo, o experimento mínimo que a refutaria, o principal confundidor ou risco e um custo aproximado. O Lead escolhe qual ideia registrar com `research_decision`; o designer continua responsável pelo protocolo formal, e uma revisão mantém o formato proceed / revise / stop.
 
-## Colaboradores externos
-
-Um membro é um filho de sessão deste preset; um colaborador externo não é: é uma sessão de apoio pertencente a outra CLI de agente, conduzida pelo Agent Client Protocol com `research_external_spawn`, `research_external_send`, `research_external_read`, `research_external_list`, `research_external_stop` e `research_external_delete`. codex é o primeiro motor: o preset inicia o adaptador `codex-acp`, procurado no `PATH`, no cache do npx ou no caminho de `DSH_CODEX_ACP`. A CLI do Antigravity (`agy acp`, `DSH_AGY_CLI`) e um adaptador ACP do Claude Code (`DSH_CLAUDE_ACP`) usam a mesma interface.
-
-Recorre-se a ele para uma execução longa e independente, para um segundo julgamento de modelo ou quando todos os papéis estão ocupados — não para trabalho que um papel já assume, porque um colaborador externo abre mão do que um membro tem: o host não o conhece, `send_message` e `list_agents` não o alcançam, e ele não possui item de trabalho. Cada turno inicia um processo CLI, retoma a sessão própria da CLI, envia um comando e termina, então a conversa sobrevive a este processo DSH e pode continuar após uma reinicialização.
-
-Seu registro e suas transcrições ficam em `.research/external/<id>/`: `session.json` guarda o motor, o modelo e o id da sessão da CLI, e um arquivo JSONL por turno guarda os eventos brutos do protocolo, as decisões de permissão e o texto final. Nada do que ele produz fica registrado até o Lead registrar. O painel mostra os colaboradores externos na mesma grade da equipe que os membros, marcados como externos.
-
-O limite de execução é a configuração do próprio motor, não uma frase do prompt. O codex recebe `sandbox_mode` por sessão via `_meta.codex.config`, reaplicado a cada retomada porque cada turno é um processo novo: `auto` escreve dentro do projeto sem perguntar e continua perguntando fora dele, `read-only` não escreve nada, e o `config.toml` da máquina fica intacto, de modo que uma sessão do Codex iniciada em outro lugar se comporta conforme sua configuração. O Antigravity carrega o mesmo nível no seu modo ACP, onde `plan` é imposto em vez de sugerido. De qualquer forma, ambos mantêm os próprios servidores MCP: uma sessão ACP envia uma lista `mcpServers` vazia, e um servidor injetado ali foi testado e não chega ao modelo no codex-acp nem no agy.
-
-```text
-research_external_spawn engine=codex task="..." label=codex-reviewer
-research_external_send  id=ext-01 task="..."
-research_external_read  id=ext-01 turn=2
-```
-
 ## Propriedade do design
 
 O Lead não redige o design do experimento. No trabalho com forte ênfase em design, o designer é responsável por um documento de design no espaço de trabalho do projeto (`docs/design/<name>.md` ou o local de design já existente no projeto): a pergunta e as hipóteses, o protocolo e os controles, as linhas de base, as ablações, as métricas e o plano estatístico, o orçamento de computação e um registro de mudanças de design feitas enquanto as execuções estão em andamento.

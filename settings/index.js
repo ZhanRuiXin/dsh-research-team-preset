@@ -29,28 +29,13 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { ROLE_AGENTS, ROLE_NAMES, getSettings, normalizeAgent, setSettings, setSettingsLoader } from '../plugin/settings-store.js'
-/*
- * The engine helpers start child processes, so they are loaded on demand: the
- * settings row must mount even on a host where that module cannot be imported,
- * because a broken settings row would take the whole Plugins page with it. A
- * failure is reported through the route instead.
- */
-async function externalModule() {
-  try {
-    return await import('../plugin/external.js')
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) }
-  }
-}
+import { ROLE_NAMES, getSettings, setSettings, setSettingsLoader } from '../plugin/settings-store.js'
 
 export const name = 'research-team-settings'
 
 export const inject = ['webServer']
 
 const ROUTE = '/api/dsh-research-team-settings'
-const ENGINES_ROUTE = '/api/dsh-research-team-settings/engines'
-const CATALOG_ROUTE = '/api/dsh-research-team-settings/catalog'
 const MAX_BODY = 256 * 1024
 const MAX_PROFILES = 50
 const MAX_NAME = 60
@@ -86,15 +71,11 @@ function normalizeRoles(input) {
   const roles = {}
   for (const role of ROLE_NAMES) {
     const value = object(source[role]) ?? {}
-    const agent = normalizeAgent(value.agent)
     const provider = text(value.provider)
     const model = text(value.model)
-    // A DSH route needs a provider and a model; an external engine needs the
-    // model id alone, because `provider` names a DSH provider.
-    const paired = model !== '' && (agent !== 'dsh' || provider !== '')
+    const paired = provider !== '' && model !== ''
     roles[role] = {
-      agent,
-      provider: paired && agent === 'dsh' ? provider : '',
+      provider: paired ? provider : '',
       model: paired ? model : '',
       reasoningEffort: paired ? text(value.reasoningEffort) : ''
     }
@@ -233,10 +214,7 @@ function payload(settings) {
     version: 2,
     activeProfileId: settings.activeProfileId,
     profiles,
-    roles: active === undefined ? normalizeRoles({}) : active.roles,
-    // The settings page renders one runtime picker per role; the host owns the
-    // list so a client cannot invent an engine name.
-    agents: ROLE_AGENTS.slice()
+    roles: active === undefined ? normalizeRoles({}) : active.roles
   }
 }
 
@@ -255,23 +233,6 @@ function trusted(req) {
     return parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost' || parsed.hostname === '::1' || parsed.hostname === '[::1]'
   } catch {
     return false
-  }
-}
-
-/**
- * Register an exact route, and reuse the existing one when a reload already
- * mounted it (the route table refuses a second registration of one path).
- */
-function registerRoute(ctx, path, handler) {
-  try {
-    const dispose = ctx.webServer.register({ kind: 'exact', path, handler })
-    return typeof dispose === 'function' ? dispose : () => {}
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    // Any already-mounted exact route means this row is being re-applied: the
-    // handler from the first mount already serves the same store.
-    if (!message.includes('webserver: duplicate exact route')) throw error
-    return () => {}
   }
 }
 
@@ -337,65 +298,12 @@ export function apply(ctx) {
   // a hot reload after a plugin change). The route table refuses a second exact
   // path, but the handler from the first mount already serves this store, so an
   // already-mounted route is reused instead of failing the row at startup.
-  const dispose = registerRoute(ctx, ROUTE, handler)
-
-  /* Reading a CLI's model table starts that CLI, so it lives on its own route
-     and the settings page asks for it only when a role actually picks an
-     external engine. `?refresh=1` bypasses the ten-minute table cache. */
-  const enginesHandler = async (req, res) => {
-    try {
-      if (!trusted(req)) {
-        json(res, 403, { ok: false, code: 'settings.untrusted', error: 'settings requests must come from the local GUI' })
-        return
-      }
-      if (req.method !== 'GET') {
-        json(res, 405, { ok: false, code: 'settings.method', error: 'method not allowed' })
-        return
-      }
-      const module = await externalModule()
-      if (module.error !== undefined) {
-        json(res, 200, { ok: true, engines: [{ id: 'codex', label: 'Codex', available: false, error: module.error }, { id: 'agy', label: 'Antigravity', available: false, error: module.error }, { id: 'claude', label: 'Claude Code', available: false, error: module.error }] })
-        return
-      }
-      json(res, 200, { ok: true, engines: module.engineDirectory() })
-    } catch (error) {
-      json(res, 500, { ok: false, error: error instanceof Error ? error.message : String(error) })
-    }
+  let dispose = () => {}
+  try {
+    dispose = ctx.webServer.register({ kind: 'exact', path: ROUTE, handler })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (!message.includes(`webserver: duplicate exact route "${ROUTE}"`)) throw error
   }
-
-  const catalogHandler = async (req, res) => {
-    try {
-      if (!trusted(req)) {
-        json(res, 403, { ok: false, code: 'settings.untrusted', error: 'settings requests must come from the local GUI' })
-        return
-      }
-      if (req.method !== 'GET') {
-        json(res, 405, { ok: false, code: 'settings.method', error: 'method not allowed' })
-        return
-      }
-      const url = new URL(req.url ?? '/', 'http://127.0.0.1')
-      const engine = url.searchParams.get('engine') ?? ''
-      if (engine === '') {
-        json(res, 400, { ok: false, code: 'settings.catalog.no-engine', error: 'the catalog route needs ?engine=' })
-        return
-      }
-      const module = await externalModule()
-      if (module.error !== undefined) {
-        json(res, 200, { ok: true, catalog: { engine, label: engine, available: false, models: [], error: module.error } })
-        return
-      }
-      const value = await module.readEngineCatalog(engine, { refresh: url.searchParams.get('refresh') === '1' })
-      json(res, 200, { ok: true, catalog: value })
-    } catch (error) {
-      json(res, 500, { ok: false, error: error instanceof Error ? error.message : String(error) })
-    }
-  }
-
-  const disposeEngine = registerRoute(ctx, ENGINES_ROUTE, enginesHandler)
-  const disposeCatalog = registerRoute(ctx, CATALOG_ROUTE, catalogHandler)
-  return () => {
-    dispose()
-    disposeEngine()
-    disposeCatalog()
-  }
+  return () => dispose()
 }

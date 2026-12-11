@@ -15,8 +15,6 @@ const { apply } = await import('../settings/index.js')
 const { getSettings } = await import('../plugin/settings-store.js')
 
 const ROUTE = '/api/dsh-research-team-settings'
-const ENGINES_ROUTE = '/api/dsh-research-team-settings/engines'
-const CATALOG_ROUTE = '/api/dsh-research-team-settings/catalog'
 
 function context(register) {
   return { webServer: { register } }
@@ -28,14 +26,10 @@ test('the settings row registers its exact route once', () => {
     seen.push(route)
     return () => {}
   }))
-  assert.equal(seen.length, 3)
+  assert.equal(seen.length, 1)
   assert.equal(seen[0].kind, 'exact')
   assert.equal(seen[0].path, ROUTE)
   assert.equal(typeof seen[0].handler, 'function')
-  // The engine list and the per-engine model table live on their own routes so
-  // the page can ask for a CLI's models only when a role picks that engine.
-  assert.deepEqual(seen.map((route) => route.path), [ROUTE, ENGINES_ROUTE, CATALOG_ROUTE])
-  for (const route of seen) assert.equal(typeof route.handler, 'function')
   dispose()
 })
 

@@ -21,7 +21,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { ROLE_NAMES, normalizeAgent } from './settings-store.js'
+import { ROLE_NAMES } from './settings-store.js'
 
 export const SETTINGS_FILE_NAME = 'research-team-settings.json'
 
@@ -122,15 +122,10 @@ export function readRouteTable(file = settingsPath()) {
   const routes = {}
   for (const role of ROLE_NAMES) {
     const value = object(profile.roles[role]) ?? {}
-    const agent = normalizeAgent(value.agent)
     const provider = text(value.provider)
     const model = text(value.model)
-    if (model === '') continue
-    // An external CLI has no DSH provider, so a model id alone is a full route.
-    if (agent === 'dsh' && provider === '') continue
-    // `agent` appears only when it is not the default, so a DSH route keeps the
-    // shape older readers and the routes tool already report.
-    const route = agent === 'dsh' ? { provider, model } : { agent, model }
+    if (provider === '' || model === '') continue
+    const route = { provider, model }
     const effort = text(value.reasoningEffort)
     if (effort !== '') route.reasoningEffort = effort
     routes[role] = route

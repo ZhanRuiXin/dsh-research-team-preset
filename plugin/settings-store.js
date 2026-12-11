@@ -13,19 +13,6 @@
 
 export const ROLE_NAMES = Object.freeze(['advisor', 'designer', 'researcher', 'data', 'builder', 'runner', 'reviewer', 'writer'])
 
-/**
- * The runtimes a default member may be assigned to. `dsh` is this harness and
- * is the default; the others are external CLIs the preset drives over the
- * Agent Client Protocol, so `provider` does not apply to them.
- */
-export const ROLE_AGENTS = Object.freeze(['dsh', 'codex', 'agy', 'claude'])
-
-/** Normalize a stored agent value; anything unknown falls back to `dsh`. */
-export function normalizeAgent(value) {
-  const agent = typeof value === 'string' ? value.trim().toLowerCase() : ''
-  return ROLE_AGENTS.includes(agent) ? agent : 'dsh'
-}
-
 const EMPTY = Object.freeze({ version: 2, activeProfileId: '', profiles: Object.freeze([]) })
 
 let current = EMPTY
@@ -111,21 +98,9 @@ export function modelForRole(name) {
   if (roles === null || typeof roles !== 'object') return undefined
   const value = roles[role]
   if (value === null || typeof value !== 'object') return undefined
-  const agent = normalizeAgent(value.agent)
   const provider = typeof value.provider === 'string' ? value.provider.trim() : ''
   const model = typeof value.model === 'string' ? value.model.trim() : ''
-  // An external CLI has no DSH provider, so a model id alone is a full route.
-  if (agent !== 'dsh') {
-    if (model === '') return undefined
-    const external = { role, agent, model }
-    if (typeof value.reasoningEffort === 'string' && value.reasoningEffort.trim() !== '') {
-      external.reasoningEffort = value.reasoningEffort.trim()
-    }
-    return external
-  }
   if (provider === '' || model === '') return undefined
-  // `agent` is reported only when it is not the default, so a DSH route keeps
-  // the shape callers and the routes tool already expect.
   const out = { role, provider, model }
   if (typeof value.reasoningEffort === 'string' && value.reasoningEffort.trim() !== '') {
     out.reasoningEffort = value.reasoningEffort.trim()

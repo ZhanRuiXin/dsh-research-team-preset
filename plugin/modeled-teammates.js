@@ -24,7 +24,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import fs from 'node:fs'
 import path from 'node:path'
-import { ROLE_NAMES, matchRoleName, modelForRole, normalizeAgent } from './settings-store.js'
+import { ROLE_NAMES, matchRoleName, modelForRole } from './settings-store.js'
 import { ROLES } from './roles.js'
 import { rememberRole } from './role-context.js'
 
@@ -390,16 +390,14 @@ function patchStartActivation(service) {
 function readModel(args) {
   const model = args === null || args === undefined ? undefined : args.model
   if (model === null || typeof model !== 'object' || Array.isArray(model)) {
-    throw new Error('model must be an object: { agent?, provider?, model, reasoningEffort? }')
+    throw new Error('model must be an object: { provider, model, reasoningEffort? }')
   }
-  const agent = normalizeAgent(model.agent)
   const provider = typeof model.provider === 'string' ? model.provider.trim() : ''
   const id = typeof model.model === 'string' ? model.model.trim() : ''
-  if (id === '') throw new Error('model.model is required')
-  if (agent === 'dsh' && provider === '') {
-    throw new Error('model.provider is required for a DSH route; pass agent when the member should run in an external CLI')
+  if (provider === '' || id === '') {
+    throw new Error('model.provider and model.model are required')
   }
-  const out = agent === 'dsh' ? { provider, model: id } : { agent, model: id }
+  const out = { provider, model: id }
   if (model.reasoningEffort !== undefined) {
     if (typeof model.reasoningEffort !== 'string' || model.reasoningEffort.trim() === '') {
       throw new Error('model.reasoningEffort must be a non-empty string when provided')
@@ -409,19 +407,9 @@ function readModel(args) {
   return out
 }
 
-/**
- * Drop the bookkeeping `role` field before a route becomes spawn options.
- * An external route keeps its `agent` but has no DSH provider, so the caller
- * must branch on `agent` before this becomes `agentOptions` — a DSH activation
- * cannot carry `agentOptions` for a process in another runtime.
- */
+/** Drop the bookkeeping `role` field before a route becomes spawn options. */
 function spawnOptions(route) {
-  const agent = typeof route.agent === 'string' && route.agent !== '' ? route.agent : 'dsh'
-  // A DSH route keeps its old shape: these become the host's agentOptions, and
-  // `agent` there would be a field the host does not know.
-  const options = agent === 'dsh'
-    ? { provider: route.provider, model: route.model }
-    : { agent, model: route.model }
+  const options = { provider: route.provider, model: route.model }
   if (route.reasoningEffort !== undefined) options.reasoningEffort = route.reasoningEffort
   return options
 }
@@ -755,73 +743,15 @@ function renderRoutes(value) {
 }
 
 /**
- * Start a member whose role route names an external CLI.
- *
- * The result carries `member` so the caller render stays one shape, but
- * `sessionId` is absent on purpose: an external collaborator is not a DSH
- * session, so `list_agents` never sees it and `send_message` cannot reach it.
- * The reply names the tool that can.
- */
-async function spawnExternalMember(ctx, agent, spec, resolved, exec, permission) {
-  const root = await projectRootOf(ctx, exec?.agent ?? agent)
-  if (typeof root !== 'string' || root === '') {
-    throw new Error('an external member needs a project: this session has no working directory')
-  }
-  const engine = resolved.route.agent
-  const policy = permission.mode === 'read-only' ? 'read-only' : 'auto'
-  // Loaded on demand: the team tools must not fail to register because the
-  // external subsystem could not be imported.
-  let external
-  try {
-    external = await import('./external.js')
-  } catch (error) {
-    throw new Error(`the external collaborator module is unavailable: ${messageFrom(error)}`)
-  }
-  const started = await external.spawnExternalCollaborator(root, {
-    engine,
-    task: spec.prompt,
-    label: resolved.role ?? spec.name ?? engine,
-    model: resolved.route.model,
-    effort: resolved.route.reasoningEffort,
-    permission: policy,
-    signal: exec?.signal
-  })
-  if (started?.ok !== true) {
-    throw new Error(`the ${engine} CLI did not complete the first turn: ${String(started?.error ?? 'unknown error')}`)
-  }
-  return {
-    member: {
-      id: started.id,
-      name: resolved.role ?? started.id,
-      status: started.stopReason === 'end_turn' ? 'inactive' : 'provisioning',
-      model: resolved.route.model,
-      engine
-    },
-    external: {
-      id: started.id,
-      engine,
-      turn: started.turn,
-      stopReason: started.stopReason,
-      answer: started.answer,
-      transcript: started.transcript,
-      permissions: started.permissions
-    },
-    permission: { mode: policy === 'read-only' ? 'read-only' : 'the CLI decides', reason: `an external ${engine} CLI answers its own permission requests; ${policy} is enforced on every answer` },
-    ...(resolved.role === undefined ? {} : { role: resolved.role }),
-    ...(resolved.source === undefined ? {} : { routeSource: resolved.source }),
-    diagnostics: [
-      `This member runs in the ${engine} CLI, not in DSH: it is not a session child, list_agents does not show it, and send_message cannot reach it. Continue it with research_external_send id=${started.id} and read its turns with research_external_read.`
-    ]
-  }
-}
-
-/**
  * Start one teammate on its role route and apply its sandbox mode. Both the
  * public spawn tool and the member-reset path use this, so a replacement gets
  * exactly the route, prompt injection and permission envelope of a fresh spawn.
  * The caller owns the Lead check, name policy and team-mode switch.
  */
 async function spawnTeammate(ctx, agent, spec, exec, runtime) {
+  if (runtime.patchError !== undefined) {
+    throw new Error(`teammate creation is unavailable: ${runtime.patchError}`)
+  }
   const role = spec.role
   if (typeof role !== 'string' || TEAMMATE_ROLES.includes(role) === false) {
     throw new Error(`the team is limited to the eight standard roles (${TEAMMATE_ROLES.join(', ')})`)
@@ -842,20 +772,6 @@ async function spawnTeammate(ctx, agent, spec, exec, runtime) {
     ? resolveConfiguredRoute(role)
     : { role, route: explicit, source: 'explicit' }
   const requestedModel = resolved.route
-  const engine = requestedModel !== undefined && typeof requestedModel.agent === 'string' ? requestedModel.agent : 'dsh'
-  const inherited = leadModeOf(ctx, agent)
-  const permission = permissionFor(resolved.role, spec.permission, inherited)
-  // A role whose route names an external CLI cannot go through a DSH
-  // activation: that runtime owns the session, refuses `agentOptions`, and
-  // never appears in the subagent tree. It starts an external collaborator
-  // instead, with the same permission envelope mapped onto the CLI's own
-  // allow/refuse answers.
-  if (engine !== 'dsh') {
-    return await spawnExternalMember(ctx, agent, spec, resolved, exec, permission)
-  }
-  if (runtime.patchError !== undefined) {
-    throw new Error(`teammate creation is unavailable: ${runtime.patchError}`)
-  }
   const provider = context === 'fork' ? runtime.forkProvider : runtime.freshProvider
   const signal = exec?.signal === undefined ? new AbortController().signal : exec.signal
   const spawn = () =>
@@ -890,6 +806,8 @@ async function spawnTeammate(ctx, agent, spec, exec, runtime) {
     model: typeof live?.options?.model === 'string' ? live.options.model : requestedModel?.model
   }
   await rememberTeammate(ctx, agent, sessionId, memberName, resolved.role)
+  const inherited = leadModeOf(ctx, agent)
+  const permission = permissionFor(resolved.role, spec.permission, inherited)
   const permissionResult = await applyPermission(ctx, sessionId, permission, signal, runtime.readOnlySessions)
   let warning
   if (requestedModel !== undefined && typeof member?.model === 'string' && member.model !== requestedModel.model) {

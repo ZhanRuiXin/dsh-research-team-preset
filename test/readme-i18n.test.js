@@ -33,7 +33,7 @@ for (const { lang, file } of ALL) {
   test(`${lang}: keeps the README section structure`, () => {
     const h2 = (text.match(/^## /gm) ?? []).length
     const h3 = (text.match(/^### /gm) ?? []).length
-    assert.equal(h2, 24, `${path.basename(file)} has ${h2} level-2 headings`)
+    assert.equal(h2, 23, `${path.basename(file)} has ${h2} level-2 headings`)
     assert.equal(h3, 13, `${path.basename(file)} has ${h3} level-3 headings`)
   })
 

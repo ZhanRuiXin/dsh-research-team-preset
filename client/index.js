@@ -46,8 +46,6 @@ window.__ModuleLoader__.load({
       '模型目录加载失败：{error}': 'Cannot load the model catalog: {error}',
       '重试': 'Retry',
       '模型目录为空；请先在模型设置里配置可用的 provider。': 'The model catalog is empty; configure a provider in the model settings first.',
-      '继承该 CLI 默认': 'The CLI default',
-      '（未检测到）': ' (not detected)',
       '团队配置': 'Team profiles',
       '新建配置': 'New profile',
       '确认删除': 'Confirm delete',
@@ -62,19 +60,10 @@ window.__ModuleLoader__.load({
       '模型默认（{effort}）': 'Model default ({effort})',
       '{effort}（当前不可用）': '{effort} (currently unavailable)',
       '智能体团队的模型配置': 'Model settings for the agent team',
-      '每套配置按成员分别设置运行环境、模型与思考强度，可以创建、命名、切换与删除多套配置。运行环境默认是 DSH；选 Codex、Antigravity 或 Claude Code 时，模型下拉来自该 CLI 自己的模型表，成员由它带着自己的会话来跑。保存后，选中的配置用于下一次创建默认 teammate；显式传入 model 的调用仍然优先。模型留空表示跟随（DSH 下跟随 Lead，外部 CLI 下用该 CLI 的默认模型）；思考强度留空表示使用模型默认。': 'Each profile sets the runtime, model and reasoning effort of every member, and you can create, name, switch and delete several profiles. The runtime is DSH by default; picking Codex, Antigravity or Claude Code fills the model list from that CLI\'s own table, and the member runs in that CLI under its own session. After saving, the selected profile is used the next time a default teammate is created; calls that pass an explicit model still take priority. An empty model follows the default (the Lead route under DSH, the CLI\'s own default otherwise); an empty reasoning effort uses the model default.',
+      '每套配置包含 8 个默认成员的 Provider / Model / 思考强度，可以创建、命名、切换与删除多套配置。保存后，选中的配置用于下一次创建默认 teammate；显式传入 model 的调用仍然优先。留空（继承 Lead）表示跟随 Lead；思考强度留空表示使用模型默认。': 'Each profile holds the Provider / Model / reasoning effort of the 8 default members, and you can create, name, switch and delete several profiles. After saving, the selected profile is used the next time a default teammate is created; calls that pass an explicit model still take priority. Empty (inherit from Lead) follows the Lead; an empty reasoning effort uses the model default.',
       '成员': 'Member',
-      '运行环境': 'Runtime',
-      '模型': 'Model',
       '模型（Provider + Model）': 'Model (Provider + Model)',
       '思考强度': 'Reasoning effort',
-      '外部 CLI 的模型表': 'Model table of an external CLI',
-      '正在读取 {engine} 的模型表…': 'Reading the {engine} model table…',
-      '读取 {engine} 的模型表失败：{error}': 'Could not read the {engine} model table: {error}',
-      '重试读取模型表': 'Retry reading the model table',
-      '该引擎不提供思考强度': 'This engine exposes no reasoning effort',
-      '（当前不可用）': ' (currently unavailable)',
-      '已选外部 CLI；模型来自该 CLI 自己的模型表': 'An external CLI is selected; the models come from that CLI\'s own table',
       '保存中…': 'Saving…',
       '保存': 'Save',
       '配置默认团队成员的 LLM 与思考强度': 'LLM and reasoning effort for the default team members',
@@ -165,14 +154,6 @@ window.__ModuleLoader__.load({
     }
 
     const ROUTE = '/api/dsh-research-team-settings'
-    const ENGINES_ROUTE = '/api/dsh-research-team-settings/engines'
-    const CATALOG_ROUTE = '/api/dsh-research-team-settings/catalog'
-
-    /* The runtimes a member may be assigned to. `dsh` is this harness and keeps
-       the Provider + Model picker; the others are external CLIs whose model
-       table is read from the CLI itself. */
-    const AGENT_IDS = ['dsh', 'codex', 'agy', 'claude']
-    const AGENT_LABELS = { dsh: 'DSH', codex: 'Codex', agy: 'Antigravity', claude: 'Claude Code' }
     const ROLES = [
       { id: 'advisor', zh: '学术顾问', en: 'Advisor' },
       { id: 'designer', zh: '实验设计', en: 'Experiment design' },
@@ -222,7 +203,7 @@ window.__ModuleLoader__.load({
     }
 
     function blankRoles() {
-      return Object.fromEntries(ROLES.map((role) => [role.id, { agent: 'dsh', provider: '', model: '', reasoningEffort: '' }]))
+      return Object.fromEntries(ROLES.map((role) => [role.id, { provider: '', model: '', reasoningEffort: '' }]))
     }
 
     function blankProfile(id, name) {
@@ -234,15 +215,11 @@ window.__ModuleLoader__.load({
       const roles = blankRoles()
       for (const role of ROLES) {
         const item = source[role.id] !== null && typeof source[role.id] === 'object' ? source[role.id] : {}
-        const agent = AGENT_IDS.includes(item.agent) ? item.agent : 'dsh'
         const provider = typeof item.provider === 'string' ? item.provider : ''
         const model = typeof item.model === 'string' ? item.model : ''
-        // A DSH route needs a provider and a model; an external CLI needs the
-        // model id alone, because `provider` names a DSH provider.
-        const paired = model !== '' && (agent !== 'dsh' || provider !== '')
+        const paired = provider !== '' && model !== ''
         roles[role.id] = {
-          agent,
-          provider: paired && agent === 'dsh' ? provider : '',
+          provider: paired ? provider : '',
           model: paired ? model : '',
           reasoningEffort: paired && typeof item.reasoningEffort === 'string' ? item.reasoningEffort : ''
         }
@@ -355,11 +332,6 @@ window.__ModuleLoader__.load({
       const [status, setStatus] = React.useState('loading')
       const [message, setMessage] = React.useState('')
       const [catalog, setCatalog] = React.useState({ status: 'loading', groups: [], error: '' })
-      /* Engine list and per-engine model tables. The tables are fetched on
-         demand: reading one starts that CLI, which the page must not do for an
-         engine nobody selected. */
-      const [engines, setEngines] = React.useState({ status: 'loading', rows: [], error: '' })
-      const [engineCatalogs, setEngineCatalogs] = React.useState({})
       const [confirmDelete, setConfirmDelete] = React.useState(false)
       const [serverReady, setServerReady] = React.useState(false)
       /* The locale store pushes a change; the state bump re-renders the copy. */
@@ -410,55 +382,6 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         loadModels()
       }, [])
-
-      async function loadEngines() {
-        try {
-          const response = await fetch(ENGINES_ROUTE)
-          const data = await response.json()
-          if (!response.ok || !data.ok) throw new Error(typeof data.error === 'string' ? data.error : `HTTP ${response.status}`)
-          setEngines({ status: 'ready', rows: Array.isArray(data.engines) ? data.engines : [], error: '' })
-        } catch (error) {
-          setEngines({ status: 'error', rows: [], error: error instanceof Error ? error.message : String(error) })
-        }
-      }
-
-      async function loadEngineCatalog(engine, refresh) {
-        if (engine === 'dsh') return
-        setEngineCatalogs((previous) => ({ ...previous, [engine]: { status: 'loading', catalog: previous[engine]?.catalog } }))
-        try {
-          const response = await fetch(`${CATALOG_ROUTE}?engine=${encodeURIComponent(engine)}${refresh ? '&refresh=1' : ''}`)
-          const data = await response.json()
-          if (!response.ok || !data.ok) throw new Error(typeof data.error === 'string' ? data.error : `HTTP ${response.status}`)
-          setEngineCatalogs((previous) => ({ ...previous, [engine]: { status: 'ready', catalog: data.catalog } }))
-        } catch (error) {
-          setEngineCatalogs((previous) => ({ ...previous, [engine]: { status: 'error', error: error instanceof Error ? error.message : String(error) } }))
-        }
-      }
-
-      React.useEffect(() => {
-        loadEngines()
-      }, [])
-
-      /* Reading a CLI's model table starts that CLI, so it happens only for an
-         engine a role actually selects, and only once per engine. */
-      const requestedEngines = React.useRef(new Set())
-      const selectedAgents = settings === null
-        ? ''
-        : ((settings.profiles.find((profile) => profile.id === settings.activeProfileId) ?? {}).roles === undefined
-          ? ''
-          : Object.values((settings.profiles.find((profile) => profile.id === settings.activeProfileId) ?? {}).roles)
-              .map((role) => (role !== null && typeof role === 'object' ? role.agent : undefined))
-              .filter((agent) => typeof agent === 'string' && agent !== '' && agent !== 'dsh')
-              .filter((agent, index, list) => list.indexOf(agent) === index)
-              .join(','))
-      React.useEffect(() => {
-        if (selectedAgents === '') return
-        for (const engine of selectedAgents.split(',')) {
-          if (engine === '' || requestedEngines.current.has(engine)) continue
-          requestedEngines.current.add(engine)
-          loadEngineCatalog(engine, false)
-        }
-      }, [selectedAgents])
 
       function markDirty() {
         setStatus('dirty')
@@ -521,22 +444,6 @@ window.__ModuleLoader__.load({
         } else {
           setRole(roleId, { provider: pair.provider, model: pair.model, reasoningEffort: '' })
         }
-      }
-
-      /* Switching the runtime drops the model and effort: a DSH provider/model
-         pair means nothing to an external CLI, and a CLI model id means nothing
-         to DSH. Keeping the old value would silently configure a model that
-         does not exist on the new engine. */
-      function changeAgent(roleId, agent) {
-        setRole(roleId, { agent, provider: '', model: '', reasoningEffort: '' })
-        if (agent !== 'dsh' && requestedEngines.current.has(agent) === false) {
-          requestedEngines.current.add(agent)
-          loadEngineCatalog(agent, false)
-        }
-      }
-
-      function changeExternalModel(roleId, model) {
-        setRole(roleId, { provider: '', model, reasoningEffort: '' })
       }
 
       function changeEffort(roleId, reasoningEffort) {
@@ -658,102 +565,49 @@ window.__ModuleLoader__.load({
 
       const roleRows = ROLES.map((role) => {
         const value = active.roles[role.id]
-        const agent = AGENT_IDS.includes(value.agent) ? value.agent : 'dsh'
-        const external = agent !== 'dsh'
-        const engineRow = engines.rows.find((row) => row.id === agent)
-        const engineState = engineCatalogs[agent]
-        const engineCatalog = engineState?.status === 'ready' ? engineState.catalog : undefined
-
-        const agentOptions = AGENT_IDS.map((id) => {
-          const row = engines.rows.find((entry) => entry.id === id)
-          const missing = id !== 'dsh' && row !== undefined && row.available === false
-          return h('option', { key: id, value: id }, `${AGENT_LABELS[id]}${missing ? t('（当前不可用）') : ''}`)
-        })
-
         const group = catalog.groups.find((item) => item.id === value.provider)
         const model = group === undefined ? undefined : group.models.find((item) => item.id === value.model)
         const efforts = model !== undefined && model.reasoning !== undefined ? model.reasoning.efforts : []
         const defaultEffort = model !== undefined && model.reasoning !== undefined ? model.reasoning.defaultEffort : ''
 
-        let modelValue = ''
-        let modelOptions = []
-        if (external) {
-          /* The model table comes from the CLI itself, so an uninstalled or
-             logged-out engine shows the reason instead of an empty picker. */
-          modelValue = value.model
-          modelOptions = [h('option', { key: '', value: '' }, t('继承该 CLI 默认'))]
-          if (engineCatalog === undefined) {
-            const loading = engineState?.status !== 'error'
-            // A disabled placeholder: its value can never equal a saved model id,
-            // so the select never selects it and never writes it back.
-            modelOptions.push(h('option', { key: 'pending', value: '\u0000pending', disabled: true },
-              loading ? tf('正在读取 {engine} 的模型表…', { engine: AGENT_LABELS[agent] }) : tf('读取 {engine} 的模型表失败：{error}', { engine: AGENT_LABELS[agent], error: String(engineState?.error ?? '') })))
-          } else if (engineCatalog.available !== true) {
-            modelOptions.push(h('option', { key: 'missing', value: '\u0000missing', disabled: true },
-              tf('读取 {engine} 的模型表失败：{error}', { engine: AGENT_LABELS[agent], error: String(engineCatalog.error ?? '') })))
-          } else {
-            for (const option of engineCatalog.models) {
-              modelOptions.push(h('option', { key: option.value, value: option.value }, option.description === '' ? option.name : `${option.name} — ${option.description.slice(0, 60)}`))
-            }
-            if (value.model !== '' && engineCatalog.models.some((option) => option.value === value.model) === false) {
-              modelOptions.push(h('option', { key: `saved:${value.model}`, value: value.model }, `${value.model}${t('（当前不可用）')}`))
-            }
-          }
-        } else {
-          modelValue = value.provider !== '' && value.model !== '' ? encodeModel(value.provider, value.model) : ''
-          modelOptions = [h('option', { key: '', value: '' }, t('继承 Lead'))]
-          for (const item of catalog.groups) {
-            if (item.models.length === 0) continue
-            modelOptions.push(h('optgroup', {
-              key: `group:${item.id}`,
-              label: labelProvider(item)
-            }, item.models.map((modelItem) => h('option', {
-              key: `${item.id}\u0000${modelItem.id}`,
-              value: encodeModel(item.id, modelItem.id)
-            }, labelModel(modelItem)))))
-          }
-          if (value.provider !== '' && value.model !== '') {
-            const savedGroup = catalog.groups.find((item) => item.id === value.provider)
-            const availableModel = savedGroup !== undefined && savedGroup.models.some((item) => item.id === value.model)
-            if (!availableModel) {
-              modelOptions.push(h('optgroup', { key: 'saved-unavailable', label: t('当前不可用') }, [
-                h('option', {
-                  key: `saved:${value.provider}\u0000${value.model}`,
-                  value: encodeModel(value.provider, value.model)
-                }, `${value.provider} / ${value.model}`)
-              ]))
-            }
+        const modelValue = value.provider !== '' && value.model !== '' ? encodeModel(value.provider, value.model) : ''
+        const modelOptions = [h('option', { key: '', value: '' }, t('继承 Lead'))]
+        for (const item of catalog.groups) {
+          if (item.models.length === 0) continue
+          modelOptions.push(h('optgroup', {
+            key: `group:${item.id}`,
+            label: labelProvider(item)
+          }, item.models.map((modelItem) => h('option', {
+            key: `${item.id}\u0000${modelItem.id}`,
+            value: encodeModel(item.id, modelItem.id)
+          }, labelModel(modelItem)))))
+        }
+        if (value.provider !== '' && value.model !== '') {
+          const savedGroup = catalog.groups.find((item) => item.id === value.provider)
+          const available = savedGroup !== undefined && savedGroup.models.some((item) => item.id === value.model)
+          if (!available) {
+            modelOptions.push(h('optgroup', { key: 'saved-unavailable', label: t('当前不可用') }, [
+              h('option', {
+                key: `saved:${value.provider}\u0000${value.model}`,
+                value: encodeModel(value.provider, value.model)
+              }, `${value.provider} / ${value.model}`)
+            ]))
           }
         }
 
-        let effortOptions
-        if (external) {
-          const engineEffort = engineCatalog?.effort
-          effortOptions = [h('option', { key: '', value: '' }, engineEffort === undefined
-            ? t('该引擎不提供思考强度')
-            : (engineEffort.current === '' ? t('模型默认') : tf('模型默认（{effort}）', { effort: engineEffort.current })))]
-          for (const option of engineEffort?.options ?? []) {
-            effortOptions.push(h('option', { key: option.value, value: option.value }, option.name === option.value ? option.value : `${option.name} (${option.value})`))
-          }
-          if (value.reasoningEffort !== '' && (engineEffort?.options ?? []).some((option) => option.value === value.reasoningEffort) === false) {
-            effortOptions.push(h('option', { key: `saved:${value.reasoningEffort}`, value: value.reasoningEffort }, tf('{effort}（当前不可用）', { effort: value.reasoningEffort })))
-          }
-        } else {
-          effortOptions = [h('option', { key: '', value: '' }, defaultEffort === '' ? t('模型默认') : tf('模型默认（{effort}）', { effort: defaultEffort }))]
-          for (const item of efforts) {
-            effortOptions.push(h('option', { key: item.id, value: item.id }, labelEffort(item)))
-          }
-          if (value.reasoningEffort !== '' && !efforts.some((item) => item.id === value.reasoningEffort)) {
-            effortOptions.push(h('option', { key: `saved:${value.reasoningEffort}`, value: value.reasoningEffort }, tf('{effort}（当前不可用）', { effort: value.reasoningEffort })))
-          }
+        const effortOptions = [h('option', { key: '', value: '' }, defaultEffort === '' ? t('模型默认') : tf('模型默认（{effort}）', { effort: defaultEffort }))]
+        for (const item of efforts) {
+          effortOptions.push(h('option', { key: item.id, value: item.id }, labelEffort(item)))
         }
-        const effortDisabled = external ? engineCatalog?.effort === undefined : value.model === ''
+        if (value.reasoningEffort !== '' && !efforts.some((item) => item.id === value.reasoningEffort)) {
+          effortOptions.push(h('option', { key: `saved:${value.reasoningEffort}`, value: value.reasoningEffort }, tf('{effort}（当前不可用）', { effort: value.reasoningEffort })))
+        }
 
         return h('div', {
           key: role.id,
           style: {
             display: 'grid',
-            gridTemplateColumns: '150px 118px minmax(0, 1fr) 158px',
+            gridTemplateColumns: '150px minmax(0, 1fr) 170px',
             gap: '12px',
             alignItems: 'center',
             padding: '10px 12px',
@@ -765,24 +619,16 @@ window.__ModuleLoader__.load({
             h('div', { key: 'id', style: { fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)' } }, role.id)
           ]),
           h('select', {
-            key: 'agent',
-            value: agent,
-            style: controlStyle,
-            onChange: (event) => changeAgent(role.id, event.target.value)
-          }, agentOptions),
-          h('select', {
             key: 'model',
             value: modelValue,
             style: controlStyle,
-            onChange: (event) => (external
-              ? changeExternalModel(role.id, event.target.value)
-              : changeModelSelection(role.id, event.target.value))
+            onChange: (event) => changeModelSelection(role.id, event.target.value)
           }, modelOptions),
           h('select', {
             key: 'effort',
             value: value.reasoningEffort,
-            disabled: effortDisabled,
-            style: { ...controlStyle, opacity: effortDisabled ? 0.55 : 1 },
+            disabled: value.model === '',
+            style: { ...controlStyle, opacity: value.model === '' ? 0.55 : 1 },
             onChange: (event) => changeEffort(role.id, event.target.value)
           }, effortOptions)
         ])
@@ -791,7 +637,7 @@ window.__ModuleLoader__.load({
       return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } }, [
         h('div', { key: 'head' }, [
           h('h3', { key: 'title', style: { margin: '0 0 6px', fontSize: '15px', fontWeight: 500 } }, t('智能体团队的模型配置')),
-          h('p', { key: 'note', style: { margin: 0, color: 'var(--dsw-alias-label-secondary)', fontSize: '13px', lineHeight: '20px' } }, t('每套配置按成员分别设置运行环境、模型与思考强度，可以创建、命名、切换与删除多套配置。运行环境默认是 DSH；选 Codex、Antigravity 或 Claude Code 时，模型下拉来自该 CLI 自己的模型表，成员由它带着自己的会话来跑。保存后，选中的配置用于下一次创建默认 teammate；显式传入 model 的调用仍然优先。模型留空表示跟随（DSH 下跟随 Lead，外部 CLI 下用该 CLI 的默认模型）；思考强度留空表示使用模型默认。')),
+          h('p', { key: 'note', style: { margin: 0, color: 'var(--dsw-alias-label-secondary)', fontSize: '13px', lineHeight: '20px' } }, t('每套配置包含 8 个默认成员的 Provider / Model / 思考强度，可以创建、命名、切换与删除多套配置。保存后，选中的配置用于下一次创建默认 teammate；显式传入 model 的调用仍然优先。留空（继承 Lead）表示跟随 Lead；思考强度留空表示使用模型默认。')),
           catalogNotice === null ? null : h('div', { key: 'catalog', style: { marginTop: '8px' } }, catalogNotice)
         ]),
         profileBar,
@@ -800,7 +646,7 @@ window.__ModuleLoader__.load({
             key: 'header',
             style: {
               display: 'grid',
-              gridTemplateColumns: '150px 118px minmax(0, 1fr) 158px',
+              gridTemplateColumns: '150px minmax(0, 1fr) 170px',
               gap: '12px',
               padding: '8px 12px',
               background: 'var(--dsw-alias-bg-layer-2)',
@@ -809,8 +655,7 @@ window.__ModuleLoader__.load({
             }
           }, [
             h('span', { key: 'member' }, t('成员')),
-            h('span', { key: 'agent' }, t('运行环境')),
-            h('span', { key: 'model' }, t('模型')),
+            h('span', { key: 'model' }, t('模型（Provider + Model）')),
             h('span', { key: 'effort' }, t('思考强度'))
           ]),
           ...roleRows

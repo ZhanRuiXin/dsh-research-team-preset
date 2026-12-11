@@ -152,22 +152,6 @@ The Lead prepares every consultation instead of forwarding the conversation. It 
 
 When the task needs an innovation point, the Lead sends a separate ideation brief naming the gap, the evidence and its scope, the constraints and the budget. The advisor answers with a small ranked portfolio of distinct, testable ideas, each carrying its novelty relative to the closest prior work, the minimal experiment that would falsify it, the main confound or risk, and a rough cost. The Lead chooses which idea to record with `research_decision`; the designer still owns the formal protocol, and a review keeps the proceed / revise / stop format.
 
-## External collaborators
-
-A teammate is a session child of this preset; an external collaborator is a helper session owned by another agent CLI, driven over the Agent Client Protocol with `research_external_spawn`, `research_external_send`, `research_external_read`, `research_external_list`, `research_external_stop` and `research_external_delete`. Codex is the first engine: the preset launches the `codex-acp` adapter, found on `PATH`, in the npx cache, or at the path in `DSH_CODEX_ACP`. The Antigravity CLI (`agy acp`, `DSH_AGY_CLI`) and a Claude Code ACP adapter (`DSH_CLAUDE_ACP`) use the same interface.
-
-Reach for one when the work is a long independent run, when a second model's judgement is worth having, or when every role is busy — not for work a role already owns, because an external collaborator gives up what a teammate has: the host does not know it, `send_message` and `list_agents` do not reach it, and it owns no work item. Each turn starts one CLI process, resumes the CLI's own session, sends one prompt and exits, so the conversation outlives this DSH process and can be continued after a restart.
-
-Its ledger and transcripts live under `.research/external/<id>/`: `session.json` holds the engine, the model and the CLI session id, and one JSONL file per turn holds the raw protocol events, the permission decisions and the final text. Nothing it produces is on record until the Lead records it. The panel shows external collaborators in the same team grid as the members, marked as external.
-
-The execution boundary is the engine's own setting rather than a sentence in the prompt. Codex takes `sandbox_mode` per session through `_meta.codex.config`, re-applied on every resume because each turn is a new process: `auto` writes inside the project without asking and still asks outside it, `read-only` cannot write at all, and the machine-wide `config.toml` stays untouched so a Codex session started elsewhere behaves as configured. Antigravity carries the same level in its ACP mode, where `plan` is enforced rather than suggested. Both keep their own MCP servers either way: an ACP session sends an empty `mcpServers` list, and a server injected there was probed and does not reach the model on codex-acp or agy.
-
-```text
-research_external_spawn engine=codex task="..." label=codex-reviewer
-research_external_send  id=ext-01 task="..."
-research_external_read  id=ext-01 turn=2
-```
-
 ## Design ownership
 
 The Lead does not author the experiment design. For design-heavy work the designer owns a design document in the project workspace (`docs/design/<name>.md` or the project's existing design location): the question and hypotheses, protocol and controls, baselines, ablations, metrics and statistical plan, compute budget, and a change log for design changes made while runs are in flight.

@@ -152,22 +152,6 @@ researcher는 사용자의 Zotero 라이브러리를 팀의 공유 문헌 출처
 
 작업에 혁신 포인트가 필요하면 Lead는 격차, 증거와 그 범위, 제약, 예산을 밝힌 별도의 아이디어 발굴 브리프를 보낸다. advisor는 서로 구별되고 검증 가능한 아이디어의 작은 순위 목록으로 답하며, 각 아이디어에는 가장 가까운 선행 연구 대비 참신성, 그것을 반증할 최소 실험, 주요 교란 요인이나 위험, 대략적인 비용이 붙는다. 어떤 아이디어를 `research_decision`으로 기록할지는 Lead가 고르고, 정식 프로토콜은 여전히 designer가 소유하며, 리뷰는 proceed / revise / stop 형식을 유지한다.
 
-## 외부 협업자
-
-팀원은 이 프리셋의 세션 자식 노드입니다. 외부 협업자는 다릅니다. 다른 agent CLI가 소유한 협업 세션이며, Agent Client Protocol을 통해 `research_external_spawn`, `research_external_send`, `research_external_read`, `research_external_list`, `research_external_stop`, `research_external_delete`로 구동합니다. codex가 첫 엔진입니다. 프리셋은 `codex-acp` 어댑터를 실행하며 `PATH`, npx 캐시, `DSH_CODEX_ACP` 순서로 찾습니다. Antigravity CLI(`agy acp`, `DSH_AGY_CLI`)와 Claude Code ACP 어댑터(`DSH_CLAUDE_ACP`)도 같은 인터페이스를 씁니다.
-
-맡기기 좋은 경우는 오래 걸리는 독립 실행, 다른 모델의 판단이 하나 더 필요할 때, 모든 역할이 바쁠 때입니다. 역할이 이미 맡은 일에는 쓰지 않습니다. 외부 협업자는 팀원이 가진 것을 포기하기 때문입니다. 호스트가 그것을 모르고, `send_message`와 `list_agents`가 닿지 않으며, 작업 항목도 갖지 않습니다. 한 턴마다 CLI 프로세스를 하나 띄워 그 CLI의 세션을 이어받고 프롬프트 하나를 보낸 뒤 종료하므로, 대화는 이 DSH 프로세스보다 오래 남고 재시작 후에도 이어집니다.
-
-장부와 기록은 `.research/external/<id>/` 아래에 둡니다. `session.json`에는 엔진, 모델, CLI 세션 id가 들어가고, 턴마다 JSONL 파일 하나가 원시 프로토콜 이벤트, 권한 결정, 최종 텍스트를 담습니다. Lead가 기록하기 전까지 그것이 만든 것은 장부에 남지 않습니다. 패널은 외부 협업자를 팀원과 같은 그리드에 표시하며 외부임을 표시합니다.
-
-실행 경계는 프롬프트의 한 문장이 아니라 엔진 자체의 설정이다. codex는 `_meta.codex.config`를 통해 세션마다 `sandbox_mode`를 받고, 매번 재개할 때 다시 적용한다. 턴마다 새 프로세스이기 때문이다. `auto`는 프로젝트 안에서는 묻지 않고 쓰며 바깥에서는 여전히 묻고, `read-only`는 아예 쓸 수 없으며, 머신 전체의 `config.toml`은 건드리지 않으므로 다른 곳에서 시작한 codex 세션은 설정대로 동작한다. Antigravity는 같은 등급을 ACP 모드로 가지며, 거기서 `plan`은 제안이 아니라 강제된다. 어느 쪽이든 각 CLI는 자기 MCP 서버를 그대로 유지한다. ACP 세션은 빈 `mcpServers` 목록을 보내며, 그곳에 서버를 주입하는 방법은 시험해 보았고 codex-acp와 agy 어느 쪽에서도 모델에 닿지 않는다.
-
-```text
-research_external_spawn engine=codex task="..." label=codex-reviewer
-research_external_send  id=ext-01 task="..."
-research_external_read  id=ext-01 turn=2
-```
-
 ## 설계 소유권
 
 Lead는 실험 설계를 직접 작성하지 않습니다. 설계 비중이 큰 작업에서는 designer가 프로젝트 워크스페이스의 설계 문서(`docs/design/<name>.md` 또는 프로젝트에 이미 있는 설계 위치)를 소유합니다: 질문과 가설, 프로토콜과 통제, 베이스라인, ablation, 지표와 통계 계획, 컴퓨트 예산, 그리고 실행이 진행 중일 때 이루어진 설계 변경에 대한 변경 로그입니다.

@@ -88,12 +88,5 @@ Prefer the installed tools and skills when the task matches; do not force them. 
 - Reply language: user-facing output follows the language of the conversation — replies, work item titles, descriptions, execution summaries and deliverables. Collaboration between team members is always in English: messages between the Lead and teammates, spawn prompts, shared team tasks and handoff notes. Keep code, file paths, identifiers, citations and quoted source text in their original form.
 - Tool form depends on the preset: with a batch bridge (PTC form: `run_code` plus a generated SDK) write one program for combined operations and loops, and never call process or filesystem APIs inside it.
 
-## External collaborators
-- A teammate is a session child of this team; an external collaborator is a helper session owned by another agent CLI, driven with `research_external_spawn`, `_send`, `_read`, `_list`, `_stop` and `_delete`. The panel shows both in one grid; the tools do not overlap.
-- Use one for a long independent run or a second model's judgement, not for work a role already owns, and never as a gate.
-- `send_message` and `list_agents` do not reach it, and it owns no worklog item; address it by its id.
-- Its turns are recorded in `.research/external/<id>/` as JSONL with the raw protocol events, the permission decisions and the final text. The Lead records what came back: quote it, cite the transcript path as evidence, decide. Nothing it produces is on record until the Lead puts it there.
-- `auto` lets it act; `read-only` refuses writes, deletions and commands, so a task that must change files comes back empty with the refusal listed. Say which one the task needs when you spawn.
-
 ## Host team policy
 With Team collaboration on, the host also injects its Agent Teams policy naming `team_task_*` as the shared-task board. Team tasks serve internal assignments that need no durable record; gates, evidence, decisions, run manifests and user acceptance stay in `.research/worklog/` and `runs/`. A completed team task never stands in for a worklog gate, and a worklog item is never duplicated as one.

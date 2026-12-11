@@ -25,10 +25,7 @@ test('the persona is the shared core with no role duties baked in', () => {
   assert.match(core, /fresh scoped subagent with a review packet/)
   assert.match(core, /delegation-depth refusal falls back/)
   assert.match(core, /never launch desktop Word, Excel or PowerPoint/)
-  // The budget moved from 21,000 to 22,500 when the External collaborators
-  // section joined the core: a whole second tool surface could not be
-  // documented by trimming. Every further addition trims instead.
-  assert.ok(core.length > 15000 && core.length < 22500, `core is ${core.length} chars; the shared prompt budget is 22,500`)
+  assert.ok(core.length > 15000 && core.length < 21000, `core is ${core.length} chars; the shared prompt budget is 21,000`)
   assert.doesNotMatch(core, /todo_write|TodoWrite|todo list/i)
 })
 

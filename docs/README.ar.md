@@ -4,7 +4,7 @@
 
 **إعداد وكيل في DSH يحوّل جلسة واحدة إلى فريق بحث صغير ومنسّق.**
 
-**الإصدار 0.4.0** · **آخر تحديث 2026-12-09**
+**الإصدار 0.4.1** · **آخر تحديث 2026-12-13**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <strong>العربية</strong> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -79,20 +79,20 @@
 
 1. **فعّل الحزم المطلوبة** في ملف التعريف الهدف: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). ويمكن إضافة التكاملات الاختيارية أعلاه الآن أو لاحقًا.
 2. افتح **الإعدادات ← الإضافات** واضغط **إضافة**.
-3. الصق مواصفة التثبيت: `dsh-research-team-preset@0.4.0` لحزمة npm، أو `github:ZhanRuiXin/dsh-research-team-preset#v0.4.0` لتثبيت المصدر، أو `link:/absolute/path/to/dsh-research-team-preset` لنسخة محلية.
+3. الصق مواصفة التثبيت: `dsh-research-team-preset@0.4.1` لحزمة npm، أو `github:ZhanRuiXin/dsh-research-team-preset#v0.4.1` لتثبيت المصدر، أو `link:/absolute/path/to/dsh-research-team-preset` لنسخة محلية.
 4. **أعد تشغيل DSH.** تُحمَّل صفوف الإعداد المسبق والجزء العميل من الحزمة عند بدء التشغيل.
 5. **تحقق من تفعيل الحزمة** في ملف التعريف نفسه، ثم **افتح جلسة جديدة** واختر **Research Team Mode** في محدِّد الوضع.
 
 ### التثبيت من سطر الأوامر
 
 ```text
-dsh plugin add dsh-research-team-preset@0.4.0
+dsh plugin add dsh-research-team-preset@0.4.1
 ```
 
 لتثبيت المصدر بدلًا من السجل:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.4.0
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.4.1
 ```
 
 > الوضع هو حزمة على مستوى profile: تثبيته في ملف تعريف لا يفعّله في ملف آخر. أعد خطوات التثبيت والمتطلبات المسبقة لكل ملف تعريف.

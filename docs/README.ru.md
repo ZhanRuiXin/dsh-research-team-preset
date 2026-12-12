@@ -4,7 +4,7 @@
 
 **Пресет агента DSH, превращающий одну сессию в небольшую слаженную исследовательскую команду.**
 
-**Версия 0.4.0** · **Обновлено 2026-12-09**
+**Версия 0.4.1** · **Обновлено 2026-12-13**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <strong>Русский</strong> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -79,20 +79,20 @@ Research Team Mode — это **бандл DSH уровня профиля**. Б
 
 1. **Включите необходимые бандлы** в целевом профиле: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). Необязательные интеграции выше можно добавить сейчас или позже.
 2. Откройте **Настройки → Плагины** и нажмите **Добавить**.
-3. Вставьте источник установки: `dsh-research-team-preset@0.4.0` для пакета npm, `github:ZhanRuiXin/dsh-research-team-preset#v0.4.0`, чтобы закрепить исходный код, или `link:/absolute/path/to/dsh-research-team-preset` для локального чекаута.
+3. Вставьте источник установки: `dsh-research-team-preset@0.4.1` для пакета npm, `github:ZhanRuiXin/dsh-research-team-preset#v0.4.1`, чтобы закрепить исходный код, или `link:/absolute/path/to/dsh-research-team-preset` для локального чекаута.
 4. **Перезапустите DSH.** Строки пресета и клиентская часть бандла загружаются при старте.
 5. **Убедитесь, что бандл включён** в том же профиле, затем **откройте новую сессию** и выберите **Research Team Mode** в выборе режима.
 
 ### Установка из командной строки
 
 ```text
-dsh plugin add dsh-research-team-preset@0.4.0
+dsh plugin add dsh-research-team-preset@0.4.1
 ```
 
 Чтобы закрепить исходный код вместо реестра:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.4.0
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.4.1
 ```
 
 > Режим является бандлом уровня профиля: установка в одном профиле не включает его в другом. Повторите установку и предварительные условия для каждого профиля.

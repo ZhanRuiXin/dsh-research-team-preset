@@ -93,6 +93,7 @@ window.__ModuleLoader__.load({
         '工作项已退回进行中。': '工作项已退回进行中。',
         '实验已批准。': '实验已批准。',
         '实验已拒绝。': '实验已拒绝。',
+        '实验已撤销。': '实验已撤销。',
         '打不开 {path}': '打不开 {path}',
         '无法在侧栏打开': '无法在侧栏打开',
         '已加入输入框': '已加入输入框',
@@ -181,8 +182,10 @@ window.__ModuleLoader__.load({
         '证据：{text}': '证据：{text}',
         '开始 {time}': '开始 {time}',
         ' · 结束 {time}': ' · 结束 {time}',
+        '撤销 {time}': '撤销 {time}',
         '批准': '批准',
         '拒绝': '拒绝',
+        '撤销': '撤销',
         '文献': '文献',
         '读取文献…': '读取文献…',
         '还没有文献分类': '还没有文献分类',
@@ -291,6 +294,7 @@ window.__ModuleLoader__.load({
         '工作项已退回进行中。': 'Work item moved back to in progress.',
         '实验已批准。': 'Experiment approved.',
         '实验已拒绝。': 'Experiment rejected.',
+        '实验已撤销。': 'Experiment withdrawn.',
         '打不开 {path}': 'Cannot open {path}',
         '无法在侧栏打开': 'Cannot open it in the sidebar',
         '已加入输入框': 'Added to the input box',
@@ -379,8 +383,10 @@ window.__ModuleLoader__.load({
         '证据：{text}': 'Evidence: {text}',
         '开始 {time}': 'Started {time}',
         ' · 结束 {time}': ' · ended {time}',
+        '撤销 {time}': 'Withdrawn {time}',
         '批准': 'Approve',
         '拒绝': 'Reject',
+        '撤销': 'Withdraw',
         '文献': 'Literature',
         '读取文献…': 'Loading literature…',
         '还没有文献分类': 'No literature categories yet',
@@ -1591,9 +1597,9 @@ function statusLabel(status) {
       const cards = (state && state.cards) || []
       const runs = (state && state.runs) || []
       const runState = (entry) => (entry.state === undefined ? entry.status : entry.state)
-      const finishedRuns = runs.filter((entry) => /^(completed|stopped|failed|rejected)$/.test(runState(entry)))
+      const finishedRuns = runs.filter((entry) => /^(completed|stopped|failed|canceled|rejected)$/.test(runState(entry)))
       const finishedRunsTotal = Number.isInteger(state?.finishedRunsTotal) ? state.finishedRunsTotal : finishedRuns.length
-      const visibleRuns = showFinishedRuns ? runs : runs.filter((entry) => /^(completed|stopped|failed|rejected)$/.test(runState(entry)) === false)
+      const visibleRuns = showFinishedRuns ? runs : runs.filter((entry) => /^(completed|stopped|failed|canceled|rejected)$/.test(runState(entry)) === false)
       const team = (state && state.team) || []
       const experimentSettings = (state && state.experimentSettings) || { approval: 'required' }
       const decisionMode = state && state.decisionMode === 'advisor' ? 'advisor' : 'human'
@@ -1660,6 +1666,10 @@ function statusLabel(status) {
 
       function decideRun(runId, decision) {
         postPanel({ op: 'approve', runId, decision }, decision === 'approved' ? t('实验已批准。') : t('实验已拒绝。'))
+      }
+
+      function cancelRunRequest(runId) {
+        postPanel({ op: 'cancel', runId }, t('实验已撤销。'))
       }
 
       // The sidebar preview opens text, code, images, PDF and office files; an
@@ -2381,6 +2391,7 @@ function statusLabel(status) {
             ...visibleRuns.map((entry) => {
             const state = entry.state === undefined ? entry.status : entry.state
             const pending = state === 'awaiting_approval'
+            const unstarted = state === 'approved' || state === 'planned'
             const elapsed = entry.startedAt ? formatElapsed(entry.elapsedMs) : ''
             const timed = state === 'running' ? tf('已进行 {elapsed}', { elapsed }) : state === 'completed' || state === 'stopped' || state === 'failed' ? tf('用时 {elapsed}', { elapsed }) : ''
             const meta = [
@@ -2420,7 +2431,8 @@ function statusLabel(status) {
                   entry.evidence ? h('div', { key: 'e' }, tf('证据：{text}', { text: entry.evidence })) : null,
                   h('div', { key: 'a' }, [
                     entry.startedAt ? tf('开始 {time}', { time: entry.startedAt.slice(0, 16).replace('T', ' ') }) : '',
-                    entry.finishedAt ? tf(' · 结束 {time}', { time: entry.finishedAt.slice(0, 16).replace('T', ' ') }) : ''
+                    entry.finishedAt ? tf(' · 结束 {time}', { time: entry.finishedAt.slice(0, 16).replace('T', ' ') }) : '',
+                    entry.canceledAt ? tf('撤销 {time}', { time: entry.canceledAt.slice(0, 16).replace('T', ' ') }) : ''
                   ].join(''))
                 ]) : null
               ]),
@@ -2430,16 +2442,21 @@ function statusLabel(status) {
                       h('button', { key: 'ok', type: 'button', className: 'rtp-mini ok', disabled: busy, onClick: (event) => { event.stopPropagation(); decideRun(entry.name, 'approved') } }, t('批准')),
                       h('button', { key: 'no', type: 'button', className: 'rtp-mini no', disabled: busy, onClick: (event) => { event.stopPropagation(); decideRun(entry.name, 'rejected') } }, t('拒绝'))
                     ])
-                  : h('span', {
-                      key: 'chip',
-                      className: 'rtp-chip',
-                      style: {
-                        flexShrink: 0,
-                        color: statusTone(state),
-                        borderColor: 'color-mix(in srgb,currentColor 30%,transparent)',
-                        background: 'color-mix(in srgb,currentColor 9%,transparent)'
-                      }
-                    }, statusLabel(state)),
+                  : h('span', { key: 'chip', style: { display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 } }, [
+                      h('span', {
+                        key: 'label',
+                        className: 'rtp-chip',
+                        style: {
+                          flexShrink: 0,
+                          color: statusTone(state),
+                          borderColor: 'color-mix(in srgb,currentColor 30%,transparent)',
+                          background: 'color-mix(in srgb,currentColor 9%,transparent)'
+                        }
+                      }, statusLabel(state)),
+                      unstarted
+                        ? h('button', { key: 'withdraw', type: 'button', className: 'rtp-mini no', disabled: busy, onClick: (event) => { event.stopPropagation(); cancelRunRequest(entry.name) } }, t('撤销'))
+                        : null
+                    ]),
                 atButton('ref', referenceOfRun(entry))
               ])
             ])

@@ -1372,7 +1372,7 @@ export function worklogItem(root, id) {
   return { item: { ...item } }
 }
 
-const FOLDED_SECTIONS = ['arch', 'cards', 'runs', 'literature']
+const FOLDED_SECTIONS = ['team', 'arch', 'cards', 'runs', 'literature']
 const LITERATURE_CATEGORY_ID_LIMIT = 60
 
 /* Folded sections are a display preference for this machine: one file under

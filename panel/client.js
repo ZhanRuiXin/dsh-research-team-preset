@@ -1073,7 +1073,7 @@ function statusLabel(status) {
     /* Folded sections are a local display preference: they survive a reload and
      * never travel through the project store. */
     const FOLDED_KEY = 'dsh-research-team-panel:folded-v1'
-    const FOLDED_SECTIONS = ['arch', 'cards', 'runs', 'literature']
+    const FOLDED_SECTIONS = ['team', 'arch', 'cards', 'runs', 'literature']
     /* Literature categories fold independently; only the open ids are stored. */
     const LIT_OPEN_KEY = 'dsh-research-team-panel:lit-open-v1'
     const CATEGORY_ID_LIMIT = 60
@@ -1803,7 +1803,8 @@ function statusLabel(status) {
       const teamSection = h(Section, {
         key: 'team',
         title: t('团队'),
-        action: null
+        collapsed: folded.team === true,
+        onToggle: () => toggleSection('team')
       }, team.length === 0
         ? h('div', { key: 'empty', className: 'rtp-empty' }, t('还没有队友'))
         : h('div', { key: 'grid', className: 'rtp-teamgrid' }, team.map((member) => {

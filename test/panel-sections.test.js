@@ -88,8 +88,8 @@ test('the head keeps its action controls out of the toggle', () => {
   assert.equal(toggled, 0)
 })
 
-test('architecture, work items, experiments and literature are the collapsible sections', () => {
-  for (const [title, name] of [['架构', 'arch'], ['工作项', 'cards'], ['实验', 'runs'], ['文献', 'literature']]) {
+test('the team, architecture, work items, experiments and literature are the collapsible sections', () => {
+  for (const [title, name] of [['团队', 'team'], ['架构', 'arch'], ['工作项', 'cards'], ['实验', 'runs'], ['文献', 'literature']]) {
     const pattern = new RegExp(
       `title: t\\('${title}'\\),[\\s\\S]{0,140}?collapsed: folded\\.${name} === true,[\\s\\S]{0,90}?onToggle: \\(\\) => toggleSection\\('${name}'\\)`
     )
@@ -234,9 +234,9 @@ test('the host keeps the folded set under ~/.dsh and reads it back', async () =>
   const file = path.join(root, 'panel-ui.json')
   assert.deepEqual(readPanelUi({ file }).folded, {}, 'a missing file must read as nothing folded')
 
-  writePanelUi({ folded: { arch: true, runs: true, nonsense: true } }, { file })
-  assert.deepEqual(readPanelUi({ file }).folded, { arch: true, runs: true }, 'only the known sections are kept')
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { folded: { arch: true, runs: true } })
+  writePanelUi({ folded: { team: true, arch: true, runs: true, nonsense: true } }, { file })
+  assert.deepEqual(readPanelUi({ file }).folded, { team: true, arch: true, runs: true }, 'only the known sections are kept')
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { folded: { team: true, arch: true, runs: true } })
 
   writePanelUi({ folded: { arch: true } }, { file })
   assert.deepEqual(readPanelUi({ file }).folded, { arch: true }, 'an unfolded section is dropped, not merged')

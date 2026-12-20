@@ -42,6 +42,7 @@ import {
   readItem,
   readPlan,
   readWorklogSettings,
+  ADVISOR_GUIDANCE,
   saveDesign,
   upsertItem,
   worklogDirs,
@@ -57,7 +58,7 @@ import {
   scanProject,
   verifyMigration
 } from './migrate.js'
-import { modelForRole } from './settings-store.js'
+import { ROLE_NAMES, modelForRole } from './settings-store.js'
 import {
   installLeadGate,
   isLeadRoot,
@@ -68,6 +69,22 @@ import {
   setLeadPresetReader,
   unmarkLeadRoot
 } from './lead-gate.js'
+import {
+  TERMINAL_RUN_STATES,
+  deriveRunState,
+  isOpenRunState,
+  readExperimentSettings,
+  selectRuns,
+  writeExperimentSettings
+} from './runs.js'
+
+export {
+  EXPERIMENT_STATES,
+  OPEN_RUN_STATES,
+  deriveRunState,
+  readExperimentSettings,
+  writeExperimentSettings
+} from './runs.js'
 
 export const name = 'research-project'
 
@@ -110,22 +127,13 @@ __pycache__/
 .dsh-worktrees/
 `
 
-/** The coordination ledger: worklog files are the record (see `## Coordination ledger`). */
-const WORKLOG_PROTOCOL_EN = `The team records its work in the project worklog. Its machine state is JSON under .research/worklog/: plan.json (objective, milestones, next) and one items/<id>.json per work item (id, title, owner, status, kind, next, blocked, evidence, checklist, architectures). .research/worklog/PROGRESS.md is the team's append-only progress log: add one English line with research_worklog op=note and read its tail through research_state. Read and write the ledger with the tools, never by editing its files.
-docs/ holds user-facing deliverables only. Do not put internal work items, evidence tables, or process notes there: .research/ is the team's internal root, and topology/data/logs stay in the role directories (src/, data/, runs/, logs/, checkpoints/). Numbering is for a series only: a report series numbers its folders 001-<slug> (three digits, append-only, never renumbered or reused, gaps allowed) and keeps docs/reports/INDEX.md with number, title, date and item id. A design is one docs/design/<design-id>.md named after its design record, with ## Question as its first heading; the paper entry is docs/paper/main.tex and its sections are NN-<slug>.tex (two digits); a figure shared by several documents is docs/figures/fig-<slug>.<ext>, while a figure of one document stays in that document's folder. One canonical file per deliverable: two formats share the directory and stem, three or more (or any render script) share one artifact folder, exports are never hand-edited, and a revision replaces the file instead of adding final or v2. Names are ASCII slugs; the prose inside follows the user's language. Record every created path in the item's deliverables.
-An internal step must name an existing gated item as its parent, and a gated item cannot have a parent, so the hierarchy is at most one level; claiming the step also starts its still-todo parent, adding an open step to an item in in_review returns that item to in_progress while a done or canceled item refuses new open steps, an item enters in_review only when every step that names it as parent is done or canceled, and an internal item with no valid gated parent is refused until repaired by adding one or converting it to gated. Status moves follow one table: todo -> in_progress -> in_review -> done; blocked and canceled are side states. blocked needs its reason, canceled may carry one, a gate needs at least one evidence entry or a noted checklist item, and every move is kept in the item history.
-Discipline:
-1. Read before acting: call research_state (or research_worklog op=list) before starting, then read the one item you are taking. Do not scan every file in the worklog.
-2. Claim before working: call research_worklog op=claim with your role. If another owner holds the item, stop and report; never take it over.
-3. Internal steps are items with kind=internal; every one must name an existing gated item in parent, and a gated item is top-level and cannot take a parent. Only steps that need the user's review or acceptance are kind=gated - deliverable checkpoints, scope decisions, risky changes, and the final handoff. Do not create an item per internal step, and never leave user-facing work only in chat.
-4. Handoff: before moving an item to in_review, run research_scope_check on the changed paths, then record the checklist items with evidence, the execution summary (changed files, self-checks, risks), the base..head commit range when the project uses git, and the next action with research_worklog op=gate.
-5. Review: the reviewer independently re-checks the item and records a PASS/FAIL verdict with evidence through research_worklog op=update; the Lead decides reopen or rework.
-6. Acceptance belongs to the user: never mark an item done. done means the user accepted it (op=update with by="user" after they do); blocked means the work cannot continue; canceled means it will not.
-7. Record decisions with research_decision and architecture cards with research_architecture; the owning member records evidence with research_evidence, design fields with research_design, and literature/library writes. There is no generated PLAN/INDEX/card mirror and no docs/evidence.md: the JSON store and the append-only logs are the record.
-8. Report at gates only: when a gate is reached or the user must act, report the item id, status and evidence. Do not narrate ledger bookkeeping between gates.
-9. Ask the user with ask_user_question when you need input, a login, or a decision, and record the wait on the item itself (status plus the question in its next field) instead of inventing a status elsewhere. If the answer does not arrive within the wait timeout, ask the advisor for an independent recommendation, record it with research_decision, and keep the work moving; the advisor's reply is advice, not the user's approval.
-10. The Lead has no file-writing or command-execution tools. write/edit/apply_patch, shells, terminal control and the write operations of the specialist tools are intentionally withheld; dispatch the step to the role that owns it and do not look for another write path. The Lead keeps read, the ledger, dispatch, integration and delivery. In the PTC tool form, run_code is the program wrapper for the tools the Lead may call, not a direct write or command tool; use it only for those tool bindings, never for process, filesystem, or child-process APIs.
-The worklog lives at the project root returned by research_project and is the record. A project still on the pre-0.4 layout has worklog/ at its root; run research_migrate op=scan before trusting the JSON store.`
+/**
+ * Preset-scoped shadower for the third-party worklog prompt. The protocol
+ * itself lives in prompt/core.md; do not restate it here, or the two copies
+ * drift apart. Keep this section registered at order 180 so the English
+ * research-team protocol stays the only one agents in this preset see.
+ */
+const WORKLOG_PROTOCOL_EN = `The worklog protocol for Research Team Mode is the shared core prompt (Coordination ledger, Deliverables, Experiment admission, Session continuity, and your role brief). It is the single authority for the ledger, deliverables and team discipline; any other worklog or task-board protocol does not apply in this preset. The worklog lives at the project root from research_project; for a pre-0.4 layout, run research_migrate op=scan before trusting the JSON store.`
 
 async function runGit(cwd, args) {
   return execFileAsync('git', args, { cwd, windowsHide: true, maxBuffer: 1024 * 1024 })
@@ -363,13 +371,24 @@ export function renderExperiment(value) {
   if (value === undefined || value === null) return 'research_experiment: no result'
   if (typeof value.error === 'string') return `research_experiment: ${value.error}`
   if (Array.isArray(value.runs)) {
-    const total = value.runs.length
+    const total = Number.isInteger(value.runsTotal) ? value.runsTotal : value.runs.length
     if (total === 0) return 'research_experiment: no runs recorded under runs/.'
+    const open = value.runs.filter((run) => isOpenRunState(run.state))
+    const finished = value.runs.filter((run) => isOpenRunState(run.state) === false)
+    const openTotal = Number.isInteger(value.openRunsTotal) ? value.openRunsTotal : open.length
+    const finishedTotal = Number.isInteger(value.finishedRunsTotal) ? value.finishedRunsTotal : finished.length
+    const count = (state) => open.filter((run) => run.state === state).length
+    const header = [
+      `research_experiment: ${total} run(s)`,
+      `${openTotal} open (${count('running')} running, ${count('approved')} approved not started, ${count('awaiting_approval')} awaiting approval, ${count('planned')} planned)`,
+      `${finishedTotal} finished`
+    ]
+    if (finished.length < finishedTotal) header.push(`${finished.length} newest finished shown`)
     const lines = value.runs.map((run) => {
       const approval = run.approval === undefined ? '' : ` · ${run.approval}`
       return `- ${run.name}: ${run.state}${approval}${run.seeds === '' ? '' : ` · seeds ${run.seeds}`}`
     })
-    return `research_experiment: ${total} run(s), newest first\n${lines.join('\n')}`
+    return `${header.join(' · ')}\nopen runs first (running, approved not started, awaiting approval, planned), then newest finished\n${lines.join('\n')}`
   }
   const parts = []
   if (typeof value.run === 'string') parts.push(`run ${value.run}`)
@@ -1004,41 +1023,6 @@ function indexRows(text) {
   return rows.filter((row) => row.id !== '').slice(0, 40)
 }
 
-const EXPERIMENT_SETTINGS_PATH = path.join('.research', 'experiment-settings.json')
-
-export function readExperimentSettings(root) {
-  try {
-    const parsed = JSON.parse(readTextFile(path.join(root, EXPERIMENT_SETTINGS_PATH)) || '{}')
-    return { approval: parsed.approval === 'auto' ? 'auto' : 'required' }
-  } catch {
-    return { approval: 'required' }
-  }
-}
-
-export function writeExperimentSettings(root, settings) {
-  const dir = path.join(root, '.research')
-  fs.mkdirSync(dir, { recursive: true })
-  const file = path.join(dir, 'experiment-settings.json')
-  const temp = `${file}.tmp-${process.pid}`
-  const approval = settings.approval === 'auto' ? 'auto' : 'required'
-  fs.writeFileSync(temp, `${JSON.stringify({ approval }, null, 2)}\n`, 'utf8')
-  fs.renameSync(temp, file)
-  return { approval }
-}
-
-export const EXPERIMENT_STATES = Object.freeze([
-  'planned',
-  'awaiting_approval',
-  'approved',
-  'running',
-  'completed',
-  'stopped',
-  'failed',
-  'rejected'
-])
-
-const TERMINAL_RUN_STATES = new Set(['completed', 'stopped', 'failed', 'rejected'])
-
 function validRunId(value) {
   const id = String(value ?? '')
   return /^[A-Za-z0-9._-]+$/.test(id) && id !== '.' && id !== '..' ? id : ''
@@ -1058,21 +1042,6 @@ function parseRunInstant(value, label) {
   if (Number.isNaN(at)) return { error: `${label} must be an ISO 8601 timestamp, got "${value}"` }
   if (at > Date.now() + 60 * 1000) return { error: `${label} is in the future` }
   return { at }
-}
-
-export function deriveRunState(parsed, settings) {
-  const raw = typeof parsed?.state === 'string' ? parsed.state.toLowerCase() : ''
-  if (EXPERIMENT_STATES.includes(raw)) return raw
-  const status = String(parsed?.status ?? '').toLowerCase()
-  const approval = typeof parsed?.approval === 'object' && parsed.approval !== null ? parsed.approval.state : ''
-  if (/fail|error|crash|异常/.test(status)) return 'failed'
-  if (/stop|kill|abort|halt|终止|停止/.test(status)) return 'stopped'
-  if (/done|complete|finish|success|完成/.test(status)) return 'completed'
-  if (/run|active|in_progress|进行中|运行/.test(status)) return 'running'
-  if (approval === 'rejected') return 'rejected'
-  if (typeof parsed?.finishedAt === 'string' && !Number.isNaN(Date.parse(parsed.finishedAt))) return 'completed'
-  if (approval === 'approved' || approval === 'auto') return 'approved'
-  return settings?.approval === 'auto' ? 'planned' : 'awaiting_approval'
 }
 
 function writeRunManifest(root, id, manifest) {
@@ -1554,6 +1523,7 @@ export function buildPanelState(root, options = {}) {
       // real start time is recorded.
       const startedMs = typeof parsed.startedAt === 'string' ? Date.parse(parsed.startedAt) : NaN
       const finishedMs = typeof parsed.finishedAt === 'string' ? Date.parse(parsed.finishedAt) : NaN
+      const createdMs = typeof parsed.createdAt === 'string' ? Date.parse(parsed.createdAt) : NaN
       const status = typeof parsed.status === 'string' ? parsed.status : ''
       const state = deriveRunState(parsed, settings)
       const running = state === 'running'
@@ -1576,6 +1546,7 @@ export function buildPanelState(root, options = {}) {
         evidence: text(parsed.evidence, 300),
         seeds: typeof parsed.seeds === 'string' ? parsed.seeds : '',
         budget: typeof parsed.budget === 'string' ? parsed.budget : '',
+        createdAt: Number.isNaN(createdMs) ? '' : new Date(createdMs).toISOString(),
         startedAt: Number.isNaN(startedMs) ? '' : new Date(startedMs).toISOString(),
         finishedAt: Number.isNaN(finishedMs) ? '' : new Date(finishedMs).toISOString(),
         elapsedMs: Number.isNaN(startedMs) || Number.isNaN(measured) ? 0 : Math.max(0, measured - startedMs),
@@ -1584,7 +1555,7 @@ export function buildPanelState(root, options = {}) {
       })
     }
   } catch {}
-  runs.sort((a, b) => String(b.startedAt || '').localeCompare(String(a.startedAt || '')))
+  const selectedRuns = selectRuns(runs)
   return {
     root,
     team,
@@ -1594,7 +1565,8 @@ export function buildPanelState(root, options = {}) {
     cards,
     itemsTotal: items.length,
     finishedItems: finished.length,
-    runs: runs.slice(0, 40),
+    runs: selectedRuns.runs,
+    ...selectedRuns.meta,
     experimentSettings: settings,
     decisionMode: readWorklogSettings(root).blockedMode,
     designs: designs.slice(0, 12),
@@ -1936,17 +1908,31 @@ export function renderState(value) {
     return [{ type: 'text', text: value.error }]
   }
   const runs = Array.isArray(value?.runs) ? value.runs : []
-  const finished = runs.filter((run) => ['completed', 'stopped', 'failed'].includes(run?.state)).slice(0, 3)
+  const open = runs.filter((run) => isOpenRunState(run?.state))
+  const finished = runs.filter((run) => ['completed', 'stopped', 'failed', 'rejected'].includes(run?.state))
+  const total = Number.isInteger(value?.runsTotal) ? value.runsTotal : runs.length
+  const finishedTotal = Number.isInteger(value?.finishedRunsTotal) ? value.finishedRunsTotal : finished.length
+  const count = (state) => open.filter((run) => run?.state === state).length
   const lines = [renderWorklog(value.worklog)[0]?.text ?? '']
-  lines.push('', `Runs: ${runs.length}${finished.length > 0 ? ` (${finished.length} finished)` : ''}, designs: ${(value.designs ?? []).length}, architecture cards: ${(value.architectures ?? []).length}`)
+  const openSummary = open.length === 0
+    ? '0 open'
+    : `${open.length} open (${count('running')} running, ${count('approved')} approved not started, ${count('awaiting_approval')} awaiting approval, ${count('planned')} planned)`
+  lines.push('', `Runs: ${total} total — ${openSummary}, ${finishedTotal} finished, designs: ${(value.designs ?? []).length}, architecture cards: ${(value.architectures ?? []).length}`)
   const progress = Array.isArray(value?.progress) ? value.progress : []
   if (progress.length > 0) {
     lines.push('', 'Progress (newest last):')
     for (const line of progress.slice(-10)) lines.push(line)
   }
+  if (open.length > 0) {
+    lines.push('', 'Open experiments (visible queue; running first, then approved not started, awaiting approval, planned):')
+    for (const run of open) {
+      const approval = typeof run.approval === 'string' && run.approval !== '' ? ` · approval ${run.approval}` : ''
+      lines.push(`- ${run.name} · ${run.state}${approval}`)
+    }
+  }
   if (finished.length > 0) {
     lines.push('Finished experiments (newest first):')
-    for (const run of finished) {
+    for (const run of finished.slice(0, 3)) {
       const detail = typeof run.evidence === 'string' && run.evidence !== ''
         ? run.evidence
         : typeof run.reason === 'string' ? run.reason : ''
@@ -1985,6 +1971,20 @@ function rosterRow(ctx, id, name, role, items, routeRole = '') {
   }
 }
 
+/**
+ * Name the panel shows for a roster row. Resetting or re-creating a teammate
+ * gives it a host-unique alias such as `runner-2`; that alias is only how the
+ * child is addressed, not a second role. Plain role names and legacy or custom
+ * names stay as recorded.
+ */
+function rosterDisplayName(record, name) {
+  const raw = typeof name === 'string' ? name : ''
+  const alias = /^([a-z]+)-([0-9]+)$/.exec(raw)
+  if (alias === null || ROLE_NAMES.includes(alias[1]) === false) return raw
+  const recorded = typeof record?.role === 'string' ? record.role : ''
+  return recorded === '' || recorded === alias[1] ? alias[1] : raw
+}
+
 
 
 /** Read the teammates this preset recorded under a project. */
@@ -2015,7 +2015,8 @@ export function readTeamMembers(root) {
           role: typeof row.role === 'string' ? row.role : '',
           ...(row.archived === true ? { archived: true } : {}),
           ...(typeof row.archivedAt === 'string' && row.archivedAt !== '' ? { archivedAt: row.archivedAt } : {}),
-          ...(typeof row.reason === 'string' && row.reason !== '' ? { reason: row.reason } : {})
+          ...(typeof row.reason === 'string' && row.reason !== '' ? { reason: row.reason } : {}),
+          ...(typeof row.trigger === 'string' && row.trigger !== '' ? { trigger: row.trigger } : {})
         })
       } catch {}
     }
@@ -2153,7 +2154,7 @@ export async function teamRoster(ctx, sessionId, items, projectRoot) {
       if (usable === false) continue
       const record = tracked.get(entry.id)
       const routeRole = typeof record?.role === 'string' ? record.role : ''
-      const row = rosterRow(ctx, entry.id, name, 'teammate', items, routeRole)
+      const row = rosterRow(ctx, entry.id, rosterDisplayName(record, name), 'teammate', items, routeRole)
       row.description = historical !== undefined && historical.description !== ''
         ? historical.description
         : typeof entry.label === 'string' ? entry.label : ''
@@ -2779,7 +2780,7 @@ export function apply(ctx) {
   const disposeExperiment = ctx.tools.register({
     name: 'research_experiment',
     description:
-      'Record and drive one experiment through its lifecycle instead of hand-editing runs/<run>/manifest.json. ops: list, get, register, start, finish. register writes the manifest with the decision rule, seeds and budget, and puts the run in awaiting_approval (or approved when the project mode is auto). start refuses until the user approved the run, then records state running and startedAt; pass startedAt when the launch happened outside this tool, so the record carries the real time. finish closes the run as completed, stopped or failed with a reason and evidence, from a running run or from one whose launch was never recorded; pass startedAt and finishedAt to reconcile a run that started and ended outside the tool. completed needs a known start time, and stopped covers a queued run that never launched. A run moves planned -> awaiting_approval -> approved -> running -> completed, stopped or failed, and rejected when the user declines it in the panel; approve or decline it there, or the project mode auto approves on register. The sidebar reads the same file and shows the state, elapsed time, seeds and budget, newest first; a run with no recorded start shows no duration.',
+      'Record and drive one experiment through its lifecycle instead of hand-editing runs/<run>/manifest.json. ops: list, get, register, start, finish. register writes the manifest with the decision rule, seeds and budget, and puts the run in awaiting_approval (or approved when the project mode is auto). start refuses until the user approved the run, then records state running and startedAt; pass startedAt when the launch happened outside this tool, so the record carries the real time. finish closes the run as completed, stopped or failed with a reason and evidence, from a running run or from one whose launch was never recorded; pass startedAt and finishedAt to reconcile a run that started and ended outside the tool. completed needs a known start time, and stopped covers a queued run that never launched. A run moves planned -> awaiting_approval -> approved -> running -> completed, stopped or failed, and rejected when the user declines it in the panel; approve or decline it there, or the project mode auto approves on register. op=list returns every unfinished run first — running, approved not started (the visible launch queue), awaiting approval, planned — then the newest finished runs; only finished history is capped, and the payload reports runsTotal, openRunsTotal, finishedRunsTotal and finishedRunsShown. The sidebar reads the same records and shows the state, elapsed time, seeds and budget; a run with no recorded start shows no duration.',
     parameters: {
       type: 'object',
       properties: {
@@ -2812,7 +2813,16 @@ export function apply(ctx) {
       const workspace = await ctx.workspaceRegistry.resolveByPath(cwd).catch(() => undefined)
       const root = workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0 ? workspace.path : cwd
       const op = typeof args.op === 'string' ? args.op : ''
-      if (op === 'list') return { runs: buildPanelState(root).runs }
+      if (op === 'list') {
+        const panel = buildPanelState(root)
+        return {
+          runs: panel.runs,
+          runsTotal: panel.runsTotal,
+          openRunsTotal: panel.openRunsTotal,
+          finishedRunsTotal: panel.finishedRunsTotal,
+          finishedRunsShown: panel.finishedRunsShown
+        }
+      }
       if (op === 'get') {
         const id = String(args.run ?? '')
         const manifest = readRunManifest(root, id)
@@ -2829,7 +2839,7 @@ export function apply(ctx) {
   const disposeWorklog = ctx.tools.register({
     name: 'research_worklog',
     description:
-      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json, one items/<id>.json per item, and PROGRESS.md, an append-only English progress log); this is the only copy, there is no generated markdown mirror, so edit nothing by hand. ops: init (create the store; a legacy worklog/ at the root is reported, and research_migrate imports it), list, get (one item with its history), note (append one progress line: pass note, plus optional id and by; never rewrite earlier lines), progress (read the newest lines, default 20), update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar; architectures: an array of architecture-card ids shown under 关联 on the expanded item, and clicking one opens that card), claim (take an item as owner and set in_progress; only the owner named on the item may claim it, and the Lead can claim only owner=lead items; claiming a step also starts its still-todo parent; adding an open step to an item in in_review returns that item to in_progress), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next; objective is the one-line title at the top of the Research panel). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. A done or canceled item refuses new open steps, so a review always covers its steps. Every kind=internal item must pass parent with the id of an existing kind=gated top-level item; a gated item cannot take a parent, and the hierarchy is at most one level. An existing internal item with no valid gated parent is refused until updated with one or converted to gated; the panel shows that step inside the item. The project decision mode (op=decision-mode) either leaves blockers to the user (human) or sends every new blocker to the advisor (advisor): in advisor mode a move into blocked is refused, so message the advisor with the question and its options, record the answer with research_decision, and set the agreed next step instead.',
+      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json, one items/<id>.json per item, and PROGRESS.md, an append-only English progress log); this is the only copy, there is no generated markdown mirror, so edit nothing by hand. ops: init (create the store; a legacy worklog/ at the root is reported, and research_migrate imports it), list, get (one item with its history), note (append one progress line: pass note, plus optional id and by; never rewrite earlier lines), progress (read the newest lines, default 20), update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar; architectures: an array of architecture-card ids shown under 关联 on the expanded item, and clicking one opens that card), claim (take an item as owner and set in_progress; only the owner named on the item may claim it, and the Lead can claim only owner=lead items; claiming a step also starts its still-todo parent; adding an open step to an item in in_review returns that item to in_progress), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next; objective is the one-line title at the top of the Research panel). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. A done or canceled item refuses new open steps, so a review always covers its steps. Every kind=internal item must pass parent with the id of an existing kind=gated top-level item; a gated item cannot take a parent, and the hierarchy is at most one level. An existing internal item with no valid gated parent is refused until updated with one or converted to gated; the panel shows that step inside the item. Project decision mode (op=decision-mode): human routes unresolved decisions to the user. Advisor: ' + ADVISOR_GUIDANCE,
     parameters: {
       type: 'object',
       properties: {
@@ -2848,7 +2858,7 @@ export function apply(ctx) {
           type: 'string',
           enum: ['human', 'advisor'],
           description:
-            'For op=decision-mode: human leaves new blockers to the user; advisor sends every new blocker to the advisor, so a move into blocked is refused.'
+            `For op=decision-mode: human permits blocked with a reason. Advisor: ${ADVISOR_GUIDANCE}`
         },
         reason: { type: 'string', description: 'op=update: why a canceled item was closed; optional.' },
         summary: { type: 'string' },
@@ -2907,7 +2917,7 @@ export function apply(ctx) {
         if (args.blockedMode === 'human' || args.blockedMode === 'advisor') {
           const next = writeWorklogSettings(root, { blockedMode: args.blockedMode })
           return next.blockedMode === 'advisor'
-            ? { mode: 'advisor', message: 'Blockers now go to the advisor: message the advisor with the question and its options, record the answer with research_decision, then record the agreed next step and leave the item in todo for its owner (or cancel it).' }
+            ? { mode: 'advisor', message: ADVISOR_GUIDANCE }
             : { mode: 'human', message: "Blockers are the user's call: set the item to blocked and write what it is waiting for." }
         }
         return { mode: readWorklogSettings(root).blockedMode }
@@ -2967,7 +2977,7 @@ export function apply(ctx) {
   const disposeState = ctx.tools.register({
     name: 'research_state',
     description:
-      'Read the whole team state in one call: the worklog plan, work items with owners and status, the newest progress lines, decisions, design documents, experiments and architecture cards. Use it instead of parsing the worklog by hand; it returns the same records the Research sidebar reads, plus the design documents the sidebar does not render.',
+      'Read the whole team state in one call: the worklog plan, work items with owners and status, the newest progress lines, decisions, design documents, experiments and architecture cards. Use it instead of parsing the worklog by hand; it returns the same records the Research sidebar reads, plus the design documents the sidebar does not render. Runs list every unfinished run first — running, approved not started (the visible launch queue), awaiting approval, planned — then the newest finished runs; only finished history is capped, and runsTotal, openRunsTotal, finishedRunsTotal and finishedRunsShown report the totals.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     output: { schema: {}, render(_args, value) { return renderState(value) } },
     async execute(_args, exec) {
@@ -2980,6 +2990,10 @@ export function apply(ctx) {
       return {
         worklog: worklogSummary(root),
         runs: panel.runs,
+        runsTotal: panel.runsTotal,
+        openRunsTotal: panel.openRunsTotal,
+        finishedRunsTotal: panel.finishedRunsTotal,
+        finishedRunsShown: panel.finishedRunsShown,
         designs: panel.designs,
         architectures: panel.architectures,
         decisions: listDecisions(root, 5),

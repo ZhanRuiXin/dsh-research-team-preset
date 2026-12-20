@@ -25,6 +25,7 @@ import path from 'node:path'
 export const ITEM_STATUSES = Object.freeze(['todo', 'in_progress', 'in_review', 'blocked', 'done', 'canceled'])
 export const ITEM_KINDS = Object.freeze(['gated', 'internal'])
 export const DECISION_MODES = Object.freeze(['human', 'advisor'])
+export const ADVISOR_GUIDANCE = 'No new blocked status. For research choices, members send options and evidence to the Lead. The Lead consults the advisor, records the decision with research_decision, then uses research_worklog op=update to write the agreed next step and return actionable work to todo or cancel obsolete work. Keep user-only approvals with the user.'
 
 function worklogSettingsPath(root) {
   return path.join(root, '.research', 'worklog', 'settings.json')
@@ -381,8 +382,7 @@ export function upsertItem(root, input = {}) {
   const enteringBlocked = status === 'blocked' && (previous === undefined || previous.status !== 'blocked')
   if (enteringBlocked && readWorklogSettings(root).blockedMode === 'advisor') {
     return {
-      error:
-        'blocked decisions go to the advisor in this project: give the Lead the question with its options and the evidence that separates them (if you are the Lead, consult the advisor yourself), record the answer with research_decision, then record the agreed next step and leave the item in todo for its owner to claim (or cancel it) instead of blocked'
+      error: `Research-only blocked decisions go to the advisor via the Lead. ${ADVISOR_GUIDANCE}`
     }
   }
   const history = previous !== undefined && Array.isArray(previous.history) ? [...previous.history] : []

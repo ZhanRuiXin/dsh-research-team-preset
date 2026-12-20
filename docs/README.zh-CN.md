@@ -130,9 +130,9 @@ Lead: summarize -> a gated item goes to user acceptance (done, set by the user);
 | `reviewer` | 独立核验文献笔记、代码、结果和论文主张/引用；给出带阻断性证据的 PASS/FAIL |
 | `writer` | LaTeX 论文草稿：正文、章节、表格、图注、引用和图表代码；不运行实验，也不修改代码/模型 |
 
-Lead 负责目标澄清、任务拆解、工作日志管理、分派、整合、总结、最终产物组装和交付。每份角色说明都会点名该角色使用的工具，并标明哪些是只读的；researcher 的说明还把检索共享文库、登记阅读清单和采集证据设为默认动作，这些作为工作的一部分自然发生，而不必等 Lead 逐条交代。成员可以为一个限定范围的子任务使用一层 subagent，但不能创建 teammate。Lead 控制自己的工具调用量，能用一句面向用户的进展回复说清的事不再多跑一次常规调用，深入的工作交给负责它的成员。分工是默认设置：开工前先把每条工作流映射到对应角色，自己只保留整合与用户通道；一旦发现自己在做某个专项步骤，就交还给它的主人。只有「小且单一工作流」的任务是例外，工作量大的一律交给对应角色。Lead 不替成员认领工作项，成员失活时用 `research_team_member op=reset` 把该工作项重新分派给同角色的新成员，并在第一次进展里说明分工，让用户能在算力花出去之前改向。
+Lead 负责目标澄清、任务拆解、工作日志管理、分派、整合、总结、最终产物组装和交付。每份角色说明都会点名该角色使用的工具，并标明哪些是只读的；researcher 的说明还把检索共享文库、登记阅读清单和采集证据设为默认动作，这些作为工作的一部分自然发生，而不必等 Lead 逐条交代。成员可以为一个限定范围的子任务使用一层 subagent，但不能创建 teammate。Lead 控制自己的工具调用量，能用一句面向用户的进展回复说清的事不再多跑一次常规调用，深入的工作交给负责它的成员。分工是默认设置：开工前先把每条工作流映射到对应角色，自己只保留整合与用户通道；一旦发现自己在做某个专项步骤，就交还给它的主人。只有「小且单一工作流」的任务是例外，工作量大的一律交给对应角色。Lead 不替成员认领工作项，而是用 `research_team_member op=reset` 把新阶段——或失活成员的工作项——连同自包含的工作日志交接给同角色的新成员，并在第一次进展里说明分工，让用户能在算力花出去之前改向。
 
-**更换成员。** DSH 无法删除 teammate：teammate 是 Lead 的持久子会话，宿主会在该 Lead 会话的 subagent 目录中永久保留它的名字，宿主也没有任何工具或 API 能删除该目录行或释放名字。预设通过仅 Lead 可调用的 `research_team_member` 提供 DSH 支持的生命周期：`op=list` 列出在用与已归档成员；`op=archive` 中断成员、写入持久工作区归档使其不再执行回合，并从面板隐藏（`list_agents` 仍会把它显示为 inactive，名字继续保留）；`op=restore` 取消归档并带回原会话；`op=reset` 用来重置上下文：先以同角色在下一个空闲别名（`builder-2`、`builder-3`……）启动新成员，使用空上下文、注入角色 brief 并应用角色路由，再归档旧子会话；按返回的别名寻址，工作日志 owner 仍写角色名。替换先启动、旧成员后归档，因此启动失败时团队不变；若随后归档失败，结果带 warning，可再次归档。只是暂停运行中的成员而不让它退役时，用 `interrupt_agent`。
+**更换成员。** DSH 无法删除 teammate：teammate 是 Lead 的持久子会话，宿主会在该 Lead 会话的 subagent 目录中永久保留它的名字，宿主也没有任何工具或 API 能删除该目录行或释放名字。预设通过仅 Lead 可调用的 `research_team_member` 提供 DSH 支持的生命周期。每个角色最多只能有一个在用成员：Lead 为某个角色创建的第一个 teammate 获得别名 `builder-1`，之后创建的依次获得 `builder-2`、`builder-3`……；Lead 传入的是角色而不是自定义名称，并按返回的别名寻址该成员，工作日志的 owner 仍写角色名。`op=list` 列出在用与已归档成员。`op=archive` 中断成员、写入持久工作区归档使其不再执行回合，并从面板隐藏；`list_agents` 仍会把它显示为 inactive，名字继续保留。`op=restore` 取消归档并带回它先前的对话，但同角色另有在用成员时会拒绝。`op=reset` 用一个同角色的新成员替换旧成员：新成员在下一个别名下以空上下文启动，注入角色 brief 并应用角色路由，随后归档旧子会话。它适用于两种情况：成员已经失去其角色所需的上下文，或者一个阶段已经结束，而下一项任务与旧会话没有共同的事实基础（不继承旧假设的新设计、新的实验线、新的交付物或评审对象）。在阶段边界重置前，先确认工作日志里的工作项带有后继者所需的状态、证据和下一步；传入 `item` 并带上工作日志 id，使首个任务由该工作项生成；传入 `trigger`（`phase-boundary`、`context-pressure`、`session-recovery` 或 `other`）让归档行记录原因；任何额外约束放在 `prompt` 里（未提供 `item` 时必填）。按返回的别名寻址替换成员，其工作日志的 owner 仍写角色名。成员仍持有未落盘状态、未提交改动或尚未结束的运行时就不要再重置，也不要为了仍在进行的修订或复审循环、或只剩一两轮的收尾而重置；仅缓存失效不构成理由。替换成员先启动、旧成员后归档，因此启动失败时团队不变；若随后归档本身失败，结果带 warning，旧成员可以再次归档。只是暂停运行中的成员而不让它退役时，用 `interrupt_agent`。
 
 ![Lead 统筹团队工作](images/lead-flow-zh.png)
 
@@ -196,10 +196,10 @@ builder 实现该设计，runner 执行该设计，reviewer 在提案关卡检�
 
 面板作为独立模块放在 `panel/` 下，与设置页分开，因此可以单独启用或停用；它在每个会话的右侧栏中作为标签页出现。
 
-团队区列出正在运行的团队的每一位在用成员，Lead 排在最前：名称、角色、模型，以及该成员是在运行、空闲、启动中还是失败，再加上它负责的工作项。它从 Lead 的 subagent 树读取实时团队，因此这是运行状态视图而不是日志；当较早的会话在 subagent 还没有名字时就创建了队友，面板会从会话的 `team/member` 记录里恢复它们的名字，而不是显示会话 id。它列出本 preset 自己的队友：标准角色名、`spawn_teammate_with_model` 启动时记录的成员，以及旧版花名册成员。已归档成员在这一区隐藏，`research_team_member op=list` 仍会连同原因一起报告它们。其他插件在同一个 Lead 下创建的 subagent 不会显示。
+团队区列出正在运行的团队的每一位在用成员，Lead 排在最前：名称、角色、模型，以及该成员是在运行、空闲、启动中还是失败，再加上它负责的工作项。它从 Lead 的 subagent 树读取实时团队，因此这是运行状态视图而不是日志；当较早的会话在 subagent 还没有名字时就创建了队友，面板会从会话的 `team/member` 记录里恢复它们的名字，而不是显示会话 id。它列出本 preset 自己的队友：标准角色名、`spawn_teammate_with_model` 启动时记录的成员，以及旧版花名册成员。已归档成员在这一区隐藏，`research_team_member op=list` 仍会连同原因和已记录的触发类型一起报告它们。其他插件在同一个 Lead 下创建的 subagent 不会显示。
 
 描述方法的卡片由 designer 维护，描述实现的卡片由 builder 维护，分成哪些组由项目自己定义；advisor 在评审设计或实现决定前先读这些卡片，reviewer 在结果关卡核对它们。按住鼠标中键拖动可平移画布，从工具栏缩放，并在节点上拖出选框来选中它们以写批注。
-实验区按时间从晚到早列出每次运行，并显示每次已进行或已用的时间。每次运行都遵循一个明确的生命周期（planned、awaiting approval、approved、running、completed、stopped、failed 或 rejected），由 agent 用 `research_experiment` 工具推进：register 写入决策规则、种子与预算；start 在用户批准或项目模式为自动之前拒绝启动；finish 记录 completed、stopped 或 failed 并附原因。区块标题带一个审批开关（需要审批 / 自动），等待批准的运行显示批准与拒绝按钮，按钮写入它的 manifest；条目变多后列表在自己的框内滚动。
+实验区先列出所有未完成的运行——运行中、已批准待启动（显示在启动队列中）、等待批准和计划中——再列出最近已结束的历史（收在「已完成」开关后，最多显示最近 40 条并标出总数），并显示每次已进行或已用的时间。每次运行都遵循一个明确的生命周期（planned、awaiting approval、approved、running、completed、stopped、failed 或 rejected），由 agent 用 `research_experiment` 工具推进：register 写入决策规则、种子与预算；start 在用户批准或项目模式为自动之前拒绝启动；finish 记录 completed、stopped 或 failed 并附原因。区块标题带一个审批开关（需要审批 / 自动），等待批准的运行显示批准与拒绝按钮，按钮写入它的 manifest；条目变多后列表在自己的框内滚动。
 
 ## 工作日志与协作
 
@@ -259,7 +259,7 @@ Plugins → dsh-research-team-preset → research-team-settings → Configure
 
 空的 model 表示「继承 Lead 的路由」；空的 effort 表示「使用模型默认值」。省略 `model` 时，`spawn_teammate_with_model` 会读取选中配置中该角色的默认值；显式传入的 `model` 会覆盖它。角色没有配置路由时，该队友继承 Lead 路由。
 
-路由在 spawn 时解析，先直接读 `$DSH_HOME/research-team-settings.json`，读不到才退回进程内的存储，因此即使会话是在「插件」页首次保存之前打开的，也能解析到已配置的路由。团队只限八个标准角色，队友名字就是角色名，`spawn_teammate_with_model` 会拒绝其他名字，路由也只由角色决定。活动配置里该角色没有路由时，该队友继承 Lead 路由，工具结果会带一条 `diagnostics` 说明原因。Lead 可以调用 `research_team_routes` 读取当前配置表，不必猜 provider 和 model 名称。由 `research_team_member op=reset` 启动的替换成员使用该角色的同一路由；它的别名（`builder-2`）只是为了满足宿主“名字永久保留”的规则而生成。
+路由在 spawn 时解析，先直接读 `$DSH_HOME/research-team-settings.json`，读不到才退回进程内的存储，因此即使会话是在「插件」页首次保存之前打开的，也能解析到已配置的路由。团队只限八个标准角色：`spawn_teammate_with_model` 接受一个角色（或与该角色相同的名字），拒绝其他名字，路由只由角色决定。它自行给每个成员分配别名（`builder-1`、`builder-2`……），并拒绝同角色的第二个在用成员。活动配置里该角色没有路由时，该队友继承 Lead 路由，工具结果会带一条 `diagnostics` 说明原因。Lead 可以调用 `research_team_routes` 读取当前配置表，不必猜 provider 和 model 名称。由 `research_team_member op=reset` 启动的替换成员使用该角色的同一路由；它的别名是自动生成的，使每个新的子会话都满足宿主“名字永久保留”的规则。
 
 建议的能力层级，仅作为起点而非规则：
 

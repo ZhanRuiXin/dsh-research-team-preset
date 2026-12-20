@@ -212,6 +212,76 @@ test('buildPanelState only lists directories that carry a run manifest', () => {
   assert.equal(state.runs[0].name, 'exp-ok')
 })
 
+test('unfinished and approved-not-started runs survive a long finished history', () => {
+  const root = makeRoot()
+  const runs = path.join(root, 'runs')
+  const writeRun = (name, manifest) => {
+    fs.mkdirSync(path.join(runs, name), { recursive: true })
+    fs.writeFileSync(path.join(runs, name, 'manifest.json'), JSON.stringify(manifest))
+  }
+  // 385 finished runs, like a long project history, plus 12 unfinished runs:
+  // 8 approved and never started, 2 awaiting approval, 1 planned, 1 running.
+  for (let index = 0; index < 385; index += 1) {
+    const at = new Date(Date.parse('2026-10-01T00:00:00.000Z') + index * 60 * 1000).toISOString()
+    writeRun(`hist-${String(index).padStart(3, '0')}`, {
+      state: 'completed',
+      startedAt: at,
+      finishedAt: new Date(Date.parse(at) + 30 * 1000).toISOString()
+    })
+  }
+  for (let index = 1; index <= 8; index += 1) {
+    writeRun(`queue-${index}`, {
+      state: 'approved',
+      status: 'approved',
+      createdAt: new Date(Date.parse('2026-12-20T06:00:00.000Z') + index * 1000).toISOString(),
+      approval: { state: 'approved', by: 'user' }
+    })
+  }
+  writeRun('await-2', {
+    state: 'awaiting_approval',
+    status: 'awaiting_approval',
+    createdAt: '2026-12-20T06:00:20.000Z',
+    approval: { state: 'pending' }
+  })
+  writeRun('await-1', {
+    state: 'awaiting_approval',
+    status: 'awaiting_approval',
+    createdAt: '2026-12-20T06:00:15.000Z',
+    approval: { state: 'pending' }
+  })
+  writeRun('plan-1', {
+    state: 'planned',
+    status: 'planned',
+    createdAt: '2026-12-20T06:00:30.000Z'
+  })
+  writeRun('gpu-running', {
+    state: 'running',
+    status: 'running',
+    createdAt: '2026-12-20T05:50:00.000Z',
+    startedAt: '2026-12-20T05:56:22.605Z'
+  })
+
+  const state = buildPanelState(root)
+  assert.equal(state.runsTotal, 397)
+  assert.equal(state.openRunsTotal, 12)
+  assert.equal(state.finishedRunsTotal, 385)
+  assert.equal(state.finishedRunsShown, 40)
+  assert.equal(state.runs.length, 52, 'every unfinished run plus only the capped finished history')
+  assert.equal(state.runs[0].name, 'gpu-running')
+  assert.deepEqual(
+    state.runs.slice(1, 9).map((run) => run.name),
+    ['queue-1', 'queue-2', 'queue-3', 'queue-4', 'queue-5', 'queue-6', 'queue-7', 'queue-8'],
+    'approved-not-started runs stay visible, oldest registration first'
+  )
+  assert.ok(state.runs.every((run) => run.name !== 'hist-000'), 'oldest finished history is the only part cut')
+  assert.equal(state.runs[12].name, 'hist-384', 'finished history stays newest first')
+  assert.equal(state.runs.at(-1).name, 'hist-345')
+  const queued = state.runs.find((run) => run.name === 'queue-8')
+  assert.equal(queued.state, 'approved')
+  assert.equal(queued.startedAt, '', 'an approved run is not stamped as started')
+  assert.equal(state.runs.find((run) => run.name === 'queue-1').createdAt, '2026-12-20T06:00:01.000Z')
+})
+
 test('experiment settings and run approval persist to disk', () => {
   const root = makeRoot()
   fs.mkdirSync(path.join(root, 'runs', 'exp-1'), { recursive: true })

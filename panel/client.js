@@ -117,8 +117,9 @@ window.__ModuleLoader__.load({
         '隐藏已完成': '隐藏已完成',
     '收起': '收起',
     '展开': '展开',
-      '暂无进行中的实验': '暂无进行中的实验',
+      '暂无进行中或待启动的实验': '暂无进行中或待启动的实验',
         '已完成 {count}': '已完成 {count}',
+        '仅显示最近 {shown} 条已完成，共 {total} 条': '仅显示最近 {shown} 条已完成，共 {total} 条',
         '暂无工作项': '暂无工作项',
         ' · 下一步 {next}': ' · 下一步 {next}',
         ' · 附件 {count}': ' · 附件 {count}',
@@ -275,8 +276,9 @@ window.__ModuleLoader__.load({
         '隐藏已完成': 'Hide completed',
     '收起': 'Collapse',
     '展开': 'Expand',
-      '暂无进行中的实验': 'No runs in progress',
+      '暂无进行中或待启动的实验': 'No active or queued runs',
         '已完成 {count}': 'Completed: {count}',
+        '仅显示最近 {shown} 条已完成，共 {total} 条': 'Showing the latest {shown} completed runs of {total}',
         '暂无工作项': 'No work items yet',
         ' · 下一步 {next}': ' · Next: {next}',
         ' · 附件 {count}': ' · Attachments: {count}',
@@ -1420,6 +1422,7 @@ function statusLabel(status) {
       const runs = (state && state.runs) || []
       const runState = (entry) => (entry.state === undefined ? entry.status : entry.state)
       const finishedRuns = runs.filter((entry) => /^(completed|stopped|failed|rejected)$/.test(runState(entry)))
+      const finishedRunsTotal = Number.isInteger(state?.finishedRunsTotal) ? state.finishedRunsTotal : finishedRuns.length
       const visibleRuns = showFinishedRuns ? runs : runs.filter((entry) => /^(completed|stopped|failed|rejected)$/.test(runState(entry)) === false)
       const team = (state && state.team) || []
       const experimentSettings = (state && state.experimentSettings) || { approval: 'required' }
@@ -2150,19 +2153,20 @@ function statusLabel(status) {
         collapsed: folded.runs === true,
         onToggle: () => toggleSection('runs'),
         action: h('div', { key: 'acts', style: { display: 'flex', alignItems: 'center', gap: '6px' } }, [
-          finishedRuns.length === 0 ? null : h('button', {
+          finishedRunsTotal === 0 ? null : h('button', {
             key: 'finished',
             type: 'button',
             className: 'rtp-toggle',
             onClick: () => setShowFinishedRuns(!showFinishedRuns)
-          }, showFinishedRuns ? t('隐藏已完成') : tf('已完成 {count}', { count: finishedRuns.length })),
+          }, showFinishedRuns ? t('隐藏已完成') : tf('已完成 {count}', { count: finishedRunsTotal })),
           approvalSelect
         ])
       }, runs.length === 0
         ? h('div', { key: 'empty', className: 'rtp-empty' }, t('暂无实验记录'))
         : visibleRuns.length === 0
-        ? h('div', { key: 'empty', className: 'rtp-empty' }, t('暂无进行中的实验'))
-        : h('div', { key: 'list', className: 'rtp-exp' }, visibleRuns.map((entry) => {
+        ? h('div', { key: 'empty', className: 'rtp-empty' }, t('暂无进行中或待启动的实验'))
+        : h('div', { key: 'list', className: 'rtp-exp' }, [
+            ...visibleRuns.map((entry) => {
             const state = entry.state === undefined ? entry.status : entry.state
             const pending = state === 'awaiting_approval'
             const elapsed = entry.startedAt ? formatElapsed(entry.elapsedMs) : ''
@@ -2218,7 +2222,11 @@ function statusLabel(status) {
                 atButton('ref', referenceOfRun(entry))
               ])
             ])
-          })))
+          }),
+            showFinishedRuns && finishedRuns.length < finishedRunsTotal
+              ? h('div', { key: 'runs-truncated', className: 'rtp-empty' }, tf('仅显示最近 {shown} 条已完成，共 {total} 条', { shown: finishedRuns.length, total: finishedRunsTotal }))
+              : null
+          ]))
 
       const literatureSection = h(Section, {
         key: 'literature',

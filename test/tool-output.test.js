@@ -100,7 +100,7 @@ test('worklog results survive the host JSON rule, including internal steps', () 
   }
 })
 
-test('research_state renders a step parent and finished experiments', () => {
+test('research_state renders a step parent, the visible queue and finished experiments', () => {
   const text = renderState({
     worklog: {
       plan: { objective: 'Objective' },
@@ -109,15 +109,20 @@ test('research_state renders a step parent and finished experiments', () => {
     },
     runs: [
       { name: 'run-a', state: 'completed', evidence: 'validation Dice 0.91' },
-      { name: 'run-b', state: 'running', evidence: 'still going' }
+      { name: 'run-b', state: 'running', evidence: 'still going' },
+      { name: 'run-c', state: 'approved' }
     ],
+    runsTotal: 3,
+    openRunsTotal: 2,
+    finishedRunsTotal: 1,
+    finishedRunsShown: 1,
     designs: [],
     architectures: []
   })[0].text
   assert.match(text, /s-step · in_progress · builder · Step one \(step of t-parent\)/)
-  assert.match(text, /Runs: 2 \(1 finished\)/)
+  assert.match(text, /Runs: 3 total — 2 open \(1 running, 1 approved not started, 0 awaiting approval, 0 planned\), 1 finished/)
+  assert.match(text, /Open experiments \(visible queue; running first, then approved not started, awaiting approval, planned\):\n- run-b · running\n- run-c · approved/)
   assert.match(text, /Finished experiments \(newest first\):\n- run-a · completed · validation Dice 0.91/)
-  assert.doesNotMatch(text, /run-b/)
 })
 
 test('panel, architecture, experiment and literature payloads survive the host JSON rule', () => {

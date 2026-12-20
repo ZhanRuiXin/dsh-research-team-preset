@@ -90,6 +90,79 @@ test('research_experiment executes and renders blocks', async () => {
   assert.match(blocks[0].text, /research_experiment/)
 })
 
+test('research_experiment list and research_state show the approved queue ahead of finished history', async (t) => {
+  const fs = await import('node:fs')
+  const os = await import('node:os')
+  const path = await import('node:path')
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-queue-'))
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
+  const runs = path.join(cwd, 'runs')
+  const writeRun = (name, manifest) => {
+    fs.mkdirSync(path.join(runs, name), { recursive: true })
+    fs.writeFileSync(path.join(runs, name, 'manifest.json'), JSON.stringify(manifest))
+  }
+  for (let index = 0; index < 45; index += 1) {
+    const at = new Date(Date.parse('2026-10-01T00:00:00.000Z') + index * 60 * 1000).toISOString()
+    writeRun(`hist-${String(index).padStart(3, '0')}`, { state: 'completed', startedAt: at, finishedAt: at })
+  }
+  for (let index = 1; index <= 8; index += 1) {
+    writeRun(`queue-${index}`, {
+      state: 'approved',
+      status: 'approved',
+      createdAt: new Date(Date.parse('2026-12-20T06:00:00.000Z') + index * 1000).toISOString(),
+      approval: { state: 'approved', by: 'user' }
+    })
+  }
+  const tools = []
+  apply(fakeContext(tools))
+  const experiment = tools.find((entry) => entry.name === 'research_experiment')
+  const listed = await experiment.execute({ op: 'list' }, { agent: { session: { header: { cwd } } } })
+  assert.equal(listed.runsTotal, 53)
+  assert.equal(listed.openRunsTotal, 8)
+  assert.equal(listed.finishedRunsTotal, 45)
+  assert.equal(listed.finishedRunsShown, 40)
+  assert.equal(listed.runs.length, 48)
+  assert.equal(listed.runs[0].name, 'queue-1')
+  assert.ok(listed.runs.some((run) => run.name === 'queue-8'))
+  assert.equal(listed.runs.some((run) => run.name === 'hist-000'), false)
+  const listText = experiment.output.render({}, listed)[0].text
+  assert.match(listText, /53 run\(s\).*8 open \(0 running, 8 approved not started, 0 awaiting approval, 0 planned\).*45 finished.*40 newest finished shown/)
+  assert.match(listText, /- queue-8: approved/)
+
+  const stateTool = tools.find((entry) => entry.name === 'research_state')
+  const state = await stateTool.execute({}, { agent: { session: { header: { cwd } } } })
+  assert.equal(state.runsTotal, 53)
+  assert.equal(state.openRunsTotal, 8)
+  assert.equal(state.finishedRunsTotal, 45)
+  assert.equal(state.finishedRunsShown, 40)
+  assert.ok(state.runs.some((run) => run.name === 'queue-8'))
+  const stateText = stateTool.output.render({}, state)[0].text
+  assert.match(stateText, /Runs: 53 total — 8 open \(0 running, 8 approved not started, 0 awaiting approval, 0 planned\), 45 finished/)
+  assert.match(stateText, /Open experiments .*:\n- queue-1 · approved/)
+  assert.match(stateText, /- queue-2 · approved/)
+  assert.match(stateText, /- queue-8 · approved/)
+})
+
+test('decision mode explains the same authority boundary in the tool and its reply', async (t) => {
+  const fs = await import('node:fs')
+  const os = await import('node:os')
+  const path = await import('node:path')
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-mode-'))
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
+  const tools = []
+  apply(fakeContext(tools))
+  const tool = tools.find(entry => entry.name === 'research_worklog')
+  const result = await tool.execute({ op: 'decision-mode', blockedMode: 'advisor' }, { agent: { session: { header: { cwd } } } })
+  assert.equal(result.mode, 'advisor')
+  for (const text of [tool.description, tool.parameters.properties.blockedMode.description, result.message]) {
+    assert.match(text, /user-only approvals/)
+    assert.doesNotMatch(text, /every new blocker/)
+    assert.match(text, /members send options and evidence to the Lead/)
+    assert.match(text, /records the decision with research_decision.*research_worklog op=update/s)
+    assert.doesNotMatch(text, /next step with research_decision/)
+  }
+})
+
 test('research_worklog note, progress and get render blocks', async () => {
   const fs = await import('node:fs')
   const os = await import('node:os')

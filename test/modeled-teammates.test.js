@@ -23,6 +23,7 @@ const { matchRoleName, modelForRole } = await import('../plugin/settings-store.j
 const { readRouteTable, settingsPath, SETTINGS_FILE_NAME } = await import('../plugin/settings-file.js')
 const { apply } = await import('../plugin/modeled-teammates.js')
 const { readTeamMembers, teamRoster } = await import('../plugin/index.js')
+const { upsertItem } = await import('../plugin/worklog.js')
 
 const ROUTES = {
   advisor: { provider: 'openai-codex', model: 'gpt-6-astra', reasoningEffort: 'high' },
@@ -270,8 +271,8 @@ test('a modeled spawn resolves the file route and injects agentOptions', async (
   assert.equal(result.member.model, 'gpt-6-astra')
   assert.equal(activations.length, 1)
   assert.deepEqual(activations[0].agentOptions, ROUTES.advisor)
-  assert.equal(activations[0].name, 'advisor')
-  assert.equal(result.member.name, 'advisor')
+  assert.equal(activations[0].name, 'advisor-1')
+  assert.equal(result.member.name, 'advisor-1')
   assert.equal('agentPreset' in activations[0], false)
   assert.equal(activations[0].prompt.length, 1)
   assert.equal(activations[0].prompt[0].type, 'text')
@@ -383,7 +384,7 @@ test('an unconfigured role inherits but says so in diagnostics', async () => {
   assert.equal(activations[0].agentOptions, undefined)
 })
 
-test('a role without a name uses the role as the name', async () => {
+test('a role without a name allocates the first alias for that role', async () => {
   writeSettingsFile(v2File())
   const { tools, activations } = fakeContext()
   const result = await tools.spawn_teammate_with_model.execute(
@@ -391,8 +392,8 @@ test('a role without a name uses the role as the name', async () => {
     { agent }
   )
   assert.equal(result.role, 'runner')
-  assert.equal(activations[0].name, 'runner')
-  assert.equal(result.member.name, 'runner')
+  assert.equal(activations[0].name, 'runner-1')
+  assert.equal(result.member.name, 'runner-1')
   assert.equal(activations[0].prompt[0].text, 'Run it.')
 })
 
@@ -575,7 +576,7 @@ test('archive stops a teammate, hides it from the panel and keeps its name reser
   env.children.push({ id: 'child-1', path: 'builder', label: 'implementation', mode: 'continuable' })
 
   const result = await env.tools.research_team_member.execute(
-    { op: 'archive', member: 'builder', reason: 'hand the role to a fresh member' },
+    { op: 'archive', member: 'builder', reason: 'hand the role to a fresh member', trigger: 'other' },
     { agent: env.lead }
   )
   assert.equal(result.op, 'archive')
@@ -587,6 +588,8 @@ test('archive stops a teammate, hides it from the panel and keeps its name reser
   const tracked = readTeamMembers(root).get('child-1')
   assert.equal(tracked.archived, true)
   assert.equal(tracked.reason, 'hand the role to a fresh member')
+  assert.equal(tracked.trigger, 'other')
+  assert.equal(result.trigger, 'other')
   assert.ok(tracked.archivedAt)
 
   const roster = await teamRoster(env.ctx, 'lead-agent', [], root)
@@ -597,10 +600,22 @@ test('archive stops a teammate, hides it from the panel and keeps its name reser
   assert.equal(listed.archived.length, 1)
   assert.equal(listed.archived[0].name, 'builder')
   assert.match(listed.archived[0].reason, /fresh member/)
+  assert.equal(listed.archived[0].trigger, 'other')
 
   const rendered = env.tools.research_team_member.output.render({}, result)
   assert.match(rendered[0].text, /Archived teammate "builder"/)
   assert.match(rendered[0].text, /cannot be used again/)
+  const listRendered = env.tools.research_team_member.output.render({}, listed)
+  assert.match(listRendered[0].text, /archived \[other\] · hand the role to a fresh member/)
+
+  // Archiving an already archived member without new details keeps the row it
+  // was archived with: the ledger is last-row-wins, so a bare "already" row
+  // must not erase its reason or trigger.
+  const again = await env.tools.research_team_member.execute({ op: 'archive', member: 'builder', reason: '' }, { agent: env.lead })
+  assert.deepEqual(again.archive, { applied: false, already: true })
+  const kept = readTeamMembers(root).get('child-1')
+  assert.equal(kept.reason, 'hand the role to a fresh member')
+  assert.equal(kept.trigger, 'other')
 })
 
 test('restore revives an archived teammate with its earlier conversation', async () => {
@@ -656,7 +671,8 @@ test('reset archives the old member and starts a fresh same-role alias with an e
   assert.equal(tracked.get('child-2').role, 'builder')
 
   const roster = await teamRoster(env.ctx, 'lead-agent', [], root)
-  assert.deepEqual(roster.map((row) => row.name), ['lead', 'builder-2'])
+  assert.deepEqual(roster.map((row) => row.name), ['lead', 'builder'])
+  assert.equal(roster[1].id, 'child-2')
 
   // A second reset of the alias moves to builder-3; the reserved old names are
   // still taken in the host catalog, so they are never offered again.
@@ -666,6 +682,42 @@ test('reset archives the old member and starts a fresh same-role alias with an e
   )
   assert.equal(second.started.name, 'builder-3')
   assert.deepEqual(env.archivedIds, ['child-1', 'child-2'])
+  const afterSecond = await teamRoster(env.ctx, 'lead-agent', [], root)
+  assert.deepEqual(afterSecond.map((row) => row.name), ['lead', 'builder'])
+})
+
+test('a teammate re-created under a reserved alias is shown by its role', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  writeMember(root, { id: 'child-1', name: 'runner', role: 'runner' })
+  const env = lifecycleContext(root)
+  env.children.push({ id: 'child-1', path: 'runner', label: 'old runner', mode: 'continuable' })
+
+  await env.tools.research_team_member.execute(
+    { op: 'archive', member: 'runner' },
+    { agent: env.lead }
+  )
+
+  // The host still reserves the archived child's name, so the re-created
+  // teammate receives runner-2 from the catalog.
+  env.ctx.subagents.startActivation = async (spec) => {
+    env.children.push({ id: 'child-2', path: 'runner-2', label: spec.label, mode: 'continuable' })
+    return { childId: 'child-2', name: 'runner-2' }
+  }
+  const created = await env.tools.spawn_teammate_with_model.execute(
+    { role: 'runner', description: 'fresh runner', prompt: 'Run the next experiment.' },
+    { agent: env.lead }
+  )
+  assert.equal(created.member.name, 'runner-2')
+  assert.equal(created.role, 'runner')
+
+  const roster = await teamRoster(env.ctx, 'lead-agent', [], root)
+  assert.deepEqual(roster.map((row) => row.name), ['lead', 'runner'])
+  assert.equal(roster[1].id, 'child-2')
+
+  const listed = await env.tools.research_team_member.execute({ op: 'list' }, { agent: env.lead })
+  assert.deepEqual(listed.active.map((row) => row.name), ['runner-2'])
+  assert.equal(listed.archived.length, 1)
 })
 
 test('a failed replacement leaves the old member in place', async () => {
@@ -719,4 +771,239 @@ test('an unrelated subagent under the Lead is not a team member', async () => {
     /not a Research Team member/
   )
   assert.deepEqual(env.archivedIds, [])
+})
+
+test('the first teammate of a role takes alias -1 and the role admits one active member', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  const env = lifecycleContext(root)
+  const first = await env.tools.spawn_teammate_with_model.execute(
+    { role: 'builder', description: 'First implementation', prompt: 'Build it.' },
+    { agent: env.lead }
+  )
+  assert.equal(first.member.name, 'builder-1')
+  assert.equal(first.role, 'builder')
+  assert.equal(env.activations[0].name, 'builder-1')
+  const listed = await env.tools.research_team_member.execute({ op: 'list' }, { agent: env.lead })
+  assert.deepEqual(listed.active.map((row) => [row.name, row.role]), [['builder-1', 'builder']])
+
+  await assert.rejects(
+    env.tools.spawn_teammate_with_model.execute(
+      { role: 'builder', description: 'Another implementation', prompt: 'Build more.' },
+      { agent: env.lead }
+    ),
+    /role "builder" already has an active member "builder-1"/
+  )
+  assert.equal(env.activations.length, 1)
+
+  await env.tools.research_team_member.execute({ op: 'archive', member: 'builder-1' }, { agent: env.lead })
+  const second = await env.tools.spawn_teammate_with_model.execute(
+    { role: 'builder', description: 'Next implementation', prompt: 'Build the next slice.' },
+    { agent: env.lead }
+  )
+  assert.equal(second.member.name, 'builder-2')
+  assert.equal(env.activations[1].name, 'builder-2')
+})
+
+test('reset hands over a worklog item as the first task and records its trigger', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  upsertItem(root, {
+    id: 't-train',
+    title: 'Train the next baseline',
+    owner: 'builder',
+    status: 'in_progress',
+    next: 'Implement the loader and start the smoke test',
+    summary: 'The loader is half written',
+    evidence: ['log.txt: 12/12 unit tests pass'],
+    deliverables: [{ label: 'config', path: 'configs/base.yaml' }, { label: 'notes', url: 'https://example.test/notes' }],
+    checklist: [{ text: 'write loader', done: true, note: 'committed' }, { text: 'run smoke', done: false }]
+  })
+  writeMember(root, { id: 'child-1', name: 'builder', role: 'builder' })
+  const env = lifecycleContext(root)
+  env.children.push({ id: 'child-1', path: 'builder', label: 'old implementation', mode: 'continuable' })
+
+  const first = await env.tools.research_team_member.execute(
+    { op: 'reset', member: 'builder', item: 't-train', trigger: 'phase-boundary', reason: 'next training phase' },
+    { agent: env.lead }
+  )
+  assert.equal(first.started.name, 'builder-2')
+  assert.equal(first.trigger, 'phase-boundary')
+  assert.deepEqual(first.item, { id: 't-train', title: 'Train the next baseline' })
+  const text = env.activations[0].prompt[0].text
+  assert.match(text, /^Take over work item t-train: Train the next baseline/)
+  assert.match(text, /status in_progress, kind gated, owner builder/)
+  assert.match(text, /Next: Implement the loader and start the smoke test/)
+  assert.match(text, /Summary: The loader is half written/)
+  assert.match(text, /log\.txt: 12\/12 unit tests pass/)
+  assert.match(text, /config: configs\/base\.yaml/)
+  assert.match(text, /notes: https:\/\/example\.test\/notes/)
+  assert.match(text, /\[x\] write loader \(committed\)/)
+  assert.match(text, /\[ \] run smoke/)
+  assert.doesNotMatch(text, /Lead's instruction:/)
+
+  const tracked = readTeamMembers(root).get('child-1')
+  assert.equal(tracked.archived, true)
+  assert.equal(tracked.trigger, 'phase-boundary')
+  assert.equal(tracked.reason, 'next training phase')
+  const listed = await env.tools.research_team_member.execute({ op: 'list' }, { agent: env.lead })
+  assert.equal(listed.archived[0].trigger, 'phase-boundary')
+  const rendered = env.tools.research_team_member.output.render({}, listed)
+  assert.match(rendered[0].text, /archived \[phase-boundary\] · next training phase/)
+
+  const second = await env.tools.research_team_member.execute(
+    { op: 'reset', member: 'builder-2', item: 't-train', trigger: 'context-pressure', prompt: 'Keep the batch size at 8.' },
+    { agent: env.lead }
+  )
+  assert.equal(second.started.name, 'builder-3')
+  assert.equal(second.trigger, 'context-pressure')
+  const appended = env.activations[1].prompt[0].text
+  assert.match(appended, /^Take over work item t-train/)
+  assert.match(appended, /Lead's instruction: Keep the batch size at 8\./)
+})
+
+test('a reset item must exist and belong to the role, and a refusal leaves the team unchanged', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  upsertItem(root, { id: 't-run', title: 'Run the sweep', owner: 'runner', status: 'todo', next: 'launch it' })
+  writeMember(root, { id: 'child-1', name: 'builder', role: 'builder' })
+  const env = lifecycleContext(root)
+  env.children.push({ id: 'child-1', path: 'builder', label: 'implementation', mode: 'continuable' })
+  const call = (args) => env.tools.research_team_member.execute(
+    { op: 'reset', member: 'builder', ...args },
+    { agent: env.lead }
+  )
+  await assert.rejects(call({ item: 't-missing', prompt: 'Build it.' }), /no work item "t-missing" exists/)
+  await assert.rejects(call({ item: 't-run', prompt: 'Build it.' }), /owned by "runner", not "builder"/)
+  await assert.rejects(call({}), /requires the first task prompt for the replacement, or an item to brief it from/)
+  await assert.rejects(call({ prompt: 'Build it.', trigger: 'bored' }), /trigger must be one of/)
+  assert.deepEqual(env.activations, [])
+  assert.deepEqual(env.interrupts, [])
+  assert.deepEqual(env.archivedIds, [])
+  assert.equal(readTeamMembers(root).get('child-1').archived, undefined)
+})
+
+test('restore is refused while the role already has an active replacement', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  writeMember(root, { id: 'child-1', name: 'builder', role: 'builder' })
+  const env = lifecycleContext(root)
+  env.children.push({ id: 'child-1', path: 'builder', label: 'old implementation', mode: 'continuable' })
+  const reset = await env.tools.research_team_member.execute(
+    { op: 'reset', member: 'builder', description: 'replacement', prompt: 'Build the next slice.' },
+    { agent: env.lead }
+  )
+  assert.equal(reset.started.name, 'builder-2')
+
+  await assert.rejects(
+    env.tools.research_team_member.execute({ op: 'restore', member: 'child-1' }, { agent: env.lead }),
+    /cannot restore "builder": "builder-2" is already an active member of role "builder"/
+  )
+  assert.deepEqual(env.archivedIds, ['child-1'])
+  let listed = await env.tools.research_team_member.execute({ op: 'list' }, { agent: env.lead })
+  assert.deepEqual(listed.active.map((row) => row.name), ['builder-2'])
+  assert.equal(listed.archived[0].archived, true)
+
+  await env.tools.research_team_member.execute({ op: 'archive', member: 'builder-2' }, { agent: env.lead })
+  const restored = await env.tools.research_team_member.execute({ op: 'restore', member: 'child-1' }, { agent: env.lead })
+  assert.equal(restored.op, 'restore')
+  assert.equal(restored.member.name, 'builder')
+  listed = await env.tools.research_team_member.execute({ op: 'list' }, { agent: env.lead })
+  assert.deepEqual(listed.active.map((row) => row.name), ['builder'])
+  assert.deepEqual(listed.archived.map((row) => row.name), ['builder-2'])
+})
+
+test('reset refuses an archived member and never leaves two active members of a role', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  writeMember(root, { id: 'child-1', name: 'builder-1', role: 'builder' })
+  const env = lifecycleContext(root)
+  env.children.push({ id: 'child-1', path: 'builder-1', label: 'old implementation', mode: 'continuable' })
+  await env.tools.research_team_member.execute({ op: 'archive', member: 'builder-1' }, { agent: env.lead })
+
+  await assert.rejects(
+    env.tools.research_team_member.execute({ op: 'reset', member: 'builder-1', prompt: 'Build it.' }, { agent: env.lead }),
+    /"builder-1" is already archived; use spawn_teammate_with_model to create the next builder member instead/
+  )
+  assert.equal(env.activations.length, 0)
+  assert.deepEqual(env.archivedIds, ['child-1'])
+
+  // A legacy roster can carry two active rows of one role. Resetting either
+  // one must not add a third; the Lead archives the extra one first.
+  const otherRoot = memberRoot()
+  writeMember(otherRoot, { id: 'child-1', name: 'builder', role: 'builder' })
+  writeMember(otherRoot, { id: 'child-2', name: 'builder-2', role: 'builder' })
+  const dup = lifecycleContext(otherRoot)
+  dup.children.push({ id: 'child-1', path: 'builder', label: 'legacy', mode: 'continuable' })
+  dup.children.push({ id: 'child-2', path: 'builder-2', label: 'current', mode: 'continuable' })
+  await assert.rejects(
+    dup.tools.research_team_member.execute({ op: 'reset', member: 'builder', prompt: 'Build it.' }, { agent: dup.lead }),
+    /cannot reset "builder": "builder-2" is already an active member of role "builder"/
+  )
+  assert.equal(dup.activations.length, 0)
+  assert.deepEqual(dup.archivedIds, [])
+})
+
+test('a spawn counts every direct child name in the Lead catalog, not only team records', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  const env = lifecycleContext(root)
+  env.children.push({ id: 'child-8', path: 'builder-1', label: 'direct child outside the team ledger', mode: 'continuable' })
+  const result = await env.tools.spawn_teammate_with_model.execute(
+    { role: 'builder', description: 'First team builder', prompt: 'Build it.' },
+    { agent: env.lead }
+  )
+  assert.equal(result.member.name, 'builder-2')
+  assert.equal(env.activations[0].name, 'builder-2')
+})
+
+test('a failed catalog read stops a spawn rather than guessing an alias', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  const env = lifecycleContext(root)
+  await env.tools.spawn_teammate_with_model.execute(
+    { role: 'builder', description: 'First implementation', prompt: 'Build it.' },
+    { agent: env.lead }
+  )
+  env.ctx.subagents.listDescendants = async () => { throw new Error('catalog read timed out') }
+  await assert.rejects(
+    env.tools.spawn_teammate_with_model.execute(
+      { role: 'runner', description: 'Runner', prompt: 'Run it.' },
+      { agent: env.lead }
+    ),
+    /catalog read timed out/
+  )
+  assert.equal(env.activations.length, 1)
+  assert.equal(readTeamMembers(root).size, 1)
+})
+
+test('a bare-named member known only from an old session team log still resets to the next alias', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  const env = lifecycleContext(root)
+  env.lead.id = 'lead-old-session'
+  env.children.push({ id: 'child-1', path: 'builder', label: 'old implementation', mode: 'continuable' })
+  const originalGet = env.ctx.get
+  env.ctx.get = (name, strict) => name === 'sessionQuery'
+    ? {
+        async observeSession() {
+          return {
+            events: [{
+              type: 'team/member',
+              data: { version: 2, member: { id: 'child-1', name: 'builder', description: 'old implementation', phase: 'active' } }
+            }]
+          }
+        }
+      }
+    : originalGet(name, strict)
+
+  const result = await env.tools.research_team_member.execute(
+    { op: 'reset', member: 'builder', description: 'fresh implementation', prompt: 'Build the next slice.' },
+    { agent: env.lead }
+  )
+  assert.equal(result.started.name, 'builder-2')
+  assert.equal(env.activations[0].name, 'builder-2')
+  const tracked = readTeamMembers(root)
+  assert.equal(tracked.get('child-1').archived, true)
+  assert.equal(tracked.get('child-2').name, 'builder-2')
 })

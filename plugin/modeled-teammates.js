@@ -32,6 +32,7 @@ import { rememberRole } from './role-context.js'
 const TEAMMATE_ROLES = ROLES.filter((role) => role !== 'lead')
 import { ensureTeamMode, legacyTeamMembers, readTeamMembers } from './index.js'
 import { readRouteTable } from './settings-file.js'
+import { readItem } from './worklog.js'
 
 export const name = 'research-modeled-teammates'
 
@@ -129,19 +130,103 @@ function hostArchived(ctx, sessionId) {
 }
 
 /**
- * The name a replacement takes. DSH reserves a child name for the life of its
- * creator's session and records no removal, so the old name cannot be reused
- * even after the member is archived. The role stays the member's role; the
- * alias only makes the new child addressable.
+ * The alias a new teammate of `role` takes. DSH reserves a child name for the
+ * life of its creator's session and records no removal, so a name cannot be
+ * reused even after the member is archived. The first active round of a role
+ * is `<role>-1`, the next `<role>-2`, and so on. A legacy member created under
+ * the bare role name counts as round 1, so its replacement is `<role>-2`.
+ * `used` holds every name the host already reserves in the Lead's catalog.
  */
-function replacementName(role, used) {
-  const taken = used instanceof Set ? used : new Set()
+function nextRoleAlias(role, used) {
   const base = String(role).slice(0, 28)
-  for (let n = 2; n < 100; n += 1) {
+  const taken = used instanceof Set ? used : new Set()
+  let round = 0
+  for (const name of taken) {
+    if (typeof name !== 'string') continue
+    if (name === role) {
+      round = Math.max(round, 1)
+      continue
+    }
+    if (name.startsWith(`${role}-`) === false) continue
+    const digits = name.slice(role.length + 1)
+    if (/^[0-9]+$/.test(digits) === false) continue
+    round = Math.max(round, Number(digits))
+  }
+  for (let n = round + 1; n < 1000; n += 1) {
     const candidate = `${base}-${n}`
     if (taken.has(candidate) === false) return candidate
   }
-  throw new Error(`no free replacement name remains for role "${role}"`)
+  throw new Error(`no free teammate alias remains for role "${role}"`)
+}
+
+/** Names a Lead already holds in its subagent catalog or in the team ledger. */
+function usedAliases(entries, records) {
+  const used = new Set()
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    if (entry === null || typeof entry !== 'object') continue
+    if (typeof entry.path === 'string' && entry.path !== '' && entry.path.includes('/') === false) used.add(entry.path)
+  }
+  if (records !== undefined && records !== null) {
+    const values = records instanceof Map ? records.values() : Array.isArray(records) ? records : []
+    for (const record of values) {
+      if (record !== null && typeof record === 'object' && typeof record.name === 'string' && record.name !== '') used.add(record.name)
+    }
+  }
+  return used
+}
+
+const RESET_TRIGGERS = Object.freeze(['phase-boundary', 'context-pressure', 'session-recovery', 'other'])
+
+/** One-line classification recorded with an archive or reset, when supplied. */
+function resetTriggerOf(value) {
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'string' || RESET_TRIGGERS.includes(value) === false) {
+    throw new Error(`trigger must be one of ${RESET_TRIGGERS.join(', ')}`)
+  }
+  return value
+}
+
+/**
+ * The first task handed to a replacement started from a worklog item. The
+ * item record, not the old conversation, is the handoff: title, next step,
+ * evidence and deliverables travel in the prompt. `instruction` is the
+ * Lead's own constraints and may be empty.
+ */
+function handoffPrompt(item, role, instruction) {
+  const lines = [`Take over work item ${item.id}: ${item.title}`]
+  const facts = [`status ${item.status}`, `kind ${item.kind}`]
+  if (item.owner !== '') facts.push(`owner ${item.owner}`)
+  lines.push(`- ${facts.join(', ')}`)
+  if (item.next !== '') lines.push(`- Next: ${item.next}`)
+  if (item.summary !== '') lines.push(`- Summary: ${item.summary}`)
+  if (item.blocked !== '') lines.push(`- Blocked: ${item.blocked}`)
+  if (item.base !== '' || item.head !== '') lines.push(`- Range: ${item.base || '?'}..${item.head || '?'}`)
+  const evidence = item.evidence.slice(0, 12)
+  if (evidence.length > 0) {
+    lines.push('- Evidence:')
+    for (const entry of evidence) lines.push(`  - ${entry}`)
+    if (item.evidence.length > evidence.length) lines.push(`  - +${item.evidence.length - evidence.length} more in the worklog`)
+  }
+  const deliverables = item.deliverables.slice(0, 12)
+  if (deliverables.length > 0) {
+    lines.push('- Deliverables:')
+    for (const entry of deliverables) {
+      const target = entry.path !== '' ? entry.path : entry.url
+      lines.push(`  - ${entry.label !== '' ? `${entry.label}: ` : ''}${target}`)
+    }
+  }
+  const checklist = item.checklist.slice(0, 12)
+  if (checklist.length > 0) {
+    lines.push('- Checklist:')
+    for (const entry of checklist) lines.push(`  - [${entry.done ? 'x' : ' '}] ${entry.text}${entry.note !== '' ? ` (${entry.note})` : ''}`)
+  }
+  lines.push('')
+  lines.push(`A fresh member of role "${role}" takes over this item with no earlier conversation. Read the item and the files it names in the project worklog, claim it with your role if it is still todo, then continue from its next step.`)
+  if (instruction !== '') {
+    lines.push('')
+    lines.push(`Lead's instruction: ${instruction}`)
+  }
+  return lines.join('\n')
 }
 
 
@@ -587,9 +672,22 @@ function appendArchiveRecord(member, archived, extra, warnings) {
   if (wrote === false) warnings.push('the project ledger could not be updated; the panel may still list this member')
 }
 
-async function archiveMember(ctx, agent, member, reason, warnings) {
+async function archiveMember(ctx, agent, member, reason, warnings, extra) {
+  const detail = {
+    ...(reason === undefined || (typeof reason === 'string' && reason.trim() === '') ? {} : { reason }),
+    ...(extra ?? {})
+  }
   if (member.archived === true) {
-    appendArchiveRecord(member, true, { already: true, ...(reason === undefined ? {} : { reason }) }, warnings)
+    // Last row wins when the roster is read, so an already-archived member
+    // keeps the reason and trigger it was archived with unless this call
+    // supplies a new one.
+    const prior = member.record === null || typeof member.record !== 'object' ? {} : member.record
+    const carried = {
+      ...(typeof prior.reason === 'string' && prior.reason !== '' ? { reason: prior.reason } : {}),
+      ...(typeof prior.trigger === 'string' && prior.trigger !== '' ? { trigger: prior.trigger } : {}),
+      ...detail
+    }
+    appendArchiveRecord(member, true, { already: true, ...carried }, warnings)
     return { applied: false, already: true }
   }
   const registry = ctx.workspaceRegistry
@@ -598,7 +696,7 @@ async function archiveMember(ctx, agent, member, reason, warnings) {
   }
   interruptTarget(ctx, agent, member.id, warnings)
   await registry.archiveSession(member.id, { stopActivity: true })
-  appendArchiveRecord(member, true, reason === undefined ? {} : { reason }, warnings)
+  appendArchiveRecord(member, true, detail, warnings)
   member.archived = true
   member.status = 'archived'
   return { applied: true, already: false }
@@ -658,7 +756,8 @@ async function listTeamMembers(ctx, agent, signal) {
       status,
       archived: isArchived,
       ...(record?.archivedAt === undefined ? {} : { archivedAt: record.archivedAt }),
-      ...(record?.reason === undefined ? {} : { reason: record.reason })
+      ...(record?.reason === undefined ? {} : { reason: record.reason }),
+      ...(record?.trigger === undefined ? {} : { trigger: record.trigger })
     }
     if (isArchived) archived.push(row)
     else active.push(row)
@@ -673,7 +772,8 @@ async function listTeamMembers(ctx, agent, signal) {
       status: 'archived',
       archived: true,
       ...(record.archivedAt === undefined ? {} : { archivedAt: record.archivedAt }),
-      ...(record.reason === undefined ? {} : { reason: record.reason })
+      ...(record.reason === undefined ? {} : { reason: record.reason }),
+      ...(record.trigger === undefined ? {} : { trigger: record.trigger })
     })
   }
   return { op: 'list', lead: { id: rootAgent.id, name: 'lead' }, active, archived }
@@ -690,8 +790,9 @@ function renderMember(value) {
     lines.push(`Team members (${active.length} active, ${archived.length} archived)`)
     for (const row of active) lines.push(`- ${row.name} · ${row.role || 'member'} · ${row.status}`)
     for (const row of archived) {
+      const trigger = row.trigger === undefined ? '' : ` [${row.trigger}]`
       const detail = row.reason === undefined ? '' : ` · ${row.reason}`
-      lines.push(`- ${row.name} · ${row.role || 'member'} · archived${detail}`)
+      lines.push(`- ${row.name} · ${row.role || 'member'} · archived${trigger}${detail}`)
     }
     if (active.length === 0 && archived.length === 0) lines.push('- no teammates')
     return [{ type: 'text', text: lines.join('\n') }]
@@ -901,11 +1002,11 @@ export function apply(ctx, config = {}) {
   const disposeTool = ctx.tools.register({
     name: 'spawn_teammate_with_model',
     description:
-      'Create one durable teammate on the route configured for its role in the Plugins page. The team is limited to the eight standard roles (advisor, researcher, data, designer, builder, runner, reviewer, writer); the teammate name is its role, so a custom name is refused (Omit model to use that configured default; this is not the same as spawn_teammate). Pass model {provider, model, reasoningEffort} to override. If the role has no configured route, the teammate inherits the Lead route and the result says so in diagnostics. The teammate runs the same preset as the Lead, and its role brief is injected into that child session\'s system prompt automatically; the task message carries only the work, not the brief. The advisor spawns read-only; every other role, the reviewer included, inherits the Lead sandbox mode. Pass permission to override. Only the Lead can call this tool.',
+      'Create one durable teammate on the route configured for its role in the Plugins page. The team is limited to the eight standard roles (advisor, researcher, data, designer, builder, runner, reviewer, writer); a custom name is refused. The tool allocates the alias for the role and returns it: the first member of a role is <role>-1, the next <role>-2, and so on; address the member by the returned alias, while the worklog owner stays the role. A role can have only one active member: reuse the active member, or replace it with research_team_member op=reset. Omit model to use the configured default; this is not the same as spawn_teammate. Pass model {provider, model, reasoningEffort} to override. If the role has no configured route, the teammate inherits the Lead route and the result says so in diagnostics. The teammate runs the same preset as the Lead, and its role brief is injected into that child session\'s system prompt automatically; the task message carries only the work, not the brief. The advisor spawns read-only; every other role, the reviewer included, inherits the Lead sandbox mode. Pass permission to override. Only the Lead can call this tool.',
     parameters: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: 'Teammate name; it must be the role it plays, one of advisor, researcher, data, designer, builder, runner, reviewer, writer. Optional when role is given.' },
+        name: { type: 'string', description: 'The role it plays, one of advisor, researcher, data, designer, builder, runner, reviewer, writer. The tool allocates the next free alias for that role (for example builder-1, then builder-2). Optional when role is given.' },
         description: { type: 'string', description: 'Short description of the delegated responsibility.' },
         prompt: { type: 'string', description: 'Complete initial task for the teammate.' },
         context: { type: 'string', enum: ['fresh', 'fork'], description: 'Start mode; defaults to fresh.' },
@@ -928,7 +1029,7 @@ export function apply(ctx, config = {}) {
         role: {
           type: 'string',
           enum: ['advisor', 'researcher', 'data', 'designer', 'builder', 'runner', 'reviewer', 'writer'],
-          description: 'Role this teammate plays, one of the eight standard roles. The child session receives this role\'s brief in its system prompt; the task message carries only the work. Omit it only when name already is the role; any other name is refused.'
+          description: 'Role this teammate plays, one of the eight standard roles. The tool allocates the next free alias for the role and returns it (the first is <role>-1, then <role>-2). The child session receives this role\'s brief in its system prompt; the task message carries only the work. Omit it only when name already is the role; any other name is refused.'
         }
       },
       required: ['description', 'prompt'],
@@ -966,7 +1067,33 @@ export function apply(ctx, config = {}) {
       }
       const slug = teammateSlug(args.name === undefined ? role : args.name)
       if (slug !== role) {
-        throw new Error(`the teammate's name must be the role it plays; use name: "${role}" (or omit name and pass role: "${role}"), not "${args.name}".`)
+        throw new Error(`the teammate's name must be the role it plays; use name: "${role}" (or omit name and pass role: "${role}"), and the tool allocates the next alias (${role}-1, ${role}-2, ...) — not "${args.name}".`)
+      }
+      // Ask the host catalog first: it holds every direct child name, including
+      // a child whose spawn started but whose ledger row was never written. If
+      // the service exists, a failed read fails the spawn instead of falling
+      // back to a ledger view that could allocate a name or role twice.
+      let roster
+      let entries = []
+      const service = ctx.subagents
+      if (service !== undefined && typeof service.rootOf === 'function' && typeof service.listDescendants === 'function') {
+        const rootAgent = service.rootOf(agent) ?? agent
+        const listed = await service.listDescendants(rootAgent.id, exec?.signal)
+        entries = Array.isArray(listed) ? listed : []
+        roster = await listTeamMembers(ctx, agent, exec?.signal)
+      }
+      if (roster !== undefined) {
+        const activePeer = roster.active.find((row) => row.role === role)
+        if (activePeer !== undefined) {
+          throw new Error(`role "${role}" already has an active member "${activePeer.name}"; reuse it, or replace it with research_team_member op=reset when the next work belongs to a new phase`)
+        }
+      }
+      let alias
+      if (roster !== undefined) {
+        alias = nextRoleAlias(role, usedAliases(entries, [...roster.active, ...roster.archived]))
+      } else {
+        const root = await projectRootOf(ctx, agent)
+        alias = nextRoleAlias(role, usedAliases([], root === undefined ? undefined : readTeamMembers(root)))
       }
       // The teammate runs the same preset as the Lead. The prompt row reads
       // this role mapping and injects the brief for the child, so the task
@@ -974,7 +1101,7 @@ export function apply(ctx, config = {}) {
       // skill.
       return spawnTeammate(ctx, agent, {
         role,
-        name: slug,
+        name: alias,
         description: args.description,
         prompt: args.prompt,
         context,
@@ -987,7 +1114,7 @@ export function apply(ctx, config = {}) {
   const disposeMemberTool = ctx.tools.register({
     name: 'research_team_member',
     description:
-      'Inspect, archive, restore or reset one teammate of the Research Team. Only the Lead can call it. DSH cannot delete a teammate: a child name is reserved in the Lead\'s subagent catalog for the life of the session, and no host API removes the catalog row. op=archive stops the member, writes it to the durable session archive, and hides it from the Research panel; the host still lists it in list_agents as inactive, and its name cannot be reused. op=reset archives the old member and starts a fresh teammate of the same role under the next free alias (builder-2, builder-3, ...) with an empty context, the role brief injected and the role route applied; address the replacement by the name the tool returns and keep its worklog owner as the role. op=restore revives an archived member with its earlier conversation, and op=list shows active and archived teammates. Use interrupt_agent to pause a running member without archiving it.',
+      'Inspect, archive, restore or reset one teammate of the Research Team. Only the Lead can call it. DSH cannot delete a teammate: a child name is reserved in the Lead\'s subagent catalog for the life of the session, and no host API removes the catalog row. op=archive stops the member, writes it to the durable session archive, and hides it from the Research panel; the host still lists it in list_agents as inactive, and its name cannot be reused. op=reset replaces an active member: it archives the old member and starts a fresh teammate of the same role under the next free alias (the first creation is <role>-1, the next <role>-2, ...) with an empty context, the role brief injected and the role route applied; address the replacement by the alias the tool returns and keep its worklog owner as the role. An archived member is not reset; spawn the role again for a new member. Reset serves a phase boundary as well as lost context: use it when the next assignment shares no facts with the member\'s session and the worklog can brief a successor, or when the member has lost the context its role needs. Pass item to brief the replacement from a worklog item (its title, next step, evidence, deliverables and checklist travel in the first task); prompt then carries only additional constraints and may be omitted. op=restore revives an archived member with its earlier conversation, and op=list shows active and archived teammates. op=restore refuses while another active member of the same role exists. Use interrupt_agent to pause a running member without archiving it.',
     parameters: {
       type: 'object',
       properties: {
@@ -998,19 +1125,28 @@ export function apply(ctx, config = {}) {
         },
         member: {
           type: 'string',
-          description: 'Teammate name (for example builder or builder-2) or session id. Required for archive, restore and reset.'
+          description: 'Teammate alias (for example builder-1 or builder-2) or session id. Required for archive, restore and reset.'
         },
         reason: {
           type: 'string',
           description: 'Optional one-line reason recorded with an archive or reset, so a later session can see why the member was retired.'
         },
+        trigger: {
+          type: 'string',
+          enum: [...RESET_TRIGGERS],
+          description: 'Optional classification recorded with an archive or reset: phase-boundary (the next assignment shares no facts with the old session and the work can be briefed from the ledger), context-pressure (the session is long or compacted and the role needs a fresh context), session-recovery (the old session is gone), or other.'
+        },
+        item: {
+          type: 'string',
+          description: 'Reset only: worklog item id to hand over. The replacement\'s first task is built from the item record (title, next step, summary, evidence, deliverables, checklist); prompt then carries only the Lead\'s own constraints and may be omitted.'
+        },
         description: {
           type: 'string',
-          description: 'Reset only: short description of the replacement responsibility.'
+          description: 'Reset only: short description of the replacement responsibility. Defaults to the item title when item is given.'
         },
         prompt: {
           type: 'string',
-          description: 'Reset only: complete first task for the new member; the role brief is injected by the preset, so carry only the work.'
+          description: 'Reset only: complete first task for the new member; the role brief is injected by the preset, so carry only the work. When item is given, prompt is optional and carries only the Lead\'s additional constraints.'
         },
         model: {
           type: 'object',
@@ -1055,15 +1191,22 @@ export function apply(ctx, config = {}) {
       const target = await resolveTeamMember(ctx, agent, args.member, signal)
       const warnings = []
       if (op === 'archive') {
-        const status = await archiveMember(ctx, agent, target, args.reason, warnings)
+        const trigger = resetTriggerOf(args.trigger)
+        const status = await archiveMember(ctx, agent, target, args.reason, warnings, trigger === undefined ? {} : { trigger })
         return {
           op: 'archive',
           member: memberSummary(target),
           archive: status,
+          ...(trigger === undefined ? {} : { trigger }),
           ...(warnings.length === 0 ? {} : { warnings })
         }
       }
       if (op === 'restore') {
+        const roster = await listTeamMembers(ctx, agent, signal)
+        const peer = roster.active.find((row) => row.id !== target.id && row.role === target.role)
+        if (peer !== undefined) {
+          throw new Error(`cannot restore "${target.name}": "${peer.name}" is already an active member of role "${target.role}"; one active member per role. Archive "${peer.name}" first, or keep using it`)
+        }
         const status = await restoreMember(ctx, target, warnings)
         return {
           op: 'restore',
@@ -1078,30 +1221,55 @@ export function apply(ctx, config = {}) {
       if (typeof target.role !== 'string' || TEAMMATE_ROLES.includes(target.role) === false) {
         throw new Error(`"${target.name}" has no recorded standard role, so it cannot be replaced; archive it instead`)
       }
-      if (typeof args.description !== 'string' || args.description.trim() === '') {
+      if (target.archived === true) {
+        throw new Error(`"${target.name}" is already archived; use spawn_teammate_with_model to create the next ${target.role} member instead`)
+      }
+      const roster = await listTeamMembers(ctx, agent, signal)
+      const peer = roster.active.find((row) => row.id !== target.id && row.role === target.role)
+      if (peer !== undefined) {
+        throw new Error(`cannot reset "${target.name}": "${peer.name}" is already an active member of role "${target.role}"; one active member per role. Archive "${peer.name}" first`)
+      }
+      const trigger = resetTriggerOf(args.trigger)
+      let item
+      if (args.item !== undefined) {
+        if (typeof args.item !== 'string' || args.item.trim() === '') {
+          throw new Error('item must be a non-empty work item id')
+        }
+        if (typeof target.root !== 'string' || target.root === '') {
+          throw new Error('the project root could not be resolved, so the handoff item cannot be read')
+        }
+        item = readItem(target.root, args.item.trim())
+        if (item === undefined) {
+          throw new Error(`no work item "${args.item}" exists in the project worklog; create it with research_worklog op=update first, or omit item and pass prompt`)
+        }
+        if (item.owner !== '' && item.owner !== target.role) {
+          throw new Error(`work item "${item.id}" is owned by "${item.owner}", not "${target.role}"; reset can only hand over an item of the member's role`)
+        }
+      }
+      const instruction = typeof args.prompt === 'string' ? args.prompt.trim() : ''
+      if (instruction === '' && item === undefined) {
+        throw new Error('reset requires the first task prompt for the replacement, or an item to brief it from')
+      }
+      const description = typeof args.description === 'string' && args.description.trim() !== ''
+        ? args.description
+        : item !== undefined ? `Take over ${item.id}: ${item.title}` : ''
+      if (description.trim() === '') {
         throw new Error('reset requires a short description for the replacement')
       }
-      if (typeof args.prompt !== 'string' || args.prompt.trim() === '') {
-        throw new Error('reset requires the first task prompt for the replacement')
-      }
+      const firstTask = item === undefined ? args.prompt : handoffPrompt(item, target.role, instruction)
       if (target.archived === false && typeof ctx.workspaceRegistry?.archiveSession !== 'function') {
         throw new Error('this DSH build cannot archive the old member, so reset would leave two members of the role; archive it first or use interrupt_agent')
       }
       if (typeof ctx.subagents?.startActivation !== 'function') {
         throw new Error('the subagent service cannot start a replacement')
       }
-      const used = new Set()
-      for (const entry of target.entries) {
-        if (entry === null || typeof entry !== 'object') continue
-        if (typeof entry.path !== 'string' || entry.path === '' || entry.path.includes('/')) continue
-        used.add(entry.path)
-      }
-      const name = replacementName(target.role, used)
+      const used = usedAliases(target.entries, typeof target.root === 'string' ? readTeamMembers(target.root) : undefined)
+      const name = nextRoleAlias(target.role, used)
       const started = await spawnTeammate(ctx, agent, {
         role: target.role,
         name,
-        description: args.description,
-        prompt: args.prompt,
+        description,
+        prompt: firstTask,
         context: 'fresh',
         model: args.model,
         permission: args.permission
@@ -1109,7 +1277,7 @@ export function apply(ctx, config = {}) {
       let archive = { applied: false, already: target.archived === true }
       if (target.archived === false) {
         try {
-          archive = await archiveMember(ctx, agent, target, args.reason, warnings)
+          archive = await archiveMember(ctx, agent, target, args.reason, warnings, trigger === undefined ? {} : { trigger })
         } catch (error) {
           warnings.push(
             `the replacement started but the old member could not be archived (${messageFrom(error)}); retry op=archive for "${target.name}"`
@@ -1131,6 +1299,8 @@ export function apply(ctx, config = {}) {
           status: replacement.status
         },
         archive,
+        ...(trigger === undefined ? {} : { trigger }),
+        ...(item === undefined ? {} : { item: { id: item.id, title: item.title } }),
         ...(started.permission === undefined ? {} : { permission: started.permission }),
         ...(started.requestedModel === undefined ? {} : { requestedModel: started.requestedModel }),
         ...(started.routeSource === undefined ? {} : { routeSource: started.routeSource }),

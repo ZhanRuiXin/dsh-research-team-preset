@@ -528,12 +528,12 @@ test('an approved run that never started can be withdrawn from the queue and kep
   assert.equal(stored.approval.state, 'revoked')
   assert.equal(stored.approval.previousState, 'approved')
   assert.match(startRun(root, { run: 'exp-withdraw' }).error, /already canceled/)
-  assert.equal(cancelRun(root, { run: 'exp-withdraw' }).state, 'canceled')
+  assert.match(cancelRun(root, { run: 'exp-withdraw' }).error, /already canceled/)
   assert.match(finishRun(root, { run: 'exp-withdraw', state: 'stopped' }).error, /already canceled/)
   assert.match(setRunApproval(root, 'exp-withdraw', 'approved').error, /already canceled/)
 })
 
-test('cancelRun moves a run to canceled from any state', () => {
+test('cancelRun closes only unstarted runs; started work must record its real outcome', () => {
   const root = makeRoot()
   registerRun(root, { run: 'exp-pending', decisionRule: 'stop below 0.8' })
   assert.equal(cancelRun(root, { run: 'exp-pending' }).state, 'canceled')
@@ -544,13 +544,23 @@ test('cancelRun moves a run to canceled from any state', () => {
   registerRun(root, { run: 'exp-live', decisionRule: 'stop below 0.8' })
   setRunApproval(root, 'exp-live', 'approved')
   assert.equal(startRun(root, { run: 'exp-live' }).state, 'running')
-  assert.equal(cancelRun(root, { run: 'exp-live' }).state, 'canceled')
-  assert.equal(buildPanelState(root).openRunsTotal, 0)
+  assert.match(cancelRun(root, { run: 'exp-live' }).error, /is running/)
+  assert.equal(buildPanelState(root).openRunsTotal, 1)
+  assert.equal(finishRun(root, { run: 'exp-live', state: 'stopped', reason: 'stopped by the user' }).state, 'stopped')
+  assert.match(buildPanelState(root).runs.find((entry) => entry.name === 'exp-live').reason, /stopped by the user/)
   registerRun(root, { run: 'exp-done', decisionRule: 'stop below 0.8' })
   setRunApproval(root, 'exp-done', 'approved')
   startRun(root, { run: 'exp-done' })
   assert.equal(finishRun(root, { run: 'exp-done', state: 'completed' }).state, 'completed')
-  assert.equal(cancelRun(root, { run: 'exp-done' }).state, 'canceled')
+  assert.match(cancelRun(root, { run: 'exp-done' }).error, /already completed/)
+  const withStart = path.join(root, 'runs', 'exp-started-approved')
+  fs.mkdirSync(withStart, { recursive: true })
+  fs.writeFileSync(path.join(withStart, 'manifest.json'), JSON.stringify({
+    state: 'approved',
+    startedAt: '2026-12-20T01:00:00.000Z',
+    approval: { state: 'approved' }
+  }))
+  assert.match(cancelRun(root, { run: 'exp-started-approved' }).error, /recorded start/)
   assert.match(cancelRun(root, { run: 'missing' }).error, /has no manifest/)
   assert.match(cancelRun(root, { run: '../escape' }).error, /run id must match/)
 })

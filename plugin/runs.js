@@ -19,6 +19,7 @@ export const EXPERIMENT_STATES = Object.freeze([
 ])
 
 export const OPEN_RUN_STATES = Object.freeze(['planned', 'awaiting_approval', 'approved', 'running'])
+export const CANCELABLE_RUN_STATES = Object.freeze(['planned', 'awaiting_approval', 'approved'])
 export const TERMINAL_RUN_STATES = new Set(['completed', 'stopped', 'failed', 'canceled', 'rejected'])
 
 const OPEN_RUN_RANK = Object.freeze({

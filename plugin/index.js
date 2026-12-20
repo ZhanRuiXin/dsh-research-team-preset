@@ -75,6 +75,7 @@ import {
   unmarkLeadRoot
 } from './lead-gate.js'
 import {
+  CANCELABLE_RUN_STATES,
   TERMINAL_RUN_STATES,
   deriveRunState,
   isOpenRunState,
@@ -84,6 +85,7 @@ import {
 } from './runs.js'
 
 export {
+  CANCELABLE_RUN_STATES,
   EXPERIMENT_STATES,
   OPEN_RUN_STATES,
   deriveRunState,
@@ -1232,15 +1234,25 @@ export function finishRun(root, input = {}) {
 }
 
 /**
- * Move a run to the terminal canceled state. The manifest stays on disk as
- * finished history, leaves the open queue, refuses every later launch, and
- * releases its pinned architectures like a rejected approval.
+ * Withdraw a run that has not started (planned, awaiting approval or approved
+ * not started). The manifest stays on disk as finished history, leaves the
+ * open queue, refuses every later launch, and releases its pinned
+ * architectures like a rejected approval. A record with a real start is
+ * closed through finish instead.
  */
 export function cancelRun(root, input = {}) {
   const id = validRunId(input.run)
   if (id === '') return { error: 'run id must match [A-Za-z0-9._-]' }
   const manifest = readRunManifest(root, id)
   if (manifest === undefined) return { error: `run "${id}" has no manifest` }
+  const state = deriveRunState(manifest, readExperimentSettings(root))
+  if (TERMINAL_RUN_STATES.has(state)) return { error: `run "${id}" is already ${state}` }
+  if (!CANCELABLE_RUN_STATES.includes(state)) {
+    return { error: `run "${id}" is running; record its actual outcome with finish instead` }
+  }
+  if (typeof manifest.startedAt === 'string' && !Number.isNaN(Date.parse(manifest.startedAt))) {
+    return { error: `run "${id}" has a recorded start; record its actual outcome instead` }
+  }
   const at = new Date().toISOString()
   const by = typeof input.by === 'string' && input.by.trim() !== '' ? input.by.trim().slice(0, 40) : 'user'
   const previous = typeof manifest.approval === 'object' && manifest.approval !== null ? manifest.approval : {}
@@ -2913,11 +2925,11 @@ export function apply(ctx) {
   const disposeExperiment = ctx.tools.register({
     name: 'research_experiment',
     description:
-      'Manage experiment manifests without hand edits. policy reads user constraints; Lead patches them with the current revision. register records the decision rule, seeds, budget and exclusive resource; only panel approval or auto mode admits a run. Use prepare for readiness and ETA. list shows every unfinished run first (running, approved not started, awaiting approval, planned), then all finished runs, newest first; get reads one run. cancel (also accepts withdraw or revoke) moves any run to the terminal canceled state with an optional reason, so it leaves the launch queue and can no longer start; reject records a rejected approval decision. Check pipeline.resources for ready successors. Runner must check_start before launching and check_stop before terminating a process. Checks do not launch, reserve or kill. start records a real launch; finish records completed, stopped or failed with reason and evidence. Pass actual startedAt and finishedAt to reconcile external runs. Never use ETA as a timeout.',
+      'Manage experiment manifests without hand edits. policy reads user constraints; Lead patches them with the current revision. register records the decision rule, seeds, budget and exclusive resource; only panel approval or auto mode admits a run. Use prepare for readiness and ETA. list shows every unfinished run first (running, approved not started, awaiting approval, planned), then all finished runs, newest first; get reads one run. cancel (also accepts withdraw or revoke) withdraws an unstarted run — planned, awaiting approval or approved not started — into the terminal canceled state with an optional reason, so it leaves the launch queue and can no longer start; reject records a rejected approval decision. A running or already finished run cannot be canceled: record its actual outcome with finish instead. Check pipeline.resources for ready successors. Runner must check_start before launching and check_stop before terminating a process. Checks do not launch, reserve or kill. start records a real launch; finish records completed, stopped or failed with reason and evidence. Pass actual startedAt and finishedAt to reconcile external runs. Never use ETA as a timeout.',
     parameters: {
       type: 'object',
       properties: {
-        op: { type: 'string', enum: ['list', 'get', 'register', 'prepare', 'policy', 'check_start', 'check_stop', 'start', 'finish', 'cancel', 'withdraw', 'revoke', 'reject'], description: 'policy reads or patches user requirements (Lead only). prepare records readiness. Check before launch or termination; checks do not control processes. finish records actual outcomes. cancel/withdraw/revoke move any run to canceled; reject records a rejected approval decision.' },
+        op: { type: 'string', enum: ['list', 'get', 'register', 'prepare', 'policy', 'check_start', 'check_stop', 'start', 'finish', 'cancel', 'withdraw', 'revoke', 'reject'], description: 'policy reads or patches user requirements (Lead only). prepare records readiness. Check before launch or termination; checks do not control processes. finish records actual outcomes. cancel/withdraw/revoke withdraw an unstarted run as canceled; reject records a rejected approval decision.' },
         ...pipelineParams,
         architectures: { type: 'array', items: { type: 'string' }, uniqueItems: true, description: 'register/prepare: pin the current versions of these active architecture card IDs. Omit to preserve existing pins. Changed pins require a fresh reviewReady confirmation before launch. Use [] to clear pins before launch.' },
         run: { type: 'string', description: 'Run id, [A-Za-z0-9._-] characters.' },

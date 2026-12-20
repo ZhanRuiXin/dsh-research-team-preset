@@ -2679,15 +2679,6 @@ export function apply(ctx) {
         const state = await panelState(ctx, root, body?.sessionId); jsonResponse(res, 200, { ok: true, ...state })
         return
       }
-      if (body?.op === 'cancel') {
-        const result = cancelRun(root, { run: body.runId, reason: body.reason, by: 'user' })
-        if (result.error !== undefined) {
-          jsonResponse(res, 409, { ok: false, error: result.error })
-          return
-        }
-        const state = await panelState(ctx, root, body?.sessionId); jsonResponse(res, 200, { ok: true, ...state })
-        return
-      }
       if (body?.op === 'open-file') {
         const result = openProjectFile(root, body.path)
         jsonResponse(res, result.ok ? 200 : 400, result)

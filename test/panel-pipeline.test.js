@@ -44,16 +44,6 @@ test('approved uses business blue while completed stays green', () => {
   assert.match(tone('completed'),/success-primary/)
 })
 
-test('approved and planned runs expose a withdraw button; finished rows stay read-only', () => {
-  for (const state of ['approved', 'planned']) {
-    const text = render({ runtimeInfo, runs: [{ name: 'queued', state }] }, 'zh')
-    assert.match(text, /queued.*撤销/)
-  }
-  assert.match(render({ runtimeInfo, runs: [{ name: 'queued', state: 'approved' }] }, 'en'), /queued.*\(?Approved, not started\)?.*Withdraw/)
-  const finished = render({ runtimeInfo, runs: [{ name: 'old', state: 'canceled', canceledAt: '2026-12-20T06:00:00.000Z', reason: 'obsolete' }] }, 'en', 'old', true)
-  assert.match(finished, /old.*Reason: obsolete.*Withdrawn 2026-12-20 06:00.*Canceled/)
-  assert.doesNotMatch(finished, /Withdraw(?!n)/)
-})
 const resource = { resource: 'gpu-a', running: 0, approved: 3, ready: 1, target: 4, gap: 3, next: 'first', dispatch: 'first', busyMs: 7200000, idleMs: 180000,
   blocked: [{ name: 'second', reason: '<img onerror=x>', owner: 'Ada', eta: '18:00' }, { name: 'third', reason: 'not prepared' }] }
 

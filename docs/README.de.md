@@ -4,7 +4,7 @@
 
 **Ein DSH-Agent-Preset, das eine Sitzung in ein kleines, koordiniertes Forschungsteam verwandelt.**
 
-**Version 0.4.1** · **Aktualisiert 2026-12-13**
+**Version 0.5.0** · **Aktualisiert 2026-12-20**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <strong>Deutsch</strong> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -79,20 +79,20 @@ Dieses Preset wird als DSH-Bundle ausgeliefert und ist auf npm als `dsh-research
 
 1. **Aktivieren Sie die erforderlichen Bundles** im Zielprofil: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). Die optionalen Integrationen oben können jetzt oder später hinzugefügt werden.
 2. Öffnen Sie **Einstellungen → Plugins** und klicken Sie auf **Hinzufügen**.
-3. Fügen Sie die Installationsquelle ein: `dsh-research-team-preset@0.4.1` für das npm-Paket, `github:ZhanRuiXin/dsh-research-team-preset#v0.4.1` um die Quelle zu pinnen, oder `link:/absolute/path/to/dsh-research-team-preset` für einen lokalen Checkout.
+3. Fügen Sie die Installationsquelle ein: `dsh-research-team-preset@0.5.0` für das npm-Paket, `github:ZhanRuiXin/dsh-research-team-preset#v0.5.0` um die Quelle zu pinnen, oder `link:/absolute/path/to/dsh-research-team-preset` für einen lokalen Checkout.
 4. **Starten Sie DSH neu.** Preset-Zeilen und die Client-Hälfte des Bundles werden beim Start geladen.
 5. **Prüfen Sie, dass das Bundle im selben Profil aktiviert ist**, öffnen Sie dann **eine neue Sitzung** und wählen Sie **Research Team Mode** in der Modusauswahl.
 
 ### Installation über die Kommandozeile
 
 ```text
-dsh plugin add dsh-research-team-preset@0.4.1
+dsh plugin add dsh-research-team-preset@0.5.0
 ```
 
 Um stattdessen die Quelle zu pinnen statt den Registrierungsserver:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.4.1
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.5.0
 ```
 
 > Der Modus ist ein profilweites Bundle: Die Installation in einem Profil aktiviert ihn nicht in einem anderen. Wiederholen Sie Installation und Voraussetzungen für jedes Profil.
@@ -199,7 +199,7 @@ Das Panel wird als eigenes Modul unter `panel/` ausgeliefert, getrennt vom Einst
 Der Team-Bereich listet jedes aktive Mitglied des laufenden Teams, den Lead zuerst: Name, Rolle, Modell und ob das Mitglied läuft, untätig ist, startet oder fehlgeschlagen ist, dazu das Arbeitspaket, das es besitzt. Er liest das laufende Team aus dem Subagent-Baum des Lead und ist damit eine Ansicht des laufenden Zustands, kein Protokoll; wenn eine ältere Sitzung ihre Teammitglieder erstellt hat, bevor Subagenten Namen trugen, stellt das Panel ihre Namen aus den `team/member`-Einträgen der Sitzung wieder her, statt Sitzungs-IDs zu zeigen. Es listet die eigenen Teammitglieder des Presets: Namen von Standardrollen, Kinder, die beim Start durch `spawn_teammate_with_model` erfasst wurden, und Mitglieder aus älteren Rollenlisten. Archivierte Mitglieder sind in diesem Bereich ausgeblendet; `research_team_member op=list` meldet sie weiterhin mit ihrem Grund und dem aufgezeichneten Trigger. Subagenten, die andere Plugins unter demselben Lead erstellen, werden nicht angezeigt.
 
 Der Designer verantwortet die Karten, die die Methode beschreiben, und der Builder die Karten, die die Implementierung beschreiben, in den Gruppen, die das Projekt definiert; der Advisor liest sie, bevor er eine Design- oder Implementierungsentscheidung prüft, und der Reviewer gleicht sie am Ergebnisse-Gate ab. Ziehen Sie mit der mittleren Maustaste, um die Zeichenfläche zu verschieben, zoomen Sie über die Werkzeugleiste, und ziehen Sie einen Rahmen über Knoten, um sie für eine Annotation auszuwählen.
-Der Experimentbereich listet zuerst alle unvollendeten Läufe — laufend, genehmigt aber nicht gestartet in einer sichtbaren Warteschlange, auf Genehmigung wartend und geplant — dann die jüngere abgeschlossene Historie (hinter dem Schalter 已完成, auf die neuesten 40 begrenzt, mit der Gesamtzahl) und zeigt, wie lange jeder Lauf läuft oder gelaufen ist. Jeder Lauf folgt einem ausdrücklichen Lebenszyklus (geplant, wartet auf Genehmigung, genehmigt, läuft, abgeschlossen, gestoppt, fehlgeschlagen oder abgelehnt), und der Agent steuert ihn mit dem Werkzeug `research_experiment`: register schreibt Entscheidungsregel, Seeds und Budget; start verweigert den Start, bis die nutzende Person genehmigt oder der Projektmodus automatisch ist; finish hält abgeschlossen, gestoppt oder fehlgeschlagen mit Begründung fest. Der Abschnittskopf trägt einen Genehmigungsschalter (Genehmigung erforderlich / automatisch), ein auf Genehmigung wartender Lauf zeigt Schaltflächen zum Genehmigen und Ablehnen, die in sein Manifest schreiben, und die Liste scrollt in ihrem eigenen Kasten, sobald sie wächst.
+Der Experimentbereich listet zuerst alle unvollendeten Läufe — laufend, genehmigt aber nicht gestartet in einer sichtbaren Warteschlange, auf Genehmigung wartend und geplant — dann alle abgeschlossenen Läufe (über den Schalter 已完成 mit Gesamtzahl) und zeigt, wie lange jeder Lauf läuft oder gelaufen ist. Jeder Lauf folgt einem ausdrücklichen Lebenszyklus (geplant, wartet auf Genehmigung, genehmigt, läuft, abgeschlossen, gestoppt, fehlgeschlagen oder abgelehnt), und der Agent steuert ihn mit dem Werkzeug `research_experiment`: register schreibt Entscheidungsregel, Seeds und Budget; start verweigert den Start, bis die nutzende Person genehmigt oder der Projektmodus automatisch ist; finish hält abgeschlossen, gestoppt oder fehlgeschlagen mit Begründung fest. Der Abschnittskopf trägt einen Genehmigungsschalter (Genehmigung erforderlich / automatisch), ein auf Genehmigung wartender Lauf zeigt Schaltflächen zum Genehmigen und Ablehnen, die in sein Manifest schreiben, und die Liste scrollt in ihrem eigenen Kasten, sobald sie wächst.
 
 ## Worklog und Zusammenarbeit
 

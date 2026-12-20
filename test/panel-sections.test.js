@@ -109,6 +109,12 @@ test('the list sections scroll inside their own taller boxes', () => {
   assert.match(source, /className: 'rtp-lit'/, 'the literature list is not wrapped in the scroller')
 })
 
+test('expanded work items scroll their children without shrinking rows or limiting their count', () => {
+  assert.match(source, /\.rtp-subitems\{[^}]*max-height:min\(320px,40vh\)[^}]*overflow-y:auto/)
+  assert.match(source, /\.rtp-subrow\{[^}]*flex:0 0 auto/)
+  assert.match(source, /className: 'rtp-subitems'[^\n]*kids\.map\(/)
+})
+
 test('a list scroll box hands the leftover wheel to the panel', () => {
   /* These lists are scroll boxes nested in the panel's own scroller. contain
      stops the wheel at their first and last row and leaves it dead over the

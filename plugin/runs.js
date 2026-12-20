@@ -4,9 +4,7 @@ import path from 'node:path'
 /**
  * The one run-state and run-ordering contract shared by `buildPanelState`,
  * `research_experiment op=list`, `research_state` and the ledger reminder.
- * Every reader must show the same open runs first: the panel's finished-run
- * toggle and the 40-row history cap may only remove finished history, never an
- * unfinished, queued or approved-not-started run.
+ * Open runs always come first. The panel can collapse the full history.
  */
 export const EXPERIMENT_STATES = Object.freeze([
   'planned',
@@ -21,7 +19,6 @@ export const EXPERIMENT_STATES = Object.freeze([
 
 export const OPEN_RUN_STATES = Object.freeze(['planned', 'awaiting_approval', 'approved', 'running'])
 export const TERMINAL_RUN_STATES = new Set(['completed', 'stopped', 'failed', 'rejected'])
-export const FINISHED_RUN_LIMIT = 40
 
 const OPEN_RUN_RANK = Object.freeze({
   running: 0,
@@ -111,27 +108,17 @@ export function compareRuns(a, b) {
   )
 }
 
-/**
- * Partition a run list for display. All unfinished runs are kept; only finished
- * history is capped. The metadata lets the panel, tools and reminder report
- * the real totals instead of pretending the returned slice is the whole set.
- */
-export function selectRuns(runs, finishedLimit = FINISHED_RUN_LIMIT) {
+export function selectRuns(runs) {
   const sorted = [...runs].sort(compareRuns)
-  const open = sorted.filter((entry) => isOpenRunState(entry.state))
-  const finished = sorted.filter((entry) => isOpenRunState(entry.state) === false)
-  const limit = Number.isInteger(finishedLimit) && finishedLimit >= 0 ? finishedLimit : FINISHED_RUN_LIMIT
-  const shownFinished = finished.slice(0, limit)
+  const open = sorted.filter(entry => isOpenRunState(entry.state)).length
+  const finished = sorted.length - open
   return {
-    runs: [...open, ...shownFinished],
-    open,
-    finished,
-    shownFinished,
+    runs: sorted,
     meta: {
       runsTotal: sorted.length,
-      openRunsTotal: open.length,
-      finishedRunsTotal: finished.length,
-      finishedRunsShown: shownFinished.length
+      openRunsTotal: open,
+      finishedRunsTotal: finished,
+      finishedRunsShown: finished
     }
   }
 }

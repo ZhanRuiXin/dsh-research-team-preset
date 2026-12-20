@@ -4,7 +4,7 @@
 
 **Un preset d'agent DSH qui transforme une session en une petite équipe de recherche coordonnée.**
 
-**Version 0.4.1** · **Mise à jour 2026-12-13**
+**Version 0.5.0** · **Mise à jour 2026-12-20**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <strong>Français</strong> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -79,20 +79,20 @@ Ce preset est livré comme bundle DSH et publié sur npm sous le nom `dsh-resear
 
 1. **Activez les bundles requis** dans le profil cible : Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). Les intégrations facultatives ci-dessus peuvent être ajoutées maintenant ou plus tard.
 2. Ouvrez **Réglages → Plugins** et cliquez sur **Ajouter**.
-3. Collez la source d’installation : `dsh-research-team-preset@0.4.1` pour le paquet npm, `github:ZhanRuiXin/dsh-research-team-preset#v0.4.1` pour épingler la source, ou `link:/absolute/path/to/dsh-research-team-preset` pour un checkout local.
+3. Collez la source d’installation : `dsh-research-team-preset@0.5.0` pour le paquet npm, `github:ZhanRuiXin/dsh-research-team-preset#v0.5.0` pour épingler la source, ou `link:/absolute/path/to/dsh-research-team-preset` pour un checkout local.
 4. **Redémarrez DSH.** Les lignes de preset et la moitié client du bundle se chargent au démarrage.
 5. **Vérifiez que le bundle est activé** dans le même profil, puis **ouvrez une nouvelle session** et choisissez **Research Team Mode** dans le sélecteur de mode.
 
 ### Installer depuis la ligne de commande
 
 ```text
-dsh plugin add dsh-research-team-preset@0.4.1
+dsh plugin add dsh-research-team-preset@0.5.0
 ```
 
 Pour épingler la source plutôt que le registre :
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.4.1
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.5.0
 ```
 
 > Le mode est un bundle au niveau du profil : l’installer dans un profil ne l’active pas dans un autre. Répétez l’installation et les prérequis pour chaque profil.
@@ -199,7 +199,7 @@ Le panneau est livré comme son propre module sous `panel/`, séparé du formula
 La section équipe liste chaque membre actif de l'équipe en cours, le Lead en premier : nom, rôle, modèle et état du membre (en cours, inactif, en démarrage ou en échec), plus l'élément de travail dont il est propriétaire. Elle lit l'équipe en direct depuis l'arborescence de sous-agents du Lead, c'est donc une vue de l'état d'exécution plutôt qu'un journal ; lorsqu'une session plus ancienne a créé ses équipiers avant que les sous-agents portent des noms, le panneau récupère leurs noms depuis les enregistrements `team/member` de la session au lieu d'afficher des identifiants de session. Elle liste les équipiers propres au preset : les noms de rôle standard, les enfants consignés lorsque `spawn_teammate_with_model` les a démarrés, et les membres d'anciens effectifs. Les membres archivés sont masqués de cette section ; `research_team_member op=list` les signale toujours avec leur motif et le déclencheur enregistré. Les sous-agents créés par d'autres plugins sous le même Lead ne sont pas affichés.
 
 Le designer possède les cartes qui décrivent la méthode et le builder celles qui décrivent l'implémentation, dans les groupes que le projet définit ; l'advisor les lit avant de revoir une décision de conception ou d'implémentation, et le reviewer les vérifie à la porte des résultats. Faites glisser avec le bouton du milieu de la souris pour panoramiquer le canevas, zoomez depuis la barre d'outils, et faites glisser un cadre sur des nœuds pour les sélectionner en vue d'une annotation.
-La section expériences liste d'abord toutes les exécutions non terminées — en cours, approuvées mais non démarrées dans une file de lancement visible, en attente d'approbation et planifiées — puis l'historique récent des exécutions terminées (derrière la bascule 已完成, limité aux 40 plus récentes avec le total affiché), et indique depuis combien de temps chacune tourne ou combien de temps elle a pris. Chaque exécution suit un cycle de vie explicite (planifiée, en attente d'approbation, approuvée, en cours, terminée, arrêtée, échouée ou rejetée), et l'agent le pilote avec l'outil `research_experiment` : register écrit la règle de décision, les graines et le budget ; start refuse jusqu'à ce que l'utilisateur approuve ou que le mode du projet soit automatique ; finish consigne terminée, arrêtée ou échouée avec un motif. L'en-tête de la section porte une bascule d'approbation (approbation requise / automatique), une exécution en attente d'approbation affiche des boutons approuver et rejeter qui écrivent dans son manifeste, et la liste défile dans sa propre boîte lorsqu'elle grandit.
+La section expériences liste d'abord toutes les exécutions non terminées — en cours, approuvées mais non démarrées dans une file de lancement visible, en attente d'approbation et planifiées — puis l'historique complet des exécutions terminées (derrière la bascule 已完成, avec le total affiché), et indique depuis combien de temps chacune tourne ou combien de temps elle a pris. Chaque exécution suit un cycle de vie explicite (planifiée, en attente d'approbation, approuvée, en cours, terminée, arrêtée, échouée ou rejetée), et l'agent le pilote avec l'outil `research_experiment` : register écrit la règle de décision, les graines et le budget ; start refuse jusqu'à ce que l'utilisateur approuve ou que le mode du projet soit automatique ; finish consigne terminée, arrêtée ou échouée avec un motif. L'en-tête de la section porte une bascule d'approbation (approbation requise / automatique), une exécution en attente d'approbation affiche des boutons approuver et rejeter qui écrivent dans son manifeste, et la liste défile dans sa propre boîte lorsqu'elle grandit.
 
 ## Worklog et coordination
 

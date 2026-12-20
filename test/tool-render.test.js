@@ -60,6 +60,57 @@ function assertBlocks(definition, value) {
   }
 }
 
+test('preset tool descriptions and parameter schemas contain no Chinese text', () => {
+  const tools = []
+  apply(fakeContext(tools))
+  applyTeammates(fakeContext(tools), { enabled: true })
+  applyLibrary(fakeContext(tools))
+  applyLiterature(fakeContext(tools))
+  assert.ok(tools.length >= 12)
+  const violations = tools.filter(tool => /[\p{Script=Han}，。；：？！、【】（）]/u.test(JSON.stringify([tool.description, tool.parameters])))
+  assert.deepEqual(violations.map(tool => tool.name), [])
+})
+
+test('panel route saves the auto-archive switch and rejects non-boolean input', async t => {
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const os = await import('node:os')
+  const {Readable} = await import('node:stream')
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(),'arch-panel-'))
+  t.after(() => fs.rmSync(cwd,{recursive:true,force:true}))
+  let handler
+  apply(fakeContext([],{
+    agents:{get:()=>({session:{header:{cwd}}})},
+    webServer:{register:route=>{handler=route.handler;return ()=>{}}}
+  }))
+  async function post(enabled) {
+    const req = Readable.from([JSON.stringify({op:'architecture-auto',sessionId:'lead',enabled})])
+    req.method='POST'
+    const result = {}
+    await handler(req,{writeHead:code=>{result.code=code},end:body=>{result.body=JSON.parse(body)}})
+    return result
+  }
+  assert.equal((await post(false)).body.autoArchiveArchitectures,false)
+  assert.equal((await post('true')).code,400)
+  assert.equal((await post(true)).body.autoArchiveArchitectures,true)
+})
+
+test('a pinned card cannot be removed and recreated under a queued experiment', async t => {
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const os = await import('node:os')
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(),'arch-pin-'))
+  t.after(() => fs.rmSync(cwd,{recursive:true,force:true}))
+  const tools = []
+  apply(fakeContext(tools))
+  const call = (name,args) => tools.find(tool => tool.name === name).execute(args,{agent:{session:{header:{cwd}}}})
+  const card = await call('research_architecture',{op:'save',card:{id:'net',nodes:[{id:'a'}]}})
+  assert.equal(card.version,1)
+  const run = await call('research_experiment',{op:'register',run:'trial',architectures:['net']})
+  assert.equal(run.error,undefined)
+  assert.match((await call('research_architecture',{op:'remove',id:'net'})).error,/referenced/)
+})
+
 test('every preset tool renders content blocks', () => {
   const tools = []
   apply(fakeContext(tools))
@@ -120,13 +171,14 @@ test('research_experiment list and research_state show the approved queue ahead 
   assert.equal(listed.runsTotal, 53)
   assert.equal(listed.openRunsTotal, 8)
   assert.equal(listed.finishedRunsTotal, 45)
-  assert.equal(listed.finishedRunsShown, 40)
-  assert.equal(listed.runs.length, 48)
+  assert.equal(listed.finishedRunsShown, 45)
+  assert.equal(listed.runs.length, 53)
   assert.equal(listed.runs[0].name, 'queue-1')
   assert.ok(listed.runs.some((run) => run.name === 'queue-8'))
-  assert.equal(listed.runs.some((run) => run.name === 'hist-000'), false)
+  assert.equal(listed.runs.at(-1).name, 'hist-000')
   const listText = experiment.output.render({}, listed)[0].text
-  assert.match(listText, /53 run\(s\).*8 open \(0 running, 8 approved not started, 0 awaiting approval, 0 planned\).*45 finished.*40 newest finished shown/)
+  assert.match(listText, /53 run\(s\).*8 open \(0 running, 8 approved not started, 0 awaiting approval, 0 planned\).*45 finished/)
+  assert.match(listText, /hist-000: completed/)
   assert.match(listText, /- queue-8: approved/)
 
   const stateTool = tools.find((entry) => entry.name === 'research_state')
@@ -134,13 +186,42 @@ test('research_experiment list and research_state show the approved queue ahead 
   assert.equal(state.runsTotal, 53)
   assert.equal(state.openRunsTotal, 8)
   assert.equal(state.finishedRunsTotal, 45)
-  assert.equal(state.finishedRunsShown, 40)
+  assert.equal(state.finishedRunsShown, 45)
+  assert.equal(state.runs.at(-1).name, 'hist-000')
   assert.ok(state.runs.some((run) => run.name === 'queue-8'))
   const stateText = stateTool.output.render({}, state)[0].text
   assert.match(stateText, /Runs: 53 total — 8 open \(0 running, 8 approved not started, 0 awaiting approval, 0 planned\), 45 finished/)
   assert.match(stateText, /Open experiments .*:\n- queue-1 · approved/)
   assert.match(stateText, /- queue-2 · approved/)
   assert.match(stateText, /- queue-8 · approved/)
+})
+
+test('policy, readiness, start checks and stop checks work through the registered tool', async t => {
+  const fs = await import('node:fs')
+  const os = await import('node:os')
+  const path = await import('node:path')
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-protocol-'))
+  t.after(() => fs.rmSync(cwd, {recursive:true, force:true}))
+  const tools = []
+  apply(fakeContext(tools))
+  const tool = tools.find(t => t.name === 'research_experiment')
+  const execute = (op, args={}, depth=0) => tool.execute({op,...args}, {agent:{session:{header:{cwd,agentPreset:'research-team',delegationDepth:depth}}}})
+  assert.match((await execute('policy',{resource:'gpu'},1)).error,/Lead/)
+  assert.equal((await execute('policy',{resource:'gpu'})).policy.revision,1)
+  const run = 'fit'
+  await execute('register',{run,stage:'fit',modelKind:'single',candidate:'m'})
+  await execute('prepare',{run,codeReady:true,configReady:true,launcherReady:true,reviewReady:true})
+  assert.match((await execute('check_start',{run})).error,/approval/)
+  const {setRunApproval} = await import('../plugin/index.js')
+  setRunApproval(cwd,run,'approved')
+  assert.equal((await execute('check_start',{run})).allowed,true)
+  assert.equal((await execute('get',{run})).state,'approved')
+  assert.equal((await execute('start',{run})).state,'running')
+  assert.match((await execute('check_stop',{run,stopKind:'budget',reason:'slow',evidence:'log'})).error,/estimate/)
+  await execute('finish',{run,state:'completed',evidence:'log'})
+  const result = await execute('list')
+  assert.match(tool.output.render({},result)[0].text,/1 fitted, 0 scored/)
+  assert.equal(result.pipeline.resources[0].gap,2)
 })
 
 test('decision mode explains the same authority boundary in the tool and its reply', async (t) => {

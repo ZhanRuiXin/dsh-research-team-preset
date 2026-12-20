@@ -22,6 +22,7 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { isDeepStrictEqual } from 'node:util'
 import fs from 'node:fs'
 import path from 'node:path'
 import { ROLE_NAMES, matchRoleName, modelForRole } from './settings-store.js'
@@ -33,6 +34,9 @@ const TEAMMATE_ROLES = ROLES.filter((role) => role !== 'lead')
 import { ensureTeamMode, legacyTeamMembers, readTeamMembers } from './index.js'
 import { readRouteTable } from './settings-file.js'
 import { readItem } from './worklog.js'
+import { createHealthReader, memberHealth, recordAssessment } from './member-health.js'
+import { readPolicy } from './policy.js'
+import { checkpointFields, continuity } from './continuity.js'
 
 export const name = 'research-modeled-teammates'
 
@@ -40,6 +44,31 @@ export const inject = ['tools', 'subagents', 'agents', 'workspaceRegistry']
 
 const modeledSpawn = new AsyncLocalStorage()
 const patches = new WeakMap()
+
+const changes = new Set()
+async function withRoleChange(agent, role, change) {
+  const key = JSON.stringify([agent.id, role])
+  if (changes.has(key)) throw new Error(`Membership change already in progress for ${role}; refresh the roster before retrying.`)
+  changes.add(key)
+  try { return await change() } finally { changes.delete(key) }
+}
+
+const observations = {
+  relation: { type: 'string', enum: ['same', 'related', 'new'] },
+  ...Object.fromEntries(['phaseEnded','contextPressure','lostContext','independent','unsaved'].map(key => [key, { type: 'boolean' }])),
+  compactions: { type: 'integer', minimum: 0, description: 'Verified context compressions. Omit if unknown.' },
+  failures: { type: 'integer', minimum: 0, description: 'Consecutive repeats of the same mistake, not negative research results.' },
+  violations: { type: 'integer', minimum: 0, description: 'Repeated breaches after correction.' },
+  lastOutput: { type: 'string', description: 'Last verifiable result or artifact.' },
+  handoff: { type: 'string', description: 'Saved state, unresolved risks, evidence, live handles and next action. Never include secrets.' }
+}
+
+function requireSafeHandoff(target, item) {
+  if (!target.root) throw new Error('Cannot check the handoff without the project directory.')
+  const health = memberHealth(target.root, target, item ? {item} : {})
+  if (health.level === 'hold') throw new Error(`Cannot retire ${target.name}: ${health.reasons.join(', ')}. Preserve state, finish live work and reassess.`)
+  return health
+}
 
 /**
  * Normalize a requested teammate name to the host rule: 1-32 lower-case
@@ -102,12 +131,14 @@ async function rememberTeammate(ctx, agent, sessionId, name, role) {
   if (typeof sessionId !== 'string' || sessionId === '') return
   const root = await projectRootOf(ctx, agent)
   if (root === undefined) return
-  appendMemberRow(root, {
+  const stored = appendMemberRow(root, {
     id: sessionId,
+    leadId: agent.id,
     name: typeof name === 'string' ? name : '',
     at: new Date().toISOString(),
     ...(typeof role === 'string' && role !== '' && role !== 'member' ? { role } : {})
   })
+  if (!stored) throw new Error(`Activation reported for ${name} but the team ledger write failed. Inspect the host catalog and reconcile before retrying.`)
 }
 
 /**
@@ -157,6 +188,16 @@ function nextRoleAlias(role, used) {
     if (taken.has(candidate) === false) return candidate
   }
   throw new Error(`no free teammate alias remains for role "${role}"`)
+}
+
+// The project ledger spans multiple Leads. For older unscoped rows, only an
+// exact child identity in this Lead's catalog or historical log proves ownership.
+function recordsForLead(root, leadId, entries, legacy) {
+  if (!root) return new Map()
+  const children = new Set(entries.filter(entry => entry?.id && !entry.path?.includes('/')).map(entry => entry.id))
+  return new Map([...readTeamMembers(root)].filter(([id, row]) => row.leadId
+    ? row.leadId === leadId
+    : children.has(id) || legacy?.has(id)))
 }
 
 /** Names a Lead already holds in its subagent catalog or in the team ledger. */
@@ -604,9 +645,9 @@ async function resolveTeamMember(ctx, agent, reference, signal) {
   }
   const path = typeof entry.path === 'string' ? entry.path : ''
   const root = await projectRootOf(ctx, agent)
-  const tracked = root === undefined ? new Map() : readTeamMembers(root)
-  const record = tracked.get(entry.id)
   const legacy = await legacyTeamMembers(ctx, rootAgent.id)
+  const tracked = recordsForLead(root, rootAgent.id, all, legacy)
+  const record = tracked.get(entry.id)
   const historical = legacy.get(entry.id)
   // A nested child has a slash in its path and is scoped to its own member.
   // Membership needs a record from this preset's ledger or the old session
@@ -662,6 +703,7 @@ function appendArchiveRecord(member, archived, extra, warnings) {
   const at = new Date().toISOString()
   const wrote = appendMemberRow(member.root, {
     id: member.id,
+    leadId: member.rootAgent.id,
     name: member.name,
     role: typeof member.role === 'string' ? member.role : '',
     at,
@@ -694,8 +736,9 @@ async function archiveMember(ctx, agent, member, reason, warnings, extra) {
   if (registry === undefined || typeof registry.archiveSession !== 'function') {
     throw new Error('this DSH build does not expose workspaceRegistry.archiveSession; use interrupt_agent to stop the member, or archive the whole session')
   }
+  requireSafeHandoff(member)
+  await registry.archiveSession(member.id)
   interruptTarget(ctx, agent, member.id, warnings)
-  await registry.archiveSession(member.id, { stopActivity: true })
   appendArchiveRecord(member, true, detail, warnings)
   member.archived = true
   member.status = 'archived'
@@ -715,7 +758,7 @@ async function restoreMember(ctx, member, warnings) {
   return { applied: true, wasArchived }
 }
 
-async function listTeamMembers(ctx, agent, signal) {
+async function listTeamMembers(ctx, agent, signal, changingRole) {
   const service = ctx.subagents
   if (service === undefined || typeof service.rootOf !== 'function' || typeof service.listDescendants !== 'function') {
     throw new Error('the subagent service is unavailable, so the team roster cannot be read')
@@ -724,8 +767,8 @@ async function listTeamMembers(ctx, agent, signal) {
   const entries = await service.listDescendants(rootAgent.id, signal)
   const all = Array.isArray(entries) ? entries : []
   const root = await projectRootOf(ctx, agent)
-  const tracked = root === undefined ? new Map() : readTeamMembers(root)
   const legacy = await legacyTeamMembers(ctx, rootAgent.id)
+  const tracked = recordsForLead(root, rootAgent.id, all, legacy)
   const active = []
   const archived = []
   const seen = new Set()
@@ -739,7 +782,17 @@ async function listTeamMembers(ctx, agent, signal) {
     if (path.includes('/')) continue
     const name = path !== '' ? path : historical?.name ?? record?.name ?? entry.id
     const role = (record?.role || matchRoleName(name))
-    if (record === undefined && historical === undefined) continue
+    if (record === undefined && historical === undefined) {
+      // An unrelated, idle catalog alias can predate the first team member.
+      // Once a role exists, an untracked successor is not proof of a free slot.
+      if (changingRole && new RegExp(`^${changingRole}(?:-[0-9]+)?$`).test(path) && !hostArchived(ctx, entry.id)) {
+        const prior = [...tracked.values()].some(row => row.role === changingRole)
+        if (prior || ctx.agents?.get?.(entry.id)?.status === 'running') {
+          throw new Error(`Untracked host alias ${path}; reconcile the team ledger before changing ${changingRole}.`)
+        }
+      }
+      continue
+    }
     if (role === undefined) continue
     seen.add(entry.id)
     const host = hostArchiveState(ctx, entry.id)
@@ -776,10 +829,15 @@ async function listTeamMembers(ctx, agent, signal) {
       ...(record.trigger === undefined ? {} : { trigger: record.trigger })
     })
   }
+  if (!changingRole && root && active.length) {
+    const assess = createHealthReader(root)
+    for (const row of active) row.health = assess(row)
+  }
   return { op: 'list', lead: { id: rootAgent.id, name: 'lead' }, active, archived }
 }
 
 function renderMember(value) {
+  if (value?.op === 'checkpoint') return [{type:'text', text:JSON.stringify(value)}]
   if (value !== null && typeof value === 'object' && typeof value.error === 'string') {
     return [{ type: 'text', text: value.error }]
   }
@@ -788,7 +846,7 @@ function renderMember(value) {
     const active = Array.isArray(value.active) ? value.active : []
     const archived = Array.isArray(value.archived) ? value.archived : []
     lines.push(`Team members (${active.length} active, ${archived.length} archived)`)
-    for (const row of active) lines.push(`- ${row.name} · ${row.role || 'member'} · ${row.status}`)
+    for (const row of active) lines.push(`- ${row.name} · ${row.role || 'member'} · ${row.status}${row.health ? ` · ${row.health.level}: ${row.health.reasons.join(', ') || 'continuity'}` : ''}`)
     for (const row of archived) {
       const trigger = row.trigger === undefined ? '' : ` [${row.trigger}]`
       const detail = row.reason === undefined ? '' : ` · ${row.reason}`
@@ -801,7 +859,9 @@ function renderMember(value) {
   if (member === undefined || member === null) {
     return [{ type: 'text', text: 'Team membership changed, but the result carried no member row.' }]
   }
-  if (value.op === 'archive') {
+  if (value.op === 'assess') {
+    lines.push(`Member assessment for ${member.name} (not an automatic reset): ${JSON.stringify(value.health)}`)
+  } else if (value.op === 'archive') {
     lines.push(`Archived teammate "${member.name}" (${member.id}, role ${member.role || 'member'}).`)
     if (value.archive?.already === true) lines.push('It was already archived.')
     lines.push('DSH reserves its name for this Lead session, so it cannot be used again; op=reset starts a fresh member of the same role, and op=restore revives this one.')
@@ -906,10 +966,10 @@ async function spawnTeammate(ctx, agent, spec, exec, runtime) {
     status: live?.status === 'running' ? 'running' : 'provisioning',
     model: typeof live?.options?.model === 'string' ? live.options.model : requestedModel?.model
   }
-  await rememberTeammate(ctx, agent, sessionId, memberName, resolved.role)
   const inherited = leadModeOf(ctx, agent)
   const permission = permissionFor(resolved.role, spec.permission, inherited)
   const permissionResult = await applyPermission(ctx, sessionId, permission, signal, runtime.readOnlySessions)
+  await rememberTeammate(ctx, agent, sessionId, memberName, resolved.role)
   let warning
   if (requestedModel !== undefined && typeof member?.model === 'string' && member.model !== requestedModel.model) {
     warning = `requested model ${requestedModel.model} but the child reports ${member.model}; the activation patch may be incompatible with this DSH build.`
@@ -928,6 +988,7 @@ async function spawnTeammate(ctx, agent, spec, exec, runtime) {
 
 export function apply(ctx, config = {}) {
   if (config.enabled !== true) return () => {}
+  const checkpoint = continuity(ctx)
 
   const freshProvider = typeof config.freshProvider === 'string' && config.freshProvider !== ''
     ? config.freshProvider
@@ -1069,6 +1130,7 @@ export function apply(ctx, config = {}) {
       if (slug !== role) {
         throw new Error(`the teammate's name must be the role it plays; use name: "${role}" (or omit name and pass role: "${role}"), and the tool allocates the next alias (${role}-1, ${role}-2, ...) — not "${args.name}".`)
       }
+      return withRoleChange(agent, role, async () => {
       // Ask the host catalog first: it holds every direct child name, including
       // a child whose spawn started but whose ledger row was never written. If
       // the service exists, a failed read fails the spawn instead of falling
@@ -1080,7 +1142,7 @@ export function apply(ctx, config = {}) {
         const rootAgent = service.rootOf(agent) ?? agent
         const listed = await service.listDescendants(rootAgent.id, exec?.signal)
         entries = Array.isArray(listed) ? listed : []
-        roster = await listTeamMembers(ctx, agent, exec?.signal)
+        roster = await listTeamMembers(ctx, agent, exec?.signal, role)
       }
       if (roster !== undefined) {
         const activePeer = roster.active.find((row) => row.role === role)
@@ -1093,7 +1155,7 @@ export function apply(ctx, config = {}) {
         alias = nextRoleAlias(role, usedAliases(entries, [...roster.active, ...roster.archived]))
       } else {
         const root = await projectRootOf(ctx, agent)
-        alias = nextRoleAlias(role, usedAliases([], root === undefined ? undefined : readTeamMembers(root)))
+        alias = nextRoleAlias(role, usedAliases([], recordsForLead(root, agent.id, [])))
       }
       // The teammate runs the same preset as the Lead. The prompt row reads
       // this role mapping and injects the brief for the child, so the task
@@ -1108,28 +1170,31 @@ export function apply(ctx, config = {}) {
         model: args.model,
         permission: args.permission
       }, exec, { patchError, freshProvider, forkProvider, readOnlySessions })
+      })
     }
   })
 
   const disposeMemberTool = ctx.tools.register({
     name: 'research_team_member',
     description:
-      'Inspect, archive, restore or reset one teammate of the Research Team. Only the Lead can call it. DSH cannot delete a teammate: a child name is reserved in the Lead\'s subagent catalog for the life of the session, and no host API removes the catalog row. op=archive stops the member, writes it to the durable session archive, and hides it from the Research panel; the host still lists it in list_agents as inactive, and its name cannot be reused. op=reset replaces an active member: it archives the old member and starts a fresh teammate of the same role under the next free alias (the first creation is <role>-1, the next <role>-2, ...) with an empty context, the role brief injected and the role route applied; address the replacement by the alias the tool returns and keep its worklog owner as the role. An archived member is not reset; spawn the role again for a new member. Reset serves a phase boundary as well as lost context: use it when the next assignment shares no facts with the member\'s session and the worklog can brief a successor, or when the member has lost the context its role needs. Pass item to brief the replacement from a worklog item (its title, next step, evidence, deliverables and checklist travel in the first task); prompt then carries only additional constraints and may be omitted. op=restore revives an archived member with its earlier conversation, and op=list shows active and archived teammates. op=restore refuses while another active member of the same role exists. Use interrupt_agent to pause a running member without archiving it.',
+      'Lead only. Use list to read active and archived members. At phase changes and after corrections, assess one active member with a complete snapshot of observed facts. Explicitly report unsaved=false only after work is safe. Keep and review favor continuity. Reset is advice; hold blocks retirement. Archive only idle members. Reset archives first, then starts a fresh same-role member with a new reserved alias, role brief and configured route. Pass item for a worklog handoff and prompt for extra instructions, or description and a complete first task in prompt. Keep the worklog owner as the role. If activation is uncertain, inspect the roster before retrying. Restore revives an archived conversation only if the role is free. Never delete or reuse a retired alias.',
     parameters: {
       type: 'object',
       properties: {
         op: {
           type: 'string',
-          enum: ['list', 'archive', 'restore', 'reset'],
-          description: 'list reads the team; archive stops and freezes a member; restore revives an archived one; reset archives it and starts a fresh member of the same role under a new alias.'
+          enum: ['list', 'checkpoint', 'assess', 'archive', 'restore', 'reset'],
+          description: 'Before yielding for research results use checkpoint to check every expected return. list reads current health. assess saves a complete snapshot of verified observations for one member. Archive and reset refuse unsafe handoffs. Restore revives an archived member.'
         },
+        ...observations,
+        ...checkpointFields,
         member: {
           type: 'string',
           description: 'Teammate alias (for example builder-1 or builder-2) or session id. Required for archive, restore and reset.'
         },
         reason: {
           type: 'string',
-          description: 'Optional one-line reason recorded with an archive or reset, so a later session can see why the member was retired.'
+          description: 'Required for paused, blocked or complete checkpoints. Optional retirement reason for archive or reset.'
         },
         trigger: {
           type: 'string',
@@ -1183,12 +1248,33 @@ export function apply(ctx, config = {}) {
       }
       await ensureTeamMode(ctx, agent)
       const op = typeof args.op === 'string' ? args.op : ''
-      if (['list', 'archive', 'restore', 'reset'].includes(op) === false) {
-        throw new Error(`unknown op "${op}"; expected list, archive, restore or reset`)
+      if (['list', 'checkpoint', 'assess', 'archive', 'restore', 'reset'].includes(op) === false) {
+        throw new Error(`unknown op "${op}"; expected list, checkpoint, assess, archive, restore or reset`)
       }
       const signal = exec?.signal === undefined ? new AbortController().signal : exec.signal
+      if (op !== 'assess' && Object.keys(observations).some(key => args[key] !== undefined)) {
+        throw new Error('Record observations with op=assess before changing membership.')
+      }
       if (op === 'list') return listTeamMembers(ctx, agent, signal)
-      const target = await resolveTeamMember(ctx, agent, args.member, signal)
+      if (op === 'checkpoint') {
+        if (args.mode !== 'waiting') return checkpoint(agent, undefined, args, [])
+        const root = await projectRootOf(ctx, agent)
+        const roster = await listTeamMembers(ctx, agent, signal)
+        signal.throwIfAborted?.()
+        return checkpoint(agent, root, args, roster.active)
+      }
+      const initial = await resolveTeamMember(ctx, agent, args.member, signal)
+      return withRoleChange(agent, initial.role, async () => {
+      const target = await resolveTeamMember(ctx, agent, initial.id, signal)
+      if (op === 'assess') {
+        if (!target.root || target.archived) throw new Error('Assessment needs an active project member.')
+        const input = Object.fromEntries(Object.keys(observations).filter(key => args[key] !== undefined).map(key => [key,args[key]]))
+        if (!Object.keys(input).length) throw new Error('Provide observations for assess or use list to read health.')
+        if (input.unsaved === undefined && memberHealth(target.root, target).unsaved) {
+          throw new Error('Explicitly confirm unsaved=false after saving work, or retain unsaved=true.')
+        }
+        return { op, member: memberSummary(target), health: recordAssessment(target.root, target, input) }
+      }
       const warnings = []
       if (op === 'archive') {
         const trigger = resetTriggerOf(args.trigger)
@@ -1202,7 +1288,7 @@ export function apply(ctx, config = {}) {
         }
       }
       if (op === 'restore') {
-        const roster = await listTeamMembers(ctx, agent, signal)
+        const roster = await listTeamMembers(ctx, agent, signal, target.role)
         const peer = roster.active.find((row) => row.id !== target.id && row.role === target.role)
         if (peer !== undefined) {
           throw new Error(`cannot restore "${target.name}": "${peer.name}" is already an active member of role "${target.role}"; one active member per role. Archive "${peer.name}" first, or keep using it`)
@@ -1215,16 +1301,14 @@ export function apply(ctx, config = {}) {
           ...(warnings.length === 0 ? {} : { warnings })
         }
       }
-      // Reset: start the replacement before archiving the old member, so a
-      // failed spawn leaves the team unchanged instead of removing the only
-      // member of that role.
+      // Validate before archiving. Only then start the replacement.
       if (typeof target.role !== 'string' || TEAMMATE_ROLES.includes(target.role) === false) {
         throw new Error(`"${target.name}" has no recorded standard role, so it cannot be replaced; archive it instead`)
       }
       if (target.archived === true) {
         throw new Error(`"${target.name}" is already archived; use spawn_teammate_with_model to create the next ${target.role} member instead`)
       }
-      const roster = await listTeamMembers(ctx, agent, signal)
+      const roster = await listTeamMembers(ctx, agent, signal, target.role)
       const peer = roster.active.find((row) => row.id !== target.id && row.role === target.role)
       if (peer !== undefined) {
         throw new Error(`cannot reset "${target.name}": "${peer.name}" is already an active member of role "${target.role}"; one active member per role. Archive "${peer.name}" first`)
@@ -1256,34 +1340,60 @@ export function apply(ctx, config = {}) {
       if (description.trim() === '') {
         throw new Error('reset requires a short description for the replacement')
       }
-      const firstTask = item === undefined ? args.prompt : handoffPrompt(item, target.role, instruction)
+      const health = requireSafeHandoff(target,item)
+      const policy = readPolicy(target.root)
+      if (policy.error) throw new Error(policy.error)
       if (target.archived === false && typeof ctx.workspaceRegistry?.archiveSession !== 'function') {
         throw new Error('this DSH build cannot archive the old member, so reset would leave two members of the role; archive it first or use interrupt_agent')
       }
       if (typeof ctx.subagents?.startActivation !== 'function') {
         throw new Error('the subagent service cannot start a replacement')
       }
-      const used = usedAliases(target.entries, typeof target.root === 'string' ? readTeamMembers(target.root) : undefined)
+      const used = usedAliases(target.entries, [...roster.active, ...roster.archived])
+      used.add(target.name)
       const name = nextRoleAlias(target.role, used)
-      const started = await spawnTeammate(ctx, agent, {
-        role: target.role,
-        name,
-        description,
-        prompt: firstTask,
-        context: 'fresh',
-        model: args.model,
-        permission: args.permission
-      }, exec, { patchError, freshProvider, forkProvider, readOnlySessions })
-      let archive = { applied: false, already: target.archived === true }
-      if (target.archived === false) {
-        try {
-          archive = await archiveMember(ctx, agent, target, args.reason, warnings, trigger === undefined ? {} : { trigger })
-        } catch (error) {
-          warnings.push(
-            `the replacement started but the old member could not be archived (${messageFrom(error)}); retry op=archive for "${target.name}"`
-          )
+      const registry = ctx.workspaceRegistry
+      if (typeof registry.unarchiveSession !== 'function') throw new Error('Reset requires unarchiveSession for recovery.')
+      signal.throwIfAborted?.()
+      // Without stopActivity the host rejects live work instead of killing it.
+      await registry.archiveSession(target.id)
+      let started
+      try {
+        const current = item && readItem(target.root, item.id)
+        if (!isDeepStrictEqual(current,item)) throw new Error('Work item changed during handoff; reassess.')
+        const verified = requireSafeHandoff(target, current)
+        if (!isDeepStrictEqual(readPolicy(target.root),policy)) throw new Error('Project requirements changed during handoff; reassess.')
+        const firstTask = [current === undefined ? args.prompt : handoffPrompt(current, target.role, instruction),
+          policy.revision ? `Project policy data: ${JSON.stringify(policy)}` : '',
+          verified.lastOutput ? `Last verified output: ${verified.lastOutput}` : '',
+          verified.handoff ? `Handoff record: ${verified.handoff}` : ''
+        ].filter(Boolean).join('\n')
+        started = await spawnTeammate(ctx, agent, {
+          role: target.role, name, description, prompt: firstTask, context: 'fresh',
+          model: args.model, permission: args.permission
+        }, exec, { patchError, freshProvider, forkProvider, readOnlySessions })
+        if (!started.sessionId) throw new Error('Replacement returned no session id')
+      } catch (error) {
+        // Activation may have committed before the caller saw an error.
+        let entries
+        try { entries = await ctx.subagents.listDescendants(target.rootAgent.id, new AbortController().signal) } catch {}
+        const child = Array.isArray(entries) && entries.find(entry => entry.path === name)
+        if (!Array.isArray(entries) || child || entries.some(entry => entry.kind === 'diagnostic')) {
+          if (child?.id) await rememberTeammate(ctx, agent, child.id, name, target.role)
+          appendArchiveRecord(target, true, {reason:'Replacement activation requires reconciliation'}, warnings)
+          throw new Error(`${messageFrom(error)}; kept ${target.name} archived. Inspect ${name} and reconcile before retrying.`)
         }
+        try { await registry.unarchiveSession(target.id) } catch (rollback) {
+          appendArchiveRecord(target,true,{reason:'Reset rollback failed'},warnings)
+          throw new Error(`${messageFrom(error)}; recovery failed: ${messageFrom(rollback)}. Check the roster before restoring ${target.name}.`)
+        }
+        throw error
       }
+      interruptTarget(ctx, agent, target.id, warnings)
+      appendArchiveRecord(target,true,{reason:args.reason || health.reasons.join(', '), trigger},warnings)
+      target.archived = true
+      target.status = 'archived'
+      const archive = { applied:true, already:false }
       const replacement = {
         ...started.member,
         role: target.role
@@ -1307,6 +1417,7 @@ export function apply(ctx, config = {}) {
         ...(started.diagnostics === undefined ? {} : { diagnostics: started.diagnostics }),
         ...(warnings.length === 0 ? {} : { warnings })
       }
+      })
     }
   })
 

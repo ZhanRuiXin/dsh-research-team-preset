@@ -265,21 +265,37 @@ test('unfinished and approved-not-started runs survive a long finished history',
   assert.equal(state.runsTotal, 397)
   assert.equal(state.openRunsTotal, 12)
   assert.equal(state.finishedRunsTotal, 385)
-  assert.equal(state.finishedRunsShown, 40)
-  assert.equal(state.runs.length, 52, 'every unfinished run plus only the capped finished history')
+  assert.equal(state.finishedRunsShown, 385)
+  assert.equal(state.runs.length, 397, 'all unfinished and finished runs')
   assert.equal(state.runs[0].name, 'gpu-running')
   assert.deepEqual(
     state.runs.slice(1, 9).map((run) => run.name),
     ['queue-1', 'queue-2', 'queue-3', 'queue-4', 'queue-5', 'queue-6', 'queue-7', 'queue-8'],
     'approved-not-started runs stay visible, oldest registration first'
   )
-  assert.ok(state.runs.every((run) => run.name !== 'hist-000'), 'oldest finished history is the only part cut')
+  assert.equal(new Set(state.runs.map(run => run.name)).size, 397)
   assert.equal(state.runs[12].name, 'hist-384', 'finished history stays newest first')
-  assert.equal(state.runs.at(-1).name, 'hist-345')
+  assert.equal(state.runs.at(-1).name, 'hist-000')
   const queued = state.runs.find((run) => run.name === 'queue-8')
   assert.equal(queued.state, 'approved')
   assert.equal(queued.startedAt, '', 'an approved run is not stamped as started')
   assert.equal(state.runs.find((run) => run.name === 'queue-1').createdAt, '2026-12-20T06:00:01.000Z')
+})
+
+test('Lead model follows the current session selection and never inherits stale effort', async () => {
+  const lead = { id: 'switch-lead', options: { model: 'initial', reasoningEffort: 'high' } }
+  const ctx = { agents: { get: () => lead }, subagents: { rootOf: () => lead, listDescendants: async () => [] } }
+  const read = async () => {
+    const [row] = await teamRoster(ctx, lead.id, [])
+    return [row.model, row.effort]
+  }
+  assert.deepEqual(await read(), ['initial', 'high'])
+  lead.model = { current: () => ({ provider: 'provider', model: 'selected', reasoningEffort: 'low' }) }
+  assert.deepEqual(await read(), ['selected', 'low'])
+  lead.model.current = () => ({ provider: 'provider', model: 'auto' })
+  assert.deepEqual(await read(), ['auto', ''])
+  lead.model.current = () => { throw new Error('unavailable') }
+  assert.deepEqual(await read(), ['initial', 'high'])
 })
 
 test('experiment settings and run approval persist to disk', () => {
@@ -606,11 +622,7 @@ test('the panel summarises work items and counts the finished ones', () => {
 
 test('a step never outlives its parent in the panel payload', () => {
   const root = makeRoot()
-  /* A step sorts ahead of the gated item it serves whenever the step is
-     further along (an in_review step under a todo gate). Fill the cap with
-     items that sort between the two, so the step makes the cut and its parent
-     does not. The panel draws a step inside its parent, so shipping it alone
-     made it read as a top-level deliverable the user could accept. */
+  // Place the parent beyond the old 80-card limit and its step near the front.
   for (let index = 0; index < 80; index += 1) {
     const id = `fill-${String(index).padStart(2, '0')}`
     upsertItem(root, { id, title: `Fill ${index}`, owner: 'builder', status: 'in_progress', kind: 'gated' })
@@ -634,6 +646,8 @@ test('a step never outlives its parent in the panel payload', () => {
   const state = buildPanelState(root)
   const ids = state.cards.map((entry) => entry.id)
   assert.equal(state.itemsTotal, 83)
+  assert.equal(new Set(ids).size, 83)
+  assert.equal(ids.length, state.itemsTotal)
   assert.ok(ids.includes('late-step'), 'the step that made the cut is missing')
   assert.ok(ids.includes('late-gate'), 'the parent of a shipped step is not in the payload')
   const gate = state.cards.find((entry) => entry.id === 'late-gate')

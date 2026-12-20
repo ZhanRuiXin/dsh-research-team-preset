@@ -154,6 +154,7 @@ const agent = { id: 'lead-agent' }
  * provide.
  */
 function lifecycleContext(root) {
+  const hooks = {}
   const tools = {}
   const activations = []
   const interrupts = []
@@ -175,6 +176,7 @@ function lifecycleContext(root) {
   }
   const events = []
   const ctx = {
+    on(name, fn) { hooks[name] = fn },
     logger: { info() {}, warn() {} },
     tools: {
       register(definition) {
@@ -231,7 +233,7 @@ function lifecycleContext(root) {
   }
   sealServices(ctx, ['sandboxPolicy', 'sessionQuery'])
   apply(ctx, { enabled: true, freshProvider: 'spawn', forkProvider: 'fork' })
-  return { ctx, tools, activations, interrupts, archivedIds, children, lead, events }
+  return { ctx, tools, activations, interrupts, archivedIds, children, lead, events, hooks }
 }
 
 function writeMember(root, row) {
@@ -556,6 +558,20 @@ test('the reviewer inherits the Lead sandbox mode and is not gated as read-only'
   assert.equal(guards[0]({ agent: { session: { id: 'child-1' } }, name: 'write' }), undefined)
 })
 
+test('the advisor retains write protection when the membership ledger fails', async t => {
+  writeSettingsFile(v2File())
+  const {tools, guards, events} = fakeContext()
+  const cwd = memberRoot()
+  t.after(() => fs.rmSync(cwd, {recursive:true,force:true}))
+  fs.writeFileSync(path.join(cwd,'.research'),'not a directory')
+  await assert.rejects(tools.spawn_teammate_with_model.execute(
+    {role:'advisor',description:'Review',prompt:'Review the plan.'},
+    {agent:{...agent,session:{header:{cwd}}}}
+  ), /ledger/)
+  assert.ok(guards[0]({agent:{session:{id:'child-1'}},name:'write'}))
+  assert.equal(events[0].data.mode,'read-only')
+})
+
 test('the advisor stays read-only even when the Lead has broader access', async () => {
   writeSettingsFile(v2File())
   const { tools, events } = fakeContext({ defaultMode: 'workspace-write', leadMode: 'danger-full-access' })
@@ -720,6 +736,223 @@ test('a teammate re-created under a reserved alias is shown by its role', async 
   assert.equal(listed.archived.length, 1)
 })
 
+function lifecycleMember(role = 'builder') {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  writeMember(root, { id: 'child-1', name: role, role })
+  const env = lifecycleContext(root)
+  env.children.push({ id: 'child-1', path: role, mode: 'continuable' })
+  const call = (op, args = {}) => env.tools.research_team_member.execute({ op, member: role, ...args }, { agent: env.lead })
+  const reset = () => call('reset', { description: 'next assignment', prompt: 'Take over.' })
+  return { ...env, root, call, reset }
+}
+
+function waitingTeam() {
+  const env = lifecycleMember()
+  const sent = []
+  const child = {status:'running'}
+  env.lead.inbox = {nextTurn:[],nextStep:[]}
+  env.lead.steer = msg => sent.push(msg)
+  env.ctx.agents.get = id => id === env.lead.id ? env.lead : child
+  const task = {id:'t-build',owner:'builder',title:'Implementation',status:'in_progress',next:'Run tests'}
+  upsertItem(env.root, task)
+  const checkpoint = () => env.call('checkpoint',{mode:'waiting',returns:[{item:task.id,member:'builder',event:'test result',next:'Inspect output',fallback:'reviewer'}]})
+  const stop = (signal = new AbortController().signal) => env.hooks['agent/turn-stopping']({agent:env.lead,turn:1,signal})
+  return {...env,task,child,sent,checkpoint,stop}
+}
+
+test('a live handoff permits yield; a lost source triggers one bounded check', async () => {
+  const env = waitingTeam()
+  assert.equal((await env.checkpoint()).canYield,true)
+  await env.stop()
+  assert.equal(env.sent.length,0)
+  env.child.status = 'idle'
+  await env.stop()
+  await env.stop()
+  assert.equal(env.sent.length,1)
+  assert.match(env.sent[0].content[0].text,/t-build.*builder.*reviewer/)
+  assert.notEqual(env.sent[0].source.kind,'user')
+  assert.equal((await env.checkpoint()).canYield,false)
+})
+
+test('pending returns, cancellation, pauses and changed work suppress recovery', async () => {
+  for (const cause of ['pending','abort','pause','change','input','archived']) {
+    const env = waitingTeam()
+    await env.checkpoint()
+    env.child.status = 'idle'
+    if (cause === 'pending') env.lead.inbox.nextTurn.push({})
+    if (cause === 'pause') await env.call('checkpoint',{mode:'paused',reason:'User requested pause'})
+    if (cause === 'change') upsertItem(env.root,{...env.task,next:'Different step'})
+    if (cause === 'input') env.hooks['agent/inbox/claimed']({agent:env.lead,message:{source:{kind:'user'}}})
+    if (cause === 'archived') env.archivedIds.push('child-1')
+    await env.stop(cause === 'abort' ? AbortSignal.abort() : undefined)
+    assert.equal(env.sent.length,0,cause)
+  }
+})
+
+test('a manifest or empty checkpoint is not a live return source', async () => {
+  const env = waitingTeam()
+  await assert.rejects(env.call('checkpoint',{mode:'waiting',returns:[]}),/return/i)
+  const route = {item:env.task.id,member:'builder',event:'exit',next:'read log',fallback:'lead',job:'job-17'}
+  await assert.rejects(env.call('checkpoint',{mode:'waiting',returns:[route]}),/Runner/)
+  upsertItem(env.root,{...env.task,owner:'runner'})
+  await assert.rejects(env.checkpoint(),/owner/)
+})
+
+test('completion supersedes a temporary blocker and cannot be weakened by another blocker', async () => {
+  const env = waitingTeam()
+  const mark = mode => env.call('checkpoint',{mode,reason:'Verified condition'})
+  await mark('blocked')
+  assert.equal((await mark('complete')).mode,'complete')
+  assert.equal((await mark('blocked')).mode,'complete')
+  await assert.rejects(env.checkpoint(),/complete/)
+})
+
+test('late settlements cannot reopen a paused loop', async () => {
+  const env = waitingTeam()
+  await env.call('checkpoint',{mode:'paused',reason:'User pause'})
+  const claim = kind => env.hooks['agent/inbox/claimed']({agent:env.lead,message:{source:{kind}}})
+  claim('subagent-settled')
+  await assert.rejects(env.checkpoint(),/paused/)
+  const {reminderFor} = await import('../plugin/reminder.js')
+  assert.match(reminderFor(env.ctx,{agent:env.lead}),/Research paused/)
+  claim('user')
+  await assert.rejects(env.checkpoint(),/paused/)
+  const resumed = await env.call('checkpoint',{mode:'waiting',resumeAuthorized:true,returns:[{item:'t-build',member:'builder',event:'result',next:'Inspect',fallback:'lead'}]})
+  assert.equal(resumed.canYield,true)
+})
+
+test('runner job notifications are reported, not treated as host-verified live agents', async () => {
+  const env = lifecycleMember('runner')
+  upsertItem(env.root,{id:'t-run',owner:'runner',title:'Train',status:'in_progress'})
+  const route = {item:'t-run',member:'runner',event:'exit',next:'check artifacts',fallback:'lead'}
+  const check = input => env.call('checkpoint',{mode:'waiting',returns:[input]})
+  assert.equal((await check(route)).canYield,false)
+  const receipt = await check({...route,job:'job-17'})
+  assert.equal(receipt.returns[0].source,'reported-job')
+  assert.equal(receipt.receiver,'lead')
+  assert.equal(receipt.canYield,null)
+  assert.match(receipt.action,/verify/i)
+})
+
+test('member assessments survive list and panel reads, and account for live changes', async () => {
+  const env = lifecycleMember()
+  const result = await env.call('assess', { lostContext: true, handoff: 'Use config A.' })
+  assert.equal(result.health.level, 'reset')
+  assert.equal((await env.call('list')).active[0].health.level, 'reset')
+  const {panelState} = await import('../plugin/index.js')
+  const panel = await panelState(env.ctx,env.root,env.lead.id)
+  assert.equal(panel.team[1].health,undefined)
+  env.ctx.agents.get = () => ({status:'running'})
+  await assert.rejects(env.reset(), /running/)
+  assert.equal(env.activations.length,0)
+})
+
+test('reset and archive protect unsaved state; fresh member inherits the handoff', async () => {
+  const env = lifecycleMember()
+  await env.call('assess',{unsaved:true})
+  await assert.rejects(env.reset(), /unsaved/)
+  await assert.rejects(env.call('archive'), /unsaved/)
+  await env.call('assess',{unsaved:false,lostContext:true,handoff:'Keep seed 42.'})
+  await env.reset()
+  assert.match(env.activations[0].prompt[0].text,/Keep seed 42/)
+})
+
+test('archive refusal never activates a replacement', async () => {
+  const env = lifecycleMember()
+  env.ctx.workspaceRegistry.archiveSession = async (_, options) => {
+    assert.notEqual(options?.stopActivity, true)
+    throw new Error('activity still present')
+  }
+  await assert.rejects(env.reset(), /activity still present/)
+  assert.deepEqual(env.activations,[])
+  assert.deepEqual(env.interrupts,[])
+})
+
+test('a runner cannot be replaced if training begins while the host archives', async () => {
+  const env = lifecycleMember('runner')
+  const archive = env.ctx.workspaceRegistry.archiveSession
+  env.ctx.workspaceRegistry.archiveSession = async id => {
+    await archive(id)
+    const dir = path.join(env.root,'runs','new-run')
+    fs.mkdirSync(dir,{recursive:true})
+    fs.writeFileSync(path.join(dir,'manifest.json'), JSON.stringify({state:'running'}))
+  }
+  await assert.rejects(env.reset(), /running_runs/)
+  assert.deepEqual(env.archivedIds,[])
+  assert.deepEqual(env.activations,[])
+})
+
+test('an unrelated assessment cannot silently clear known unsaved work', async () => {
+  const env = lifecycleMember()
+  await env.call('assess',{unsaved:true})
+  await assert.rejects(env.call('assess',{failures:2}),/unsaved/)
+  await assert.rejects(env.reset(),/unsaved/)
+  await env.call('assess',{unsaved:false,failures:2})
+  assert.equal((await env.reset()).started.name,'builder-2')
+})
+
+test('overlapping resets cannot create two successors', async () => {
+  const env = lifecycleMember()
+  const attempts = await Promise.allSettled([env.reset(),env.reset()])
+  assert.equal(attempts.filter(a=>a.status==='fulfilled').length,1)
+  assert.equal(env.activations.length,1)
+})
+
+test('an ambiguous activation that created a child must not revive its predecessor', async () => {
+  const env = lifecycleMember()
+  const spawn = env.ctx.subagents.startActivation
+  env.ctx.subagents.startActivation = async spec => {
+    assert.deepEqual(env.archivedIds,['child-1'])
+    await spawn(spec)
+    throw new Error('lost acknowledgement')
+  }
+  await assert.rejects(env.reset(), /lost acknowledgement/)
+  assert.deepEqual(env.archivedIds,['child-1'])
+  assert.equal((await env.call('list')).active[0].name,'builder-2')
+})
+
+test('retirement cannot silently ignore an inline unsaved observation', async () => {
+  const env = lifecycleMember()
+  for (const op of ['reset','archive']) {
+    await assert.rejects(env.call(op, {unsaved:true, description:'replace',prompt:'new work'}), /assess/)
+  }
+  assert.deepEqual(env.archivedIds,[])
+  assert.equal(env.activations.length,0)
+})
+
+test('reassignment during archive invalidates even a pending task', async () => {
+  const env = lifecycleMember()
+  const item = {id:'t-next-job',owner:'builder',status:'todo',title:'Build'}
+  upsertItem(env.root,item)
+  const archive = env.ctx.workspaceRegistry.archiveSession
+  env.ctx.workspaceRegistry.archiveSession = async id => {
+    await archive(id)
+    upsertItem(env.root,{...item,owner:'writer'})
+  }
+  await assert.rejects(env.call('reset',{item:item.id}),/work item changed/i)
+  assert.deepEqual(env.archivedIds,[])
+  assert.equal(env.activations.length,0)
+})
+
+test('a missing ledger entry cannot hide an uncertain replacement from restore or spawn guards', async () => {
+  const env = lifecycleMember()
+  const spawn = env.ctx.subagents.startActivation
+  env.ctx.subagents.startActivation = async spec => { await spawn(spec); throw new Error('lost acknowledgement') }
+  const append = fs.appendFileSync
+  try {
+    fs.appendFileSync = (file,...args) => {
+      if (file === path.join(env.root,'.research','team','members.jsonl')) throw new Error('read only')
+      return append(file,...args)
+    }
+    await assert.rejects(env.reset(), /ledger/)
+  } finally { fs.appendFileSync = append }
+  assert.deepEqual(env.archivedIds,['child-1'])
+  await assert.rejects(env.call('restore'),/reconcile/)
+  await assert.rejects(env.tools.spawn_teammate_with_model.execute({role:'builder',description:'next',prompt:'begin'},{agent:env.lead}),/reconcile/)
+  assert.equal(env.activations.length,1)
+})
+
 test('a failed replacement leaves the old member in place', async () => {
   writeSettingsFile(v2File())
   const root = memberRoot()
@@ -771,6 +1004,31 @@ test('an unrelated subagent under the Lead is not a team member', async () => {
     /not a Research Team member/
   )
   assert.deepEqual(env.archivedIds, [])
+})
+
+test('a new Lead in the same project starts each role at one despite foreign archives', async () => {
+  writeSettingsFile(v2File())
+  const root = memberRoot()
+  const env = lifecycleContext(root)
+  for (const role of ['designer','advisor','runner','reviewer','builder','data','researcher','writer']) {
+    writeMember(root,{id:`old-${role}`,name:`${role}-2`,role,archived:true,leadId:'previous'})
+    writeMember(root,{id:`legacy-${role}`,name:`${role}-5`,role,archived:true})
+    const result = await env.tools.spawn_teammate_with_model.execute({role,description:'New work',prompt:'Start.'},{agent:env.lead})
+    assert.equal(result.member.name,`${role}-1`)
+    assert.equal(readTeamMembers(root).get(result.sessionId).leadId,env.lead.id)
+  }
+  const list = await env.tools.research_team_member.execute({op:'list'},{agent:env.lead})
+  assert.equal(list.archived.length,0)
+})
+
+test('reset ignores unrelated active and archived aliases but retains local reservations', async () => {
+  const env = lifecycleMember('runner')
+  writeMember(env.root,{id:'foreign',name:'runner-9',role:'runner',leadId:'different'})
+  writeMember(env.root,{id:'legacy',name:'runner-6',role:'runner',archived:true})
+  assert.equal((await env.reset()).started.name,'runner-2')
+  assert.equal(readTeamMembers(env.root).get('child-1').leadId,env.lead.id)
+  env.children.splice(0,1)
+  assert.deepEqual((await env.call('list')).archived.map(row=>row.name),['runner'])
 })
 
 test('the first teammate of a role takes alias -1 and the role admits one active member', async () => {

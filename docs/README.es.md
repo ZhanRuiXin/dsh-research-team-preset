@@ -4,7 +4,7 @@
 
 **Un preset de agente de DSH que convierte una sesión en un pequeño equipo de investigación coordinado.**
 
-**Versión 0.4.1** · **Actualizado 2026-12-13**
+**Versión 0.5.0** · **Actualizado 2026-12-20**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <strong>Español</strong> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -78,20 +78,20 @@ Este preset se distribuye como bundle DSH y se publica en npm como `dsh-research
 
 1. **Habilita los bundles necesarios** en el perfil de destino: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). Las integraciones opcionales de arriba se pueden añadir ahora o más tarde.
 2. Abre **Ajustes → Plugins** y haz clic en **Añadir**.
-3. Pega el origen de instalación: `dsh-research-team-preset@0.4.1` para el paquete npm, `github:ZhanRuiXin/dsh-research-team-preset#v0.4.1` para fijar el código fuente, o `link:/absolute/path/to/dsh-research-team-preset` para un checkout local.
+3. Pega el origen de instalación: `dsh-research-team-preset@0.5.0` para el paquete npm, `github:ZhanRuiXin/dsh-research-team-preset#v0.5.0` para fijar el código fuente, o `link:/absolute/path/to/dsh-research-team-preset` para un checkout local.
 4. **Reinicia DSH.** Las filas del preset y la mitad cliente del bundle se cargan al iniciar.
 5. **Comprueba que el bundle está habilitado** en el mismo perfil, luego **abre una sesión nueva** y elige **Research Team Mode** en el selector de modo.
 
 ### Instalar desde la línea de comandos
 
 ```text
-dsh plugin add dsh-research-team-preset@0.4.1
+dsh plugin add dsh-research-team-preset@0.5.0
 ```
 
 Para fijar el código fuente en lugar del registro:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.4.1
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.5.0
 ```
 
 > El modo es un bundle a nivel de perfil: instalarlo en un perfil no lo habilita en otro. Repite la instalación y los prerrequisitos en cada perfil.
@@ -197,7 +197,7 @@ El panel es un módulo propio en `panel/`, separado del formulario de ajustes, y
 
 La sección del equipo lista a todos los miembros activos del equipo en ejecución, con el Lead primero: nombre, rol, modelo y si el miembro está en ejecución, inactivo, arrancando o fallido, además del elemento de trabajo que posee. Lee el equipo en vivo del árbol de subagentes del Lead, así que es una vista del estado en ejecución, no un registro; cuando una sesión antigua creó sus compañeros antes de que los subagentes llevaran nombre, el panel recupera sus nombres de los registros `team/member` de la sesión en lugar de mostrar ids de sesión. Lista los compañeros del propio preset: nombres de rol estándar, hijos registrados cuando los inició `spawn_teammate_with_model` y miembros heredados del plantel. Los miembros archivados se ocultan de esta sección; `research_team_member op=list` todavía los informa con su motivo y el disparador registrado. Los subagentes que otros plugins crean bajo el mismo Lead no se muestran.
 
-El designer posee las tarjetas que describen el método y el builder las que describen la implementación, en los grupos que defina el proyecto; el advisor las lee antes de revisar una decisión de diseño o implementación, y el reviewer las contrasta en la puerta de resultados. Arrastra con el botón central del ratón para desplazar el lienzo, acerca desde la barra de herramientas y arrastra un rectángulo sobre los nodos para seleccionarlos y anotarlos. La sección de experimentos muestra primero todas las ejecuciones sin terminar —en curso, aprobadas pero aún sin iniciar en una cola de lanzamiento visible, pendientes de aprobación y planificadas—, después el historial reciente de terminadas (tras el conmutador 已完成, limitado a las 40 más nuevas con el total indicado), y cuánto llevan en marcha o cuánto tardaron. Cada ejecución sigue un ciclo de vida explícito (planificada, pendiente de aprobación, aprobada, en curso, completada, detenida, fallida o rechazada), y el agente lo impulsa con la herramienta `research_experiment`: register escribe la regla de decisión, las semillas y el presupuesto; start se niega hasta que el usuario apruebe o el modo del proyecto sea automático; finish registra completada, detenida o fallida con un motivo. La cabecera de la sección lleva un conmutador de aprobación (requiere aprobación / automático), una ejecución en espera de aprobación muestra botones de aprobar y rechazar que escriben en su manifiesto, y la lista se desplaza dentro de su propia caja cuando crece.
+El designer posee las tarjetas que describen el método y el builder las que describen la implementación, en los grupos que defina el proyecto; el advisor las lee antes de revisar una decisión de diseño o implementación, y el reviewer las contrasta en la puerta de resultados. Arrastra con el botón central del ratón para desplazar el lienzo, acerca desde la barra de herramientas y arrastra un rectángulo sobre los nodos para seleccionarlos y anotarlos. La sección de experimentos muestra primero todas las ejecuciones sin terminar —en curso, aprobadas pero aún sin iniciar en una cola de lanzamiento visible, pendientes de aprobación y planificadas—, después el historial completo de ejecuciones terminadas (tras el conmutador 已完成, con el total indicado), y cuánto llevan en marcha o cuánto tardaron. Cada ejecución sigue un ciclo de vida explícito (planificada, pendiente de aprobación, aprobada, en curso, completada, detenida, fallida o rechazada), y el agente lo impulsa con la herramienta `research_experiment`: register escribe la regla de decisión, las semillas y el presupuesto; start se niega hasta que el usuario apruebe o el modo del proyecto sea automático; finish registra completada, detenida o fallida con un motivo. La cabecera de la sección lleva un conmutador de aprobación (requiere aprobación / automático), una ejecución en espera de aprobación muestra botones de aprobar y rechazar que escriben en su manifiesto, y la lista se desplaza dentro de su propia caja cuando crece.
 
 ## Registro de trabajo y coordinación
 

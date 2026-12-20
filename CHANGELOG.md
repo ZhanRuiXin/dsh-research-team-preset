@@ -1,10 +1,17 @@
 # Changelog
 
-All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.4.1.
+All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.5.0.
 
-## Unreleased
+## 0.5.0 — 2026-12-20
 
-- Unfinished experiments can no longer be hidden by finished-run history. `buildPanelState`, `research_experiment op=list`, `research_state`, the Research panel and the ledger reminder now share one contract in `plugin/runs.js`: every unfinished run is listed first (running, approved not started as the visible launch queue, awaiting approval, planned), then only finished history remains capped, at the newest 40 with `runsTotal`/`openRunsTotal`/`finishedRunsTotal`/`finishedRunsShown` reported. A project with 385 finished runs and 8 approved-not-started records now shows all 8 in the panel, list, state and reminder; the panel's 已完成 count reports the full finished total and labels the capped recent slice truthfully.
+- Research teams now use message-driven checkpoints by default. The Lead records what it is waiting for, honors pauses and follows up on returned work without a polling loop. Checkpoints do not guarantee recovery after a host restart.
+- Experiment policies retain user constraints across turns. Launch checks account for approvals, dependencies, priorities, readiness and exclusive resources. Stop checks distinguish an estimate from an authorized limit. These tools do not launch or terminate processes.
+- Teams can assess handoff safety before replacing a member. Each Lead numbers its own roles independently. Existing aliases remain valid.
+- Designs and work items can link architecture cards. Retired cards move to a restorable archive by default unless still in use. You can turn this off per project. Experiments can pin card versions; changed pins require review before launch.
+- The panel separates approved runs from completed runs with blue and green badges. Dispatch details and long blockers are expandable. A temporary dismissal hides the outdated-backend notice without disabling its safety check.
+- Upgrade the preset and its bundled panel together after active tasks finish. Previously registered experiments without architecture pins remain supported. No historical cards are bulk archived on upgrade.
+
+- The Research panel now includes every work item and experiment. Unfinished runs appear first, followed by the complete history, newest first. Expanding completed records no longer hides older entries. The experiment list and team state payloads use the same ordering and totals.
 - Prompt guidance now says queue state, idle capacity and start delays are research-relevant state the Lead reports; single-resource concurrency limits launches, not registration or display; a next candidate is queue-ready only after code, config, launcher and required scientific review finish during the current run; throughput is compute-busy time and next-run readiness, not registration, approval or PASS counts; and the reviewer gates claim-changing validity only, leaving hashes, pins, schema/config, imports, launcher syntax and typos to scripts, CI and owner tests. The builder runs the smallest deterministic regression that crosses the epoch/batch/restart boundary a claim depends on; mechanical fixes do not trigger a new reviewer gate.
 
 ## 0.4.1 — 2026-12-13

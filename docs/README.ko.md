@@ -4,7 +4,7 @@
 
 **하나의 세션을 작고 긴밀하게 협력하는 연구 팀으로 바꾸는 DSH 에이전트 프리셋입니다.**
 
-**버전 0.4.1** · **업데이트 2026-12-13**
+**버전 0.5.0** · **업데이트 2026-12-20**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <strong>한국어</strong> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -79,20 +79,20 @@ Research Team Mode는 **프로필 수준 DSH 번들**입니다. 이 번들은 �
 
 1. 대상 프로필에서 필요한 번들을 **활성화**합니다. Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). 위의 선택적 연동은 지금 추가해도 되고 나중에 추가해도 됩니다.
 2. **설정 → 플러그인**을 열고 **추가**를 클릭합니다.
-3. 설치 소스를 붙여넣습니다: npm 패키지는 `dsh-research-team-preset@0.4.1`, 소스를 고정하려면 `github:ZhanRuiXin/dsh-research-team-preset#v0.4.1`, 로컬 체크아웃은 `link:/absolute/path/to/dsh-research-team-preset`.
+3. 설치 소스를 붙여넣습니다: npm 패키지는 `dsh-research-team-preset@0.5.0`, 소스를 고정하려면 `github:ZhanRuiXin/dsh-research-team-preset#v0.5.0`, 로컬 체크아웃은 `link:/absolute/path/to/dsh-research-team-preset`.
 4. **DSH를 재시작합니다.** 프리셋 행과 번들의 클라이언트 부분은 시작 시 로드됩니다.
 5. **같은 프로필에서 번들이 활성화되어 있는지 확인**한 뒤, **새 세션을 열고** 모드 선택기에서 **Research Team Mode**를 선택합니다.
 
 ### 명령줄에서 설치
 
 ```text
-dsh plugin add dsh-research-team-preset@0.4.1
+dsh plugin add dsh-research-team-preset@0.5.0
 ```
 
 레지스트리 대신 소스를 고정하려면:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.4.1
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.5.0
 ```
 
 > 이 모드는 프로필 수준 번들입니다. 한 프로필에 설치해도 다른 프로필에서는 활성화되지 않습니다. 프로필마다 설치와 사전 요구사항을 반복하세요.
@@ -199,7 +199,7 @@ Lead가 실행을 승인하고, runner는 사전 기록 없이는 시작을 거�
 팀 섹션은 실행 중인 팀의 모든 활성 멤버를 Lead를 맨 앞에 두고 나열합니다. 이름, 역할, 모델, 멤버가 실행 중인지 대기 중인지 시작 중인지 실패했는지, 그리고 그 멤버가 소유한 작업 항목입니다. 이 섹션은 Lead의 하위 에이전트 트리에서 실행 중인 팀을 읽으므로 로그가 아니라 실행 상태 뷰입니다. 오래된 세션이 하위 에이전트가 이름을 가지기 전에 팀원을 만들었다면 패널은 세션 id를 보여 주는 대신 세션의 `team/member` 기록에서 이름을 복구합니다. 표준 역할 이름, `spawn_teammate_with_model`이 시작할 때 기록한 자식, 레거시 로스터 멤버 등 프리셋 자체의 팀원만 나열합니다. 보관된 멤버는 이 섹션에서 숨겨지며, `research_team_member op=list`는 이유와 기록된 트리거를 함께 계속 보고합니다. 같은 Lead 아래에서 다른 플러그인이 만든 하위 에이전트는 표시되지 않습니다.
 
 방법을 설명하는 카드는 designer가, 구현을 설명하는 카드는 builder가 소유하며, 어떤 그룹으로 나눌지는 프로젝트가 정의합니다. advisor는 설계나 구현 결정을 검토하기 전에 이 카드들을 읽고, reviewer는 결과 게이트에서 대조합니다. 가운데 마우스 버튼으로 드래그해 캔버스를 이동하고, 도구 모음에서 확대하며, 노드 위로 상자를 드래그해 선택해 주석을 남길 수 있습니다.
-실험 섹션은 모든 미완료 실행을 먼저 나열합니다 — 실행 중, 승인되었지만 시작되지 않은 실행(보이는 실행 대기열), 승인 대기, 계획됨 — 그다음 최근 완료 기록을 已完成 토글 뒤에 최신 40개까지 제한해 총수와 함께 보여 주며, 각 실행이 얼마나 진행되었는지 또는 얼마나 걸렸는지 보여 줍니다. 모든 실행은 하나의 명시적 생애 주기(계획됨, 승인 대기, 승인됨, 실행 중, 완료, 중지, 실패, 거부)를 따르고, 에이전트는 `research_experiment` 도구로 이를 진행합니다. register는 판단 규칙, 시드, 예산을 쓰고, start는 사용자가 승인하거나 프로젝트 모드가 자동이기 전까지 거부하며, finish는 완료, 중지, 실패를 이유와 함께 기록합니다. 섹션 헤더에는 승인 전환(승인 필요 / 자동)이 있고, 승인을 기다리는 실행은 매니페스트에 기록하는 승인과 거절 버튼을 보여 주며, 목록은 커지면 자기 상자 안에서 스크롤됩니다.
+실험 섹션은 모든 미완료 실행을 먼저 나열합니다 — 실행 중, 승인되었지만 시작되지 않은 실행(보이는 실행 대기열), 승인 대기, 계획됨 — 그다음 已完成 토글을 통해 전체 완료 기록을 총수와 함께 보여 주며, 각 실행이 얼마나 진행되었는지 또는 얼마나 걸렸는지 보여 줍니다. 모든 실행은 하나의 명시적 생애 주기(계획됨, 승인 대기, 승인됨, 실행 중, 완료, 중지, 실패, 거부)를 따르고, 에이전트는 `research_experiment` 도구로 이를 진행합니다. register는 판단 규칙, 시드, 예산을 쓰고, start는 사용자가 승인하거나 프로젝트 모드가 자동이기 전까지 거부하며, finish는 완료, 중지, 실패를 이유와 함께 기록합니다. 섹션 헤더에는 승인 전환(승인 필요 / 자동)이 있고, 승인을 기다리는 실행은 매니페스트에 기록하는 승인과 거절 버튼을 보여 주며, 목록은 커지면 자기 상자 안에서 스크롤됩니다.
 
 ## 작업 로그와 협업
 

@@ -4,7 +4,7 @@
 
 **A DSH agent preset that turns one session into a small, coordinated research team.**
 
-**Version 0.4.1** · **Updated 2026-12-13**
+**Version 0.5.0** · **Updated 2026-12-20**
 
 <p align="center"><strong>English</strong> · <a href="docs/README.zh-CN.md">简体中文</a> · <a href="docs/README.zh-TW.md">繁體中文</a> · <a href="docs/README.ja.md">日本語</a> · <a href="docs/README.ko.md">한국어</a> · <a href="docs/README.de.md">Deutsch</a> · <a href="docs/README.fr.md">Français</a> · <a href="docs/README.es.md">Español</a> · <a href="docs/README.pt-BR.md">Português (Brasil)</a> · <a href="docs/README.ru.md">Русский</a> · <a href="docs/README.ar.md">العربية</a> · <a href="docs/README.hi.md">हिन्दी</a></p>
 
@@ -79,20 +79,20 @@ This preset ships as a DSH bundle and is published on npm as `dsh-research-team-
 
 1. **Enable the required bundles** in the target profile: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). The optional integrations above can be added now or later.
 2. Open **Settings → Plugins** and click **Add**.
-3. Paste the install spec: `dsh-research-team-preset@0.4.1` for the npm package, `github:ZhanRuiXin/dsh-research-team-preset#v0.4.1` to pin the source, or `link:/absolute/path/to/dsh-research-team-preset` for a local checkout.
+3. Paste the install spec: `dsh-research-team-preset@0.5.0` for the npm package, `github:ZhanRuiXin/dsh-research-team-preset#v0.5.0` to pin the source, or `link:/absolute/path/to/dsh-research-team-preset` for a local checkout.
 4. **Restart DSH.** Preset rows and the client half of the bundle load at startup.
 5. **Check the bundle is enabled** in the same profile, then **open a new session** and select **Research Team Mode** in the mode selector.
 
 ### Install from the CLI
 
 ```text
-dsh plugin add dsh-research-team-preset@0.4.1
+dsh plugin add dsh-research-team-preset@0.5.0
 ```
 
 To pin the source instead of the registry:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.4.1
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.5.0
 ```
 
 > The mode is a profile-level bundle: installing it in one profile does not enable it in another. Repeat the install and prerequisite steps per profile.
@@ -199,7 +199,7 @@ The panel ships as its own module under `panel/`, separate from the settings for
 The team section lists every active member of the running team, with the Lead first: name, role, model and whether the member is running, idle, starting or failed, plus the work item it owns. It reads the live team from the Lead's subagent tree, so it is a running-state view rather than a log; when an older session created its teammates before subagents carried names, the panel recovers their names from the session's `team/member` records instead of showing session ids. It lists the preset's own teammates: standard-role names, children recorded when `spawn_teammate_with_model` started them, and legacy roster members. Archived members are hidden from this section; `research_team_member op=list` still reports them with their reason and recorded trigger. Subagents other plugins create under the same Lead are not shown.
 
 The designer owns the cards that describe the method and the builder owns the cards that describe the implementation, in whatever groups the project defines; the advisor reads them before reviewing a design or implementation decision, and the reviewer checks them at the results gate. Drag with the middle mouse button to pan the canvas, zoom from the toolbar, and drag a box over nodes to select them for an annotation.
-The experiment section lists every unfinished run first — running, approved not started in a visible launch queue, awaiting approval and planned — then recent finished history (behind the 已完成 toggle, capped at the newest 40 with the total shown), and shows how long each run has been going or how long it took. Every run follows one explicit lifecycle (planned, awaiting approval, approved, running, completed, stopped, failed or rejected), and the agent drives it with the `research_experiment` tool: register writes the decision rule, seeds and budget; start refuses until the user approves or the project mode is automatic; finish records completed, stopped or failed with a reason. The section header carries an approval switch (requires approval / auto), a run waiting for approval shows approve and reject buttons that write into its manifest, and the list scrolls inside its own box once it grows.
+The experiment section lists every unfinished run first — running, approved not started in a visible launch queue, awaiting approval and planned — then all finished runs (expand the completed count to see the full history), and shows how long each run has been going or how long it took. Every run follows one explicit lifecycle (planned, awaiting approval, approved, running, completed, stopped, failed or rejected), and the agent drives it with the `research_experiment` tool: register writes the decision rule, seeds and budget; start refuses until the user approves or the project mode is automatic; finish records completed, stopped or failed with a reason. The section header carries an approval switch (requires approval / auto), a run waiting for approval shows approve and reject buttons that write into its manifest, and the list scrolls inside its own box once it grows.
 
 ## Worklog and coordination
 

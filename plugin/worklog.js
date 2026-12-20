@@ -21,6 +21,8 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { isRetired, retireLinks } from './architecture-life.js'
+import { sanitizeCardId, readArchitectureCard } from './architecture-store.js'
 
 export const ITEM_STATUSES = Object.freeze(['todo', 'in_progress', 'in_review', 'blocked', 'done', 'canceled'])
 export const ITEM_KINDS = Object.freeze(['gated', 'internal'])
@@ -199,6 +201,31 @@ function openStepsOf(root, id) {
   )
 }
 
+function architectureIds(value) {
+  return Array.isArray(value) ? [...new Set(value.map(sanitizeCardId).filter(Boolean))] : []
+}
+
+// Never mistake a malformed patch or a misspelled successor for retirement.
+function linkError(root,kind,previous,value,status) {
+  const before = previous?.architectures ?? []
+  if (before.length && value !== undefined && (!Array.isArray(value) || value.some(id => !sanitizeCardId(id)))) {
+    return 'Check the replacement architecture IDs.'
+  }
+  const ids = architectureIds(value ?? before)
+  const replacing = before.some(id => !ids.includes(id))
+  for (const id of ids) {
+    const added = !before.includes(id)
+    if (isRetired(kind,status)) {
+      if (added && previous?.id) return 'Link a successor to its own active record before closing the old one.'
+      continue
+    }
+    if (!added && !isRetired(kind,previous?.status)) continue
+    const card = readArchitectureCard(root,id)
+    if (card?.archived) return `Restore architecture ${id} before linking it to active work.`
+    if (replacing && card?.id !== id) return `Check the replacement architecture ID: ${id}.`
+  }
+}
+
 function normalizeItem(input) {
   const status = ITEM_STATUSES.includes(input.status) ? input.status : 'todo'
   const kind = ITEM_KINDS.includes(input.kind) ? input.kind : 'internal'
@@ -238,13 +265,7 @@ function normalizeItem(input) {
           .filter((entry) => entry.path.length > 0 || entry.url.length > 0)
           .slice(0, 20)
       : [],
-    architectures: Array.isArray(input.architectures)
-      ? Array.from(new Set(input.architectures
-          .filter((id) => typeof id === 'string')
-          .map((id) => id.trim().toLowerCase())
-          .filter((id) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)))
-      ).slice(0, 12)
-      : [],
+    architectures: architectureIds(input.architectures),
     checklist: Array.isArray(input.checklist)
       ? input.checklist.map((entry) => ({
           text: short(entry?.text, 300),
@@ -323,6 +344,8 @@ export function upsertItem(root, input = {}) {
   if (id === undefined) return { error: 'id must match [A-Za-z0-9][A-Za-z0-9._-]{0,63}' }
   const previous = readItem(root, id)
   const status = input.status === undefined ? previous?.status ?? 'todo' : input.status
+  const invalidLinks = linkError(root,'item',previous,input.architectures,status)
+  if (invalidLinks) return {error:invalidLinks}
   if (!ITEM_STATUSES.includes(status)) {
     return { error: `status must be one of ${ITEM_STATUSES.join(', ')}` }
   }
@@ -413,6 +436,7 @@ export function upsertItem(root, input = {}) {
     ...input,
     id,
     status,
+    architectures: input.architectures ?? previous?.architectures,
     history,
     kind: input.kind ?? previous?.kind ?? (/^t-/.test(id) ? 'gated' : 'internal'),
     created: previous?.created ?? (typeof input.created === 'string' && input.created !== '' ? input.created : nowIso()),
@@ -443,6 +467,7 @@ export function upsertItem(root, input = {}) {
   writeJson(path.join(dirs.items, `${id}.json`), item)
   return {
     item,
+    ...retireLinks(root,'item',previous,item),
     created: previous === undefined,
     ...(reopened === undefined ? {} : { reopened: reopened.item })
   }
@@ -600,6 +625,7 @@ export function readDesign(root, id) {
     metrics: Array.isArray(parsed.metrics) ? parsed.metrics.map((h) => short(h, 120)) : [],
     budget: short(parsed.budget, 200),
     status: short(parsed.status, 40) || 'draft',
+    architectures: architectureIds(parsed.architectures),
     doc: short(parsed.doc, 200),
     updated: short(parsed.updated, 10)
   }
@@ -618,6 +644,8 @@ export function saveDesign(root, input = {}) {
   const id = validItemId(input.id)
   if (id === undefined) return { error: 'id must match [A-Za-z0-9][A-Za-z0-9._-]{0,63}' }
   const previous = readDesign(root, id) ?? {}
+  const invalidLinks = linkError(root,'design',previous,input.architectures,input.status ?? previous.status)
+  if (invalidLinks) return {error:invalidLinks}
   const design = {
     id,
     title: input.title === undefined ? previous.title ?? '' : short(input.title, 200),
@@ -626,6 +654,7 @@ export function saveDesign(root, input = {}) {
     metrics: Array.isArray(input.metrics) ? input.metrics.map((h) => short(h, 120)) : previous.metrics ?? [],
     budget: input.budget === undefined ? previous.budget ?? '' : short(input.budget, 200),
     status: input.status === undefined ? previous.status ?? 'draft' : short(input.status, 40),
+    architectures: architectureIds(input.architectures ?? previous.architectures),
     doc: input.doc === undefined ? previous.doc ?? `docs/design/${id}.md` : short(input.doc, 200),
     updated: nowDay()
   }
@@ -636,7 +665,7 @@ export function saveDesign(root, input = {}) {
     ensureDir(path.dirname(docPath))
     writeAtomic(docPath, `# ${design.title}\n\n## Question\n\n${design.question || 'TODO'}\n\n## Notes\n\n`)
   }
-  return design
+  return { ...design, ...retireLinks(root,'design',previous,design) }
 }
 
 export function worklogSummary(root) {

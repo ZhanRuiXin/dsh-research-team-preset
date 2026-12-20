@@ -4,7 +4,7 @@
 
 **一个 DSH agent preset，把一次会话变成一个小型、协同工作的研究团队。**
 
-**版本 0.4.1** · **更新 2026-12-13**
+**版本 0.5.0** · **更新 2026-12-20**
 
 <p align="center"><a href="../README.md">English</a> · <strong>简体中文</strong> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -79,20 +79,20 @@ Research Team Mode 是一个 **profile 级 DSH bundle**。它不会安装或启�
 
 1. **在目标 profile 中启用所需的 bundle**：Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness)。上面的可选联动插件可以现在加，也可以稍后再加。
 2. 打开 **设置 → 插件**，点击 **添加**。
-3. 粘贴安装源：npm 包用 `dsh-research-team-preset@0.4.1`；固定源码用 `github:ZhanRuiXin/dsh-research-team-preset#v0.4.1`；本地 checkout 用 `link:/absolute/path/to/dsh-research-team-preset`。
+3. 粘贴安装源：npm 包用 `dsh-research-team-preset@0.5.0`；固定源码用 `github:ZhanRuiXin/dsh-research-team-preset#v0.5.0`；本地 checkout 用 `link:/absolute/path/to/dsh-research-team-preset`。
 4. **重启 DSH。** preset 行与 bundle 的客户端部分在启动时加载。
 5. **确认 bundle 在同一 profile 中已启用**，然后**新建会话**，在模式选择器中选择 **Research Team Mode**。
 
 ### 从命令行安装
 
 ```text
-dsh plugin add dsh-research-team-preset@0.4.1
+dsh plugin add dsh-research-team-preset@0.5.0
 ```
 
 若要固定源码而不是从 registry 安装：
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.4.1
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.5.0
 ```
 
 > 该模式是 profile 级 bundle：在一个 profile 中安装不会在另一个 profile 中启用。每个 profile 都要重复安装与前置步骤。
@@ -199,7 +199,7 @@ builder 实现该设计，runner 执行该设计，reviewer 在提案关卡检�
 团队区列出正在运行的团队的每一位在用成员，Lead 排在最前：名称、角色、模型，以及该成员是在运行、空闲、启动中还是失败，再加上它负责的工作项。它从 Lead 的 subagent 树读取实时团队，因此这是运行状态视图而不是日志；当较早的会话在 subagent 还没有名字时就创建了队友，面板会从会话的 `team/member` 记录里恢复它们的名字，而不是显示会话 id。它列出本 preset 自己的队友：标准角色名、`spawn_teammate_with_model` 启动时记录的成员，以及旧版花名册成员。已归档成员在这一区隐藏，`research_team_member op=list` 仍会连同原因和已记录的触发类型一起报告它们。其他插件在同一个 Lead 下创建的 subagent 不会显示。
 
 描述方法的卡片由 designer 维护，描述实现的卡片由 builder 维护，分成哪些组由项目自己定义；advisor 在评审设计或实现决定前先读这些卡片，reviewer 在结果关卡核对它们。按住鼠标中键拖动可平移画布，从工具栏缩放，并在节点上拖出选框来选中它们以写批注。
-实验区先列出所有未完成的运行——运行中、已批准待启动（显示在启动队列中）、等待批准和计划中——再列出最近已结束的历史（收在「已完成」开关后，最多显示最近 40 条并标出总数），并显示每次已进行或已用的时间。每次运行都遵循一个明确的生命周期（planned、awaiting approval、approved、running、completed、stopped、failed 或 rejected），由 agent 用 `research_experiment` 工具推进：register 写入决策规则、种子与预算；start 在用户批准或项目模式为自动之前拒绝启动；finish 记录 completed、stopped 或 failed 并附原因。区块标题带一个审批开关（需要审批 / 自动），等待批准的运行显示批准与拒绝按钮，按钮写入它的 manifest；条目变多后列表在自己的框内滚动。
+实验区先列出所有未完成的运行——运行中、已批准待启动（显示在启动队列中）、等待批准和计划中——再列出全部历史记录（点击「已完成」即可展开，显示总数），并显示每次已进行或已用的时间。每次运行都遵循一个明确的生命周期（planned、awaiting approval、approved、running、completed、stopped、failed 或 rejected），由 agent 用 `research_experiment` 工具推进：register 写入决策规则、种子与预算；start 在用户批准或项目模式为自动之前拒绝启动；finish 记录 completed、stopped 或 failed 并附原因。区块标题带一个审批开关（需要审批 / 自动），等待批准的运行显示批准与拒绝按钮，按钮写入它的 manifest；条目变多后列表在自己的框内滚动。
 
 ## 工作日志与协作
 

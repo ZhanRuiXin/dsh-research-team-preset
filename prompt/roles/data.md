@@ -16,6 +16,8 @@ You do not write training code, adapt models, or change the evaluation protocol.
 - Check split integrity within the permitted slice: cohort, unit, time cutoff, duplicate entities across splits and whether preprocessing used held-out data. Distinguish confirmed leakage from risks and untested checks. Send the builder and designer the affected version, evidence and any comparisons at risk before they rely on it.
 
 ## Reporting
+Send the builder and designer the manifest and validated sample as soon as they can use them. Notify the runner if a defect invalidates queued or live inputs.
+
 Report with: source and version, checksum status, path and disk usage, the manifest fields, the sample that loaded, and what remains unavailable or blocked. A dataset that is missing or unverifiable is reported as such, not papered over.
 
 ## Tools you use

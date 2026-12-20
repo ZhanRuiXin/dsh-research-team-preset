@@ -4,7 +4,7 @@
 
 **一個把單一工作階段變成小型、協同研究團隊的 DSH agent preset。**
 
-**版本 0.4.1** · **更新 2026-12-13**
+**版本 0.5.0** · **更新 2026-12-20**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <strong>繁體中文</strong> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -79,20 +79,20 @@ Research Team Mode 是**profile 層級的 DSH bundle**。此 bundle 不會安裝
 
 1. **在目標 profile 中啟用必要的 bundle**：Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness)。上述可選整合可以現在或稍後加入。
 2. 開啟 **設定 → 外掛**，點擊 **新增**。
-3. 貼上安裝來源：npm 套件用 `dsh-research-team-preset@0.4.1`；固定原始碼用 `github:ZhanRuiXin/dsh-research-team-preset#v0.4.1`；本機 checkout 用 `link:/absolute/path/to/dsh-research-team-preset`。
+3. 貼上安裝來源：npm 套件用 `dsh-research-team-preset@0.5.0`；固定原始碼用 `github:ZhanRuiXin/dsh-research-team-preset#v0.5.0`；本機 checkout 用 `link:/absolute/path/to/dsh-research-team-preset`。
 4. **重新啟動 DSH。** preset 列與 bundle 的用戶端部分在啟動時載入。
 5. **確認 bundle 在同一個 profile 中已啟用**，然後**開啟新工作階段**，在模式選擇器中選擇 **Research Team Mode**。
 
 ### 從命令列安裝
 
 ```text
-dsh plugin add dsh-research-team-preset@0.4.1
+dsh plugin add dsh-research-team-preset@0.5.0
 ```
 
 若要固定原始碼而不是從 registry 安裝：
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.4.1
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.5.0
 ```
 
 > 此模式是 profile 層級的 bundle：在一個 profile 中安裝不會在另一個 profile 中啟用。每個 profile 都要重複安裝與前置步驟。
@@ -199,7 +199,7 @@ builder 實作該設計，runner 執行該設計，reviewer 在提案關卡檢�
 團隊區塊列出執行中團隊的每位使用中成員，Lead 排在最前：名稱、角色、模型，以及成員是執行中、閒置、啟動中或失敗，還有它擁有的工作項。它從 Lead 的 subagent 樹讀取即時團隊，因此是執行狀態視圖而不是日誌；當較舊的工作階段在 subagent 尚未帶名稱之前就建立了隊友，面板會從工作階段的 `team/member` 記錄還原它們的名稱，而不是顯示工作階段 id。它列出本 preset 自己的隊友：標準角色名稱、`spawn_teammate_with_model` 啟動時記錄的子會話，以及舊版名冊成員。已歸檔的成員會從此區塊隱藏；`research_team_member op=list` 仍會連同原因與已記錄的觸發類型一起回報它們。其他外掛在同一 Lead 下建立的 subagent 不會顯示。
 
 描述方法的卡片由 designer 擁有，描述實作的卡片由 builder 擁有，分成哪些組由專案自行定義；advisor 在審查設計或實作決策前會先讀這些卡片，reviewer 在結果關卡核對它們。按住滑鼠中鍵拖曳可平移畫布，用工具列縮放，並在節點上拖出選取框以選取它們並加上註記。
-實驗區塊先列出所有未完成的執行——執行中、已核准待啟動（顯示在啟動佇列中）、等待核准與已規劃——再列出最近已結束的歷史（收在「已完成」開關後，最多顯示最近 40 筆並標出總數），並顯示每個執行已進行多久或花了多久。每次執行都遵循一個明確的生命週期（已規劃、待核准、已核准、執行中、已完成、已停止、失敗或已拒絕），agent 用 `research_experiment` 工具推進它：register 寫入決策規則、種子與預算；start 會拒絕，直到使用者核准或專案模式為自動；finish 記錄已完成、已停止或失敗並附上原因。區塊標題帶有核准開關（需要核准／自動），等待核准的執行會顯示核准與拒絕按鈕，按鈕會寫入它的 manifest；清單變長後會在自己的框內捲動。
+實驗區塊先列出所有未完成的執行——執行中、已核准待啟動（顯示在啟動佇列中）、等待核准與已規劃——再列出全部歷史記錄（點選「已完成」即可展開，顯示總數），並顯示每個執行已進行多久或花了多久。每次執行都遵循一個明確的生命週期（已規劃、待核准、已核准、執行中、已完成、已停止、失敗或已拒絕），agent 用 `research_experiment` 工具推進它：register 寫入決策規則、種子與預算；start 會拒絕，直到使用者核准或專案模式為自動；finish 記錄已完成、已停止或失敗並附上原因。區塊標題帶有核准開關（需要核准／自動），等待核准的執行會顯示核准與拒絕按鈕，按鈕會寫入它的 manifest；清單變長後會在自己的框內捲動。
 
 ## 工作日誌與協作
 

@@ -4,7 +4,7 @@
 
 **Um preset de agente do DSH que transforma uma sessão em uma pequena equipe de pesquisa coordenada.**
 
-**Versão 0.4.1** · **Atualizado 2026-12-13**
+**Versão 0.5.0** · **Atualizado 2026-12-20**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <strong>Português (Brasil)</strong> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -79,20 +79,20 @@ Este preset é distribuído como bundle DSH e publicado no npm como `dsh-researc
 
 1. **Ative os bundles necessários** no perfil de destino: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). As integrações opcionais acima podem ser adicionadas agora ou depois.
 2. Abra **Configurações → Plugins** e clique em **Adicionar**.
-3. Cole a origem de instalação: `dsh-research-team-preset@0.4.1` para o pacote npm, `github:ZhanRuiXin/dsh-research-team-preset#v0.4.1` para fixar o código-fonte, ou `link:/absolute/path/to/dsh-research-team-preset` para um checkout local.
+3. Cole a origem de instalação: `dsh-research-team-preset@0.5.0` para o pacote npm, `github:ZhanRuiXin/dsh-research-team-preset#v0.5.0` para fixar o código-fonte, ou `link:/absolute/path/to/dsh-research-team-preset` para um checkout local.
 4. **Reinicie o DSH.** As linhas do preset e a metade cliente do bundle carregam na inicialização.
 5. **Verifique se o bundle está habilitado** no mesmo perfil, depois **abra uma nova sessão** e escolha **Research Team Mode** no seletor de modo.
 
 ### Instalar pela linha de comando
 
 ```text
-dsh plugin add dsh-research-team-preset@0.4.1
+dsh plugin add dsh-research-team-preset@0.5.0
 ```
 
 Para fixar o código-fonte em vez do registro:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.4.1
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.5.0
 ```
 
 > O modo é um bundle no nível do perfil: instalá-lo em um perfil não o habilita em outro. Repita a instalação e os pré-requisitos em cada perfil.
@@ -199,7 +199,7 @@ O painel é distribuído como um módulo próprio em `panel/`, separado do formu
 A seção da equipe lista cada membro ativo da equipe em execução, com o Lead primeiro: nome, função, modelo e se o membro está em execução, ocioso, iniciando ou com falha, além do item de trabalho que ele possui. Ela lê a equipe ativa da árvore de subagentes do Lead, então é uma visão do estado em execução, não um log; quando uma sessão mais antiga criou seus colegas antes de os subagentes terem nomes, o painel recupera os nomes dos registros `team/member` da sessão em vez de mostrar ids de sessão. Ela lista os colegas do próprio preset: nomes de funções padrão, filhos registrados quando `spawn_teammate_with_model` os iniciou e membros de elencos antigos. Membros arquivados ficam ocultos nesta seção; `research_team_member op=list` ainda os reporta com seu motivo e o gatilho registrado. Subagentes que outros plugins criam sob o mesmo Lead não são mostrados.
 
 O designer é dono dos cartões que descrevem o método e o builder dos cartões que descrevem a implementação, nos grupos que o projeto definir; o advisor os lê antes de revisar uma decisão de design ou implementação, e o reviewer os confere no portão de resultados. Arraste com o botão do meio do mouse para deslocar a tela, amplie pela barra de ferramentas e arraste uma caixa sobre os nós para selecioná-los e fazer uma anotação.
-A seção de experimentos lista primeiro todas as execuções inacabadas — em andamento, aprovadas mas não iniciadas numa fila de lançamento visível, aguardando aprovação e planejadas —, depois o histórico recente de execuções concluídas (atrás do botão 已完成, limitado às 40 mais recentes com o total exibido), e mostra há quanto tempo cada uma está rodando ou quanto tempo levou. Cada execução segue um ciclo de vida explícito (planejada, aguardando aprovação, aprovada, em andamento, concluída, interrompida, com falha ou rejeitada), e o agente a conduz com a ferramenta `research_experiment`: register grava a regra de decisão, as seeds e o orçamento; start se recusa até o usuário aprovar ou até o modo do projeto ser automático; finish registra concluída, interrompida ou com falha, com um motivo. O cabeçalho da seção traz um interruptor de aprovação (exige aprovação / automática), uma execução aguardando aprovação mostra botões de aprovar e rejeitar que escrevem no seu manifest, e a lista rola dentro da própria caixa quando cresce.
+A seção de experimentos lista primeiro todas as execuções inacabadas — em andamento, aprovadas mas não iniciadas numa fila de lançamento visível, aguardando aprovação e planejadas —, depois o histórico completo de execuções concluídas (atrás do botão 已完成, com o total exibido), e mostra há quanto tempo cada uma está rodando ou quanto tempo levou. Cada execução segue um ciclo de vida explícito (planejada, aguardando aprovação, aprovada, em andamento, concluída, interrompida, com falha ou rejeitada), e o agente a conduz com a ferramenta `research_experiment`: register grava a regra de decisão, as seeds e o orçamento; start se recusa até o usuário aprovar ou até o modo do projeto ser automático; finish registra concluída, interrompida ou com falha, com um motivo. O cabeçalho da seção traz um interruptor de aprovação (exige aprovação / automática), uma execução aguardando aprovação mostra botões de aprovar e rejeitar que escrevem no seu manifest, e a lista rola dentro da própria caixa quando cresce.
 
 ## Worklog e coordenação
 

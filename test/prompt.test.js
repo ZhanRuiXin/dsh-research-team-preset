@@ -12,6 +12,16 @@ import test from 'node:test'
 const prompt = await import('../plugin/prompt.js')
 const { clearRoles, rememberRole } = await import('../plugin/role-context.js')
 
+test('shared and role instructions contain no Chinese text or CJK punctuation', () => {
+  const root = new URL('../prompt/', import.meta.url)
+  const files = readdirSync(root, { recursive: true }).filter(name => name.endsWith('.md'))
+  assert.ok(files.includes('core.md') && files.length >= 10)
+  for (const name of files) {
+    const lines = readFileSync(new URL(name.replaceAll('\\', '/'), root), 'utf8').split('\n')
+    lines.forEach((line, i) => assert.doesNotMatch(line, /[\p{Script=Han}，。；：？！、【】（）]/u, `${name}:${i + 1}`))
+  }
+})
+
 test('the persona is the shared core with no role duties baked in', () => {
   const core = prompt.corePrompt()
   assert.match(core, /^You are running in Research Team Mode/)

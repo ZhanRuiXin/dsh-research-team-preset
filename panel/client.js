@@ -68,9 +68,8 @@ window.__ModuleLoader__.load({
         '旧版成员：名册来自会话早期的 team/member 记录': '旧版成员：名册来自会话早期的 team/member 记录',
         '模型：未知': '模型：未知',
         '模型：{model}': '模型：{model}',
-        '正在': '正在',
-        '上次': '上次',
-        '{prefix}：#{id} {title}{when}': '{prefix}：#{id} {title}{when}',
+        '当前任务：{title}': '当前任务：{title}',
+        '上次任务：{title}': '上次任务：{title}',
         '状态：{status}': '状态：{status}',
         '下一步：{next}': '下一步：{next}',
         '（{since}更新）': '（{since}更新）',
@@ -107,6 +106,13 @@ window.__ModuleLoader__.load({
         '还没有队友': '还没有队友',
         '把这张架构卡移出面板，可用 research_architecture 的 restore 操作恢复': '把这张架构卡移出面板，可用 research_architecture 的 restore 操作恢复',
         '归档': '归档',
+        '已归档 {count}': '已归档 {count}',
+        '隐藏已归档': '隐藏已归档',
+        '恢复': '恢复',
+        '自动归档': '自动归档',
+        '自动归档本项目中不再使用的架构卡': '自动归档本项目中不再使用的架构卡',
+        '已开启架构卡自动归档。': '已开启架构卡自动归档。',
+        '已关闭架构卡自动归档。': '已关闭架构卡自动归档。',
         '暂无架构卡片': '暂无架构卡片',
         '调整架构图高度': '调整架构图高度',
         '拖动底部边缘调整高度，双击恢复默认': '拖动底部边缘调整高度，双击恢复默认',
@@ -131,6 +137,39 @@ window.__ModuleLoader__.load({
         '需要审批': '需要审批',
         '自动审批': '自动审批',
         '暂无实验记录': '暂无实验记录',
+        '研究插件后端版本已过期。请在任务结束后重载插件或重启 DSH。': '研究插件后端版本已过期。请在任务结束后重载插件或重启 DSH。',
+        '本次忽略': '本次忽略',
+        '实验策略': '实验策略',
+        '调度详情': '调度详情',
+        '阻塞 {count}': '阻塞 {count}',
+        '阻塞中': '阻塞中',
+        '可启动 {count} 项': '可启动 {count} 项',
+        '种子：{seeds}': '种子：{seeds}',
+        '策略不可读，已暂停派发建议。': '策略不可读，已暂停派发建议。',
+        '缺少审批凭据': '缺少审批凭据',
+        '启动顺序冲突': '启动顺序冲突',
+        '实验策略 · 默认资源 {resource} · 队列目标 {depth}': '实验策略 · 默认资源 {resource} · 队列目标 {depth}',
+        '目标：{text}': '目标：{text}',
+        '约束：{text}': '约束：{text}',
+        '独占资源 {resource}': '独占资源 {resource}',
+        '运行中 {running} · 已批准 {approved} · 就绪 {ready}/{target} · 缺口 {gap}': '运行中 {running} · 已批准 {approved} · 就绪 {ready}/{target} · 缺口 {gap}',
+        '可启动 {dispatch}': '可启动 {dispatch}',
+        '下一项 {next}': '下一项 {next}',
+        '等待依赖 {names}': '等待依赖 {names}',
+        '登记运行 {time}': '登记运行 {time}',
+        '距上次结束 {time}': '距上次结束 {time}',
+        '{seconds} 秒': '{seconds} 秒',
+        '登记时长合并重叠区间，不代表硬件占用。': '登记时长合并重叠区间，不代表硬件占用。',
+        '负责人 {name}': '负责人 {name}',
+        '预计 {eta}': '预计 {eta}',
+        '已准备': '已准备',
+        '未准备': '未准备',
+        '优先级 {priority}': '优先级 {priority}',
+        '预算来源：{source}': '预算来源：{source}',
+        '估算': '估算',
+        '用户限定': '用户限定',
+        '环境限定': '环境限定',
+        '异常停止': '异常停止',
         '已进行 {elapsed}': '已进行 {elapsed}',
         '用时 {elapsed}': '用时 {elapsed}',
         '预算 {budget}': '预算 {budget}',
@@ -227,9 +266,8 @@ window.__ModuleLoader__.load({
         '旧版成员：名册来自会话早期的 team/member 记录': 'Legacy member: this roster entry comes from early team/member records in the session',
         '模型：未知': 'Model: unknown',
         '模型：{model}': 'Model: {model}',
-        '正在': 'Working',
-        '上次': 'Last',
-        '{prefix}：#{id} {title}{when}': '{prefix}: #{id} {title}{when}',
+        '当前任务：{title}': 'Current task: {title}',
+        '上次任务：{title}': 'Last task: {title}',
         '状态：{status}': 'Status: {status}',
         '下一步：{next}': 'Next: {next}',
         '（{since}更新）': ' (updated {since})',
@@ -266,6 +304,13 @@ window.__ModuleLoader__.load({
         '还没有队友': 'No teammates yet',
         '把这张架构卡移出面板，可用 research_architecture 的 restore 操作恢复': 'Take this architecture card off the panel; bring it back with the restore operation of research_architecture',
         '归档': 'Archive',
+        '已归档 {count}': 'Archived {count}',
+        '隐藏已归档': 'Hide archived',
+        '恢复': 'Restore',
+        '自动归档': 'Auto-archive',
+        '自动归档本项目中不再使用的架构卡': 'Automatically archive unused architecture cards in this project',
+        '已开启架构卡自动归档。': 'Auto-archive enabled for architecture cards.',
+        '已关闭架构卡自动归档。': 'Auto-archive disabled for architecture cards.',
         '暂无架构卡片': 'No architecture cards yet',
         '调整架构图高度': 'Resize the architecture diagram',
         '拖动底部边缘调整高度，双击恢复默认': 'Drag the bottom edge to resize; double-click to reset',
@@ -290,6 +335,39 @@ window.__ModuleLoader__.load({
         '需要审批': 'Requires approval',
         '自动审批': 'Automatic',
         '暂无实验记录': 'No experiments yet',
+        '研究插件后端版本已过期。请在任务结束后重载插件或重启 DSH。': 'The research plugin backend is out of date. Reload the plugin or restart DSH after active tasks finish.',
+        '本次忽略': 'Dismiss for now',
+        '实验策略': 'Experiment policy',
+        '调度详情': 'Dispatch details',
+        '阻塞 {count}': 'Blocked: {count}',
+        '阻塞中': 'Blocked',
+        '可启动 {count} 项': 'Ready to start: {count}',
+        '种子：{seeds}': 'Seeds: {seeds}',
+        '策略不可读，已暂停派发建议。': 'Policy unreadable. Dispatch advice paused.',
+        '缺少审批凭据': 'Missing approval',
+        '启动顺序冲突': 'Launch order conflict',
+        '实验策略 · 默认资源 {resource} · 队列目标 {depth}': 'Experiment policy · Default resource {resource} · Queue target {depth}',
+        '目标：{text}': 'Objective: {text}',
+        '约束：{text}': 'Constraints: {text}',
+        '独占资源 {resource}': 'Exclusive resource {resource}',
+        '运行中 {running} · 已批准 {approved} · 就绪 {ready}/{target} · 缺口 {gap}': 'Running {running} · Approved {approved} · Ready {ready}/{target} · Gap {gap}',
+        '可启动 {dispatch}': 'Can start {dispatch}',
+        '下一项 {next}': 'Next {next}',
+        '等待依赖 {names}': 'Waiting for dependencies: {names}',
+        '登记运行 {time}': 'Recorded runtime {time}',
+        '距上次结束 {time}': 'Since last finish {time}',
+        '{seconds} 秒': '{seconds} s',
+        '登记时长合并重叠区间，不代表硬件占用。': 'Recorded times merge overlapping intervals and do not measure hardware usage.',
+        '负责人 {name}': 'Owner {name}',
+        '预计 {eta}': 'ETA {eta}',
+        '已准备': 'Prepared',
+        '未准备': 'Not prepared',
+        '优先级 {priority}': 'Priority {priority}',
+        '预算来源：{source}': 'Budget source: {source}',
+        '估算': 'Estimate',
+        '用户限定': 'User limit',
+        '环境限定': 'Environment limit',
+        '异常停止': 'Abnormal stop',
         '已进行 {elapsed}': 'Running for {elapsed}',
         '用时 {elapsed}': 'Took {elapsed}',
         '预算 {budget}': 'Budget {budget}',
@@ -548,7 +626,7 @@ const LITERATURE_ROUTE = '/api/dsh-research-team-literature'
     function statusTone(status) {
       const value = String(status ?? '').toLowerCase()
       if (value === 'awaiting_approval' || value === 'planned') return 'var(--dsw-alias-state-warn-primary)'
-      if (value === 'approved') return 'var(--dsw-alias-state-success-primary)'
+      if (value === 'approved') return 'var(--dsw-alias-state-business-primary)'
       if (value === 'completed') return 'var(--dsw-alias-state-success-primary)'
       if (value === 'stopped') return 'var(--dsw-alias-label-secondary)'
       if (value === 'rejected' || value === 'failed') return 'var(--dsw-alias-state-error-primary)'
@@ -617,9 +695,9 @@ function statusLabel(status) {
       const item = member.item
       if (item !== null && item !== undefined) {
         const when = item.updated ? tf('（{since}更新）', { since: formatSince(item.updated) }) : ''
-        const prefix = running ? t('正在') : t('上次')
-        lines.push(tf('{prefix}：#{id} {title}{when}', { prefix, id: item.id, title: item.title, when }))
-        lines.push(tf('状态：{status}', { status: statusLabel(item.status) }))
+        const title = String(item.title ?? '').trim() || `#${item.id}`
+        lines.push(running ? tf('当前任务：{title}', { title }) : tf('上次任务：{title}', { title }))
+        lines.push(tf('状态：{status}', { status: statusLabel(item.status) }) + when)
         if (item.next) lines.push(tf('下一步：{next}', { next: item.next }))
       } else {
         lines.push(t('未分配工作项'))
@@ -653,6 +731,67 @@ function statusLabel(status) {
       if (hours < 24) return rest === 0 ? tf('{hours} 小时', { hours }) : tf('{hours} 小时 {rest} 分', { hours, rest })
       const days = Math.floor(hours / 24)
       return tf('{days} 天 {hours} 小时', { days, hours: hours % 24 })
+    }
+
+    function queueTime(ms) {
+      if (!Number.isFinite(ms) || ms < 0) return ''
+      return ms < 60000 ? tf('{seconds} 秒', { seconds: Math.floor(ms / 1000) }) : formatElapsed(ms)
+    }
+
+    function runContact(entry) {
+      return [entry.owner && tf('负责人 {name}', { name: entry.owner }), entry.eta && tf('预计 {eta}', { eta: entry.eta })].filter(Boolean).join(' · ')
+    }
+
+    function budgetSourceLabel(source) {
+      if (source === 'estimate') return t('估算')
+      if (source === 'user') return t('用户限定')
+      if (source === 'environment') return t('环境限定')
+      return String(source)
+    }
+
+    function queueBlocker(entry) {
+      const reason = String(entry.reason || '')
+      const detail = reason === 'not prepared' ? t('未准备')
+        : reason === 'missing approval' ? t('缺少审批凭据')
+        : reason.startsWith('dependencies: ') ? tf('等待依赖 {names}', { names: reason.slice('dependencies: '.length) }) : reason
+      return h('details', { key: `blocked:${entry.name}`, className: 'rtp-blocker' }, [
+        h('summary', { key: 'name' }, entry.name),
+        h('div', { key: 'reason' }, tf('阻塞：{text}', { text: detail })),
+        entry.owner || entry.eta ? h('div', { key: 'contact' }, runContact(entry)) : null
+      ])
+    }
+
+    function pipelineSummary({ pipeline, policy }) {
+      if (policy?.error) return h('div', { key: 'pipeline', role: 'alert', className: 'rtp-error' }, t('策略不可读，已暂停派发建议。'))
+      const resources = Array.isArray(pipeline?.resources) ? pipeline.resources : []
+      if (!resources.length && !policy?.objective && !policy?.constraints && !policy?.resource) return null
+      const policyTitle = policy?.resource ? tf('实验策略 · 默认资源 {resource} · 队列目标 {depth}', { resource: policy.resource, depth: policy.queueDepth }) : t('实验策略')
+      const blocked = resources.reduce((count, row) => count + (row.blocked?.length || 0), 0)
+      const dispatch = resources.filter(row => row.dispatch).length
+      return h('details', { key: 'pipeline', className: 'rtp-pipeline' }, [
+        h('summary', { key: 'title' }, [
+          t('调度详情'),
+          dispatch ? h('span', { key: 'ready' }, tf('可启动 {count} 项', { count: dispatch })) : null,
+          blocked ? h('span', { key: 'blocked', className: 'rtp-warning' }, tf('阻塞 {count}', { count: blocked })) : null
+        ]),
+        policy?.objective || policy?.constraints ? h('div', { key: 'policy', className: 'rtp-resource' }, [
+          h('strong', { key: 'title' }, policyTitle),
+          policy.objective ? h('div', { key: 'objective' }, tf('目标：{text}', { text: policy.objective })) : null,
+          policy.constraints ? h('div', { key: 'constraints' }, tf('约束：{text}', { text: policy.constraints })) : null
+        ]) : policy?.resource ? h('div', { key: 'policy' }, policyTitle) : null,
+        ...resources.map(row => h('div', { key: `resource:${row.resource}`, className: 'rtp-resource' }, [
+          h('strong', { key: 'name' }, tf('独占资源 {resource}', row)),
+          h('div', { key: 'queue' }, tf('运行中 {running} · 已批准 {approved} · 就绪 {ready}/{target} · 缺口 {gap}', row)),
+          row.dispatch ? h('strong', { key: 'dispatch' }, tf('可启动 {dispatch}', row))
+            : row.next ? h('div', { key: 'next' }, tf('下一项 {next}', row)) : null,
+          ...(row.blocked || []).map(queueBlocker),
+          h('div', { key: 'time' }, [
+            tf('登记运行 {time}', { time: queueTime(row.busyMs) }),
+            !row.running && Number.isFinite(row.idleMs) ? tf('距上次结束 {time}', { time: queueTime(row.idleMs) }) : ''
+          ].filter(Boolean).join(' · '))
+        ])),
+        resources.length ? h('div', { key: 'scope', className: 'rtp-scope' }, t('登记时长合并重叠区间，不代表硬件占用。')) : null
+      ])
     }
 
     const PANEL_CSS = `
@@ -705,14 +844,24 @@ function statusLabel(status) {
 .rtp-subrow.open > .rtp-rowmain > .rtp-rowtitle{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .rtp-subrow.open > .rtp-rowmain > .rtp-rowtitle > .rtp-rowtitletext{white-space:normal;overflow:visible;overflow-wrap:anywhere}
 .rtp-subrow.open > .rtp-rowmain > .rtp-rowmeta{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
-.rtp-subitems{flex:0 0 auto;width:calc(100% - 15px);margin:6px 0 2px 15px;display:flex;flex-direction:column;gap:6px}
-.rtp-subrow{display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);cursor:pointer}
+.rtp-subitems{flex:0 0 auto;width:calc(100% - 15px);margin:6px 0 2px 15px;display:flex;flex-direction:column;gap:6px;max-height:min(320px,40vh);overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--dsw-alias-border-l2) transparent}
+.rtp-subrow{flex:0 0 auto;display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);cursor:pointer}
 .rtp-subrow:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l2)}
 .rtp-subrow.open{flex-wrap:wrap;background:var(--dsw-alias-bg-layer-1)}
 .rtp-rowend{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 .rtp-subrow .rtp-rowtitle{font-size:15px;line-height:1.4}
 .rtp-subrow .rtp-rowmeta{font-size:13px;margin-top:2px}
 .rtp-itemextra{margin-top:5px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);white-space:normal;overflow-wrap:anywhere}
+.rtp-pipeline{margin-bottom:8px;padding:0 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-1);font-size:13.5px;line-height:1.55;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:text}
+.rtp-pipeline summary{cursor:pointer;padding:6px 0;color:var(--dsw-alias-label-primary)}
+.rtp-pipeline summary:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary)}
+.rtp-pipeline>summary span{display:inline-block;margin-left:12px;color:var(--dsw-alias-label-secondary)}
+.rtp-pipeline>summary .rtp-warning,.rtp-blocker summary{color:var(--dsw-alias-state-warn-primary)}
+.rtp-pipeline strong{color:var(--dsw-alias-label-primary)}
+.rtp-resource{padding:8px 0;border-top:1px solid var(--dsw-alias-border-l1)}
+.rtp-blocker{border-left:2px solid var(--dsw-alias-state-warn-primary);padding-left:8px;margin:6px 0}
+.rtp-blocker summary{padding:2px 0}
+.rtp-scope{padding-bottom:8px;font-size:12px}
 .rtp-itemlinks{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px;font-size:12.5px;color:var(--dsw-alias-label-tertiary)}
 .rtp-itemlinkslabel{flex:0 0 auto}
 .rtp-archlink{display:inline-flex;align-items:center;max-width:210px;height:23px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
@@ -724,8 +873,14 @@ function statusLabel(status) {
 .rtp-file.missing{opacity:.55;cursor:default}
 .rtp-chip{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;font-size:13px;font-weight:500;line-height:1;background:var(--dsw-alias-bg-layer-2);border:.5px solid var(--dsw-alias-border-l1)}
 .rtp-teamgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:7px}
-.rtp-mem{display:flex;align-items:center;gap:7px;min-width:0;padding:8px 9px;border-radius:9px;background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l1)}
+.rtp-mem{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 7px;min-width:0;padding:8px 9px;border-radius:9px;background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l1)}
 .rtp-archgroups{display:flex;flex-direction:column;gap:7px;margin-bottom:8px;max-width:100%}
+.rtp-arch-actions,.rtp-arch-actions label,.rtp-arch-restore{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.rtp-arch-actions{flex-wrap:wrap;justify-content:flex-end}
+.rtp-arch-actions label{cursor:pointer;white-space:nowrap}
+.rtp-arch-actions input{margin:0;accent-color:var(--dsw-alias-brand-primary)}
+.rtp-arch-history{max-height:150px;overflow-y:auto}
+.rtp-arch-restore .rtp-toggle{flex:none}
 .rtp-archgroup{display:grid;grid-template-columns:minmax(50px,76px) minmax(0,1fr);align-items:start;column-gap:8px;min-width:0;padding:6px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-layer-1)}
 .rtp-archgroupname{align-self:stretch;display:flex;align-items:center;justify-content:center;min-width:0;padding:1px 6px 1px 2px;border-right:.5px solid var(--dsw-alias-border-l1);font-size:12.5px;line-height:1.45;font-weight:550;color:var(--dsw-alias-label-secondary);text-align:center}
 .rtp-archgroupname-text{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -768,6 +923,12 @@ function statusLabel(status) {
 @media (prefers-reduced-motion: reduce){.rtp-tip{animation:none}}
 .rtp-tiptitle{margin-bottom:3px;font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .rtp-tipline{white-space:normal;overflow-wrap:anywhere}
+.rtp-membertip{box-sizing:border-box;padding:10px 12px;overflow-wrap:anywhere}
+.rtp-membertip .rtp-tiptitle{font-size:14px;margin-bottom:6px}
+.rtp-membertip .rtp-tipline:nth-child(2){color:var(--dsw-alias-label-primary);font-size:13px;font-weight:500}
+.rtp-membertip .rtp-tipline:nth-child(n+4){margin-top:6px}
+.rtp-membertip .rtp-tipline:last-child{margin-top:8px;padding-top:6px;border-top:1px solid var(--dsw-alias-border-l1)}
+.rtp-mem:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .rtp-pill{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;height:19px;padding:0 7px;border-radius:999px;font-size:11.5px;font-weight:500;border:.5px solid transparent}
 .rtp-idle{flex:0 0 auto;width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-border-l3);margin-right:3px}
 .rtp-idle.on{background:var(--dsw-alias-state-success-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-state-success-primary) 18%,transparent)}
@@ -809,6 +970,10 @@ function statusLabel(status) {
 .rtp-primary{height:29px;padding:0 12px;border:0;border-radius:7px;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
 .rtp-primary:disabled{opacity:.45;cursor:default}
 .rtp-error{margin:10px 16px 0;padding:8px 10px;border-radius:8px;font-size:14px;color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);border:.5px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 28%,transparent)}
+.rtp-reload{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.rtp-reload>span{flex:1 1 16em;overflow-wrap:anywhere}
+.rtp-reload>button{margin-left:auto;white-space:nowrap}
+.rtp-reload>button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .rtp-litgroup{margin:0 0 6px;padding:9px 10px;border:.5px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}
 .rtp-litcat{display:flex;align-items:center;gap:6px;margin:0 -4px;padding:3px 4px;border-radius:6px;font-size:12.5px;font-weight:600;letter-spacing:.02em;color:var(--dsw-alias-label-secondary);cursor:pointer}
 .rtp-litcat:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
@@ -1246,6 +1411,7 @@ function statusLabel(status) {
       const [, localeTick] = React.useState(0)
       React.useEffect(() => subscribe(() => localeTick((value) => value + 1)), [])
       const [state, setState] = React.useState(null)
+      const [ignoredReload, setIgnoredReload] = React.useState(null)
       const [error, setError] = React.useState('')
       const [selectedCard, setSelectedCard] = React.useState('')
       const [selectedNodes, setSelectedNodes] = React.useState([])
@@ -1260,6 +1426,7 @@ function statusLabel(status) {
       const loadSeq = React.useRef(0)
       const [showFinished, setShowFinished] = React.useState(false)
       const [showFinishedRuns, setShowFinishedRuns] = React.useState(false)
+      const [showArchivedArch, setShowArchivedArch] = React.useState(false)
       const [folded, setFolded] = React.useState(readFolded)
       const [litOpen, setLitOpen] = React.useState(readLitOpen)
       const [archHeights, setArchHeights] = React.useState(readArchHeights)
@@ -1350,11 +1517,6 @@ function statusLabel(status) {
           if (!response.ok || !data.ok) throw new Error(panelErrorText(data, data.error || `HTTP ${response.status}`))
           setState(data)
           setError('')
-          setSelectedCard((current) => {
-            if (current !== '' && (data.architectures || []).some((card) => card.id === current)) return current
-            const first = (data.architectures || [])[0]
-            return first === undefined ? '' : first.id
-          })
         } catch (failure) {
           if (seq !== loadSeq.current) return
           setError(failure.message)
@@ -1412,7 +1574,15 @@ function statusLabel(status) {
 
       const architectures = (state && state.architectures) || []
       const visibleArch = architectures.filter((entry) => entry.archived !== true)
+      const archivedArch = architectures.filter((entry) => entry.archived === true)
+      const historyOpen = showArchivedArch && archivedArch.length > 0
       const card = visibleArch.find((entry) => entry.id === selectedCard) || visibleArch[0]
+      const activeCardId = card?.id || ''
+      React.useEffect(() => {
+        if (selectedCard === activeCardId) return
+        setSelectedCard(activeCardId)
+        setSelectedNodes([])
+      }, [selectedCard, activeCardId])
       const archCardById = new Map(visibleArch.map((entry) => [entry.id, entry]))
       const linkedCardsOf = (entry) => (Array.isArray(entry.architectures) ? entry.architectures : [])
         .map((id) => archCardById.get(id))
@@ -1467,8 +1637,10 @@ function statusLabel(status) {
           setState(data)
           setError('')
           setToast(message)
+          return true
         } catch (failure) {
           setToast(failure.message)
+          return false
         } finally {
           setBusy(false)
         }
@@ -1695,14 +1867,14 @@ function statusLabel(status) {
         lines.push(tipText(t(entry.description || entry.summary || CARD_KIND_LABELS[entry.kind] || '架构')))
         return lines
       }
-      const archiveCard = (entry, archived) => {
-        if (archived) setSelectedCard('')
-        else setSelectedCard(entry.id)
-        setSelectedNodes([])
-        void postPanel(
+      const archiveCard = async (entry, archived) => {
+        const saved = await postPanel(
           { op: 'archive', id: entry.id, archived },
           archived ? tf('已归档「{label}」。', { label: archLabel(entry) }) : tf('已恢复「{label}」。', { label: archLabel(entry) })
         )
+        if (!saved || archived) return
+        setSelectedCard(entry.id)
+        setSelectedNodes([])
       }
       const archGroups = () => {
         const groups = new Map()
@@ -1743,6 +1915,7 @@ function statusLabel(status) {
                 key: 'archive',
                 type: 'button',
                 className: 'rtp-archarchive',
+                disabled: busy,
                 title: `${t('归档')} ${archLabel(entry)}`,
                 'aria-label': `${t('归档')} ${archLabel(entry)}`,
                 onClick: (event) => {
@@ -1767,7 +1940,7 @@ function statusLabel(status) {
         }
         return h('span', { key: 'pill', className: `rtp-pill ${tone}` }, memberLabel(value))
       }
-      const openTip = React.useCallback((event, lines, badges) => {
+      const openTip = React.useCallback((event, lines, badges, memberTip = false) => {
         const rootEl = rootRef.current
         if (rootEl === null) return
         const marks = Array.isArray(badges)
@@ -1775,7 +1948,7 @@ function statusLabel(status) {
           : []
         const rect = event.currentTarget.getBoundingClientRect()
         const box = rootEl.getBoundingClientRect()
-        const width = Math.min(244, Math.max(160, box.width - 16))
+        const width = Math.min(memberTip ? 320 : 244, Math.max(160, box.width - 16))
         const height = estimateTipHeight(lines, width) + (marks.length > 0 ? 20 : 0)
         const scrollTop = rootEl.scrollTop || 0
         const anchor = rect.left - box.left + 21
@@ -1785,7 +1958,7 @@ function statusLabel(status) {
         const top = below + height > box.height + scrollTop
           ? Math.max(8, rect.top - box.top + scrollTop - height - 9)
           : below
-        setHover({ lines, badges: marks, left, top, arrow, anchorBottom: rect.bottom - box.top + scrollTop, anchorTop: rect.top - box.top + scrollTop, height, width, adjusted: false })
+        setHover({ lines, memberTip, badges: marks, left, top, arrow, anchorBottom: rect.bottom - box.top + scrollTop, anchorTop: rect.top - box.top + scrollTop, height, width, adjusted: false })
       }, [])
       const closeTip = React.useCallback(() => setHover(null), [])
 
@@ -1812,12 +1985,17 @@ function statusLabel(status) {
         ? h('div', { key: 'empty', className: 'rtp-empty' }, t('还没有队友'))
         : h('div', { key: 'grid', className: 'rtp-teamgrid' }, team.map((member) => {
             const on = String(member.status).toLowerCase() === 'running'
-            const model = shortModel(member.model)
+            const brief = memberBrief(member)
+            const showBrief = event => openTip(event, brief.split('\n'), null, true)
             return h('div', {
               key: member.id || member.name,
               className: `rtp-mem${member.role === 'lead' ? ' is-lead' : ''}`,
-              'aria-label': memberBrief(member).replaceAll('\n', '; '),
-              onMouseEnter: (event) => openTip(event, memberBrief(member).split('\n')),
+              'aria-label': brief.replaceAll('\n', '; '),
+              tabIndex: 0,
+              onFocus: showBrief,
+              onBlur: () => setHover(null),
+              onKeyDown: event => { if (event.key === 'Escape') setHover(null) },
+              onMouseEnter: showBrief,
               onMouseLeave: () => setHover(null)
             }, [
               h('span', { key: 'av', className: `rtp-avatar${on ? ' is-on' : ''}` }, [
@@ -1825,7 +2003,6 @@ function statusLabel(status) {
                 on ? h('span', { key: 'p', className: 'rtp-pulse' }) : null
               ].filter(Boolean)),
               h('span', { key: 'nm', className: 'rtp-membername' }, member.name || t('未命名成员')),
-              h('span', { key: 'grow', style: { flex: '1 1 auto' } }),
               teamPill(member.status)
             ].filter(Boolean))
           })))
@@ -1900,10 +2077,38 @@ function statusLabel(status) {
         title: t('架构'),
         count: 0,
         collapsed: folded.arch === true,
-        onToggle: () => toggleSection('arch')
+        onToggle: () => toggleSection('arch'),
+        action: folded.arch === true ? undefined : h('div', { key: 'acts', className: 'rtp-arch-actions' }, [
+          archivedArch.length === 0 ? null : h('button', {
+            key: 'history', type: 'button', className: 'rtp-toggle',
+            'aria-expanded': historyOpen,
+            onClick: () => setShowArchivedArch(!historyOpen)
+          }, historyOpen ? t('隐藏已归档') : tf('已归档 {count}', { count: archivedArch.length })),
+          typeof state?.autoArchiveArchitectures !== 'boolean' ? null : h('label', {
+            key: 'auto', title: t('自动归档本项目中不再使用的架构卡')
+          }, [
+            h('input', {
+              key: 'check', type: 'checkbox', checked: state.autoArchiveArchitectures, disabled: busy,
+              onChange: (event) => {
+                const enabled = event.target.checked
+                void postPanel({ op: 'architecture-auto', enabled }, enabled ? t('已开启架构卡自动归档。') : t('已关闭架构卡自动归档。'))
+              }
+            }), t('自动归档')
+          ])
+        ])
       }, [
+        !historyOpen ? null : h('div', { key: 'history', className: 'rtp-archgroups rtp-arch-history' },
+          archivedArch.map(entry => h('div', { key: entry.id, className: 'rtp-arch-restore' }, [
+            h('span', { key: 'title', className: 'rtp-grow rtp-arch-t', title: `${entry.title || ''} #${entry.id}` },
+              entry.title ? `${entry.title} · #${entry.id}` : `#${entry.id}`),
+            h('button', {
+              key: 'restore', type: 'button', className: 'rtp-toggle', disabled: busy,
+              'aria-label': `${t('恢复')} ${entry.title || ''} #${entry.id}`,
+              onClick: () => archiveCard(entry, false)
+            }, t('恢复'))
+          ]))),
         visibleArch.length === 0
-          ? h('div', { key: 'empty', className: 'rtp-empty' }, t('暂无架构卡片'))
+          ? historyOpen ? null : h('div', { key: 'empty', className: 'rtp-empty' }, t('暂无架构卡片'))
           : h('div', { key: 'body' }, [
               archChips,
               h(ArchitectureCanvas, {
@@ -2147,6 +2352,11 @@ function statusLabel(status) {
         h('option', { key: 'auto', value: 'auto' }, t('自动审批'))
       ])
 
+      const reloadNeeded = state !== null && (state.runtimeInfo?.protocol !== 2 || state.runtimeInfo.stale === true)
+      const reloadKey = reloadNeeded ? JSON.stringify([sessionId, state.runtimeInfo?.protocol, state.runtimeInfo?.stale === true]) : null
+      React.useEffect(() => {
+        if (ignoredReload !== null && ignoredReload !== reloadKey) setIgnoredReload(null)
+      }, [reloadKey, ignoredReload])
       const runsSection = h(Section, {
         key: 'runs',
         title: t('实验'),
@@ -2161,22 +2371,23 @@ function statusLabel(status) {
           }, showFinishedRuns ? t('隐藏已完成') : tf('已完成 {count}', { count: finishedRunsTotal })),
           approvalSelect
         ])
-      }, runs.length === 0
+      }, h('div', { className: 'rtp-exp' }, [
+        state && !reloadNeeded && (state.pipeline || state.policy) ? pipelineSummary(state) : null,
+        runs.length === 0
         ? h('div', { key: 'empty', className: 'rtp-empty' }, t('暂无实验记录'))
         : visibleRuns.length === 0
         ? h('div', { key: 'empty', className: 'rtp-empty' }, t('暂无进行中或待启动的实验'))
-        : h('div', { key: 'list', className: 'rtp-exp' }, [
+        : h('div', { key: 'list' }, [
             ...visibleRuns.map((entry) => {
             const state = entry.state === undefined ? entry.status : entry.state
             const pending = state === 'awaiting_approval'
             const elapsed = entry.startedAt ? formatElapsed(entry.elapsedMs) : ''
             const timed = state === 'running' ? tf('已进行 {elapsed}', { elapsed }) : state === 'completed' || state === 'stopped' || state === 'failed' ? tf('用时 {elapsed}', { elapsed }) : ''
             const meta = [
-              elapsed === '' ? '' : timed,
-              entry.seeds ? `seed ${entry.seeds}` : '',
-              entry.budget ? tf('预算 {budget}', { budget: entry.budget }) : '',
-              state === 'stopped' || state === 'failed' ? entry.reason || '' : '',
-              entry.approval === 'approved' && state !== 'approved' ? t('已批准') : entry.approval === 'rejected' ? t('已拒绝') : ''
+              entry.resource,
+              state === 'approved' && entry.blocker ? t('阻塞中') :
+                state === 'approved' && typeof entry.prepared === 'boolean' ? (entry.prepared ? t('已准备') : t('未准备')) : '',
+              elapsed === '' ? '' : timed
             ].filter(Boolean).join(' · ')
             const open = openRun === entry.name
             return h('div', {
@@ -2187,11 +2398,21 @@ function statusLabel(status) {
               h('span', { key: 'dot', className: 'rtp-dot', style: { background: statusTone(state) } }),
               h('div', { key: 'main', className: 'rtp-rowmain' }, [
                 h('div', { key: 't', className: 'rtp-rowtitle' }, [
-                  h('span', { key: 'name', style: { fontFamily: 'var(--dsw-font-family-mono)', fontSize: '14px' } }, entry.name),
+                  h('span', { key: 'name', className: 'rtp-rowtitletext', title: entry.name, style: { fontFamily: 'var(--dsw-font-family-mono)', fontSize: '14px' } }, entry.name),
                   seedDots(entry.seeds) === null ? null : h('span', { key: 'seeds', className: 'rtp-seeds' }, seedDots(entry.seeds))
                 ]),
-                h('div', { key: 'm', className: 'rtp-rowmeta' }, meta),
+                meta ? h('div', { key: 'm', className: 'rtp-rowmeta' }, meta) : null,
+                entry.stopWarning ? h('strong', { key: 'stop' }, t('异常停止')) : null,
+                entry.launchWarning ? h('strong', { key: 'launch' }, t('启动顺序冲突')) : null,
                 open ? h('div', { key: 'x', className: 'rtp-itemextra' }, [
+                  Number.isFinite(entry.priority) ? h('div', { key: 'priority' }, tf('优先级 {priority}', entry)) : null,
+                  entry.owner || entry.eta ? h('div', { key: 'contact' }, runContact(entry)) : null,
+                  entry.blocker ? h('div', { key: 'blocker' }, tf('阻塞：{text}', { text: entry.blocker })) : null,
+                  entry.seeds ? h('div', { key: 'seeds' }, tf('种子：{seeds}', entry)) : null,
+                  entry.budget ? h('div', { key: 'budget' }, tf('预算 {budget}', entry)) : null,
+                  entry.budgetSource ? h('div', { key: 'source' }, tf('预算来源：{source}', { source: budgetSourceLabel(entry.budgetSource) })) : null,
+                  entry.stopWarning ? h('div', { key: 'warning' }, String(entry.stopWarning)) : null,
+                  entry.launchWarning ? h('div', { key: 'launch-warning' }, String(entry.launchWarning)) : null,
                   entry.question ? h('div', { key: 'q' }, tf('问题：{text}', { text: entry.question })) : null,
                   entry.hypothesis ? h('div', { key: 'h' }, tf('假设：{text}', { text: entry.hypothesis })) : null,
                   entry.decisionRule ? h('div', { key: 'd' }, tf('判定：{text}', { text: entry.decisionRule })) : null,
@@ -2226,7 +2447,8 @@ function statusLabel(status) {
             showFinishedRuns && finishedRuns.length < finishedRunsTotal
               ? h('div', { key: 'runs-truncated', className: 'rtp-empty' }, tf('仅显示最近 {shown} 条已完成，共 {total} 条', { shown: finishedRuns.length, total: finishedRunsTotal }))
               : null
-          ]))
+          ])
+      ]))
 
       const literatureSection = h(Section, {
         key: 'literature',
@@ -2328,13 +2550,17 @@ function statusLabel(status) {
 
       return h('div', { className: 'rtp-root', ref: rootRef }, [
         header,
+        reloadNeeded && ignoredReload !== reloadKey ? h('div', { key: 'reload', className: 'rtp-error rtp-reload' }, [
+          h('span', { key: 'message', role: 'alert' }, t('研究插件后端版本已过期。请在任务结束后重载插件或重启 DSH。')),
+          h('button', { key: 'ignore-reload', type: 'button', className: 'rtp-toggle', onClick: () => setIgnoredReload(reloadKey) }, t('本次忽略'))
+        ]) : null,
         error === '' ? null : h('div', { key: 'error', className: 'rtp-error' }, error),
         ...(Array.isArray(body) ? body : [body]),
         hover === null ? null : h('div', {
         ref: tipRef,
           key: 'tip',
-          className: 'rtp-tip',
-          style: { left: `${hover.left}px`, top: `${hover.top}px` }
+          className: hover.memberTip ? 'rtp-tip rtp-membertip' : 'rtp-tip',
+          style: { left: `${hover.left}px`, top: `${hover.top}px`, width: hover.memberTip ? `${hover.width}px` : undefined }
         }, [
           h('span', { key: 'arrow', className: 'rtp-tiparrow', style: { left: `${hover.arrow}px` } }),
           h('div', { key: 'body', className: 'rtp-tipbody' }, [

@@ -234,8 +234,8 @@ export function apply(ctx) {
   const dispose = ctx.tools.register({
     name: 'research_literature',
     description:
-      'File every paper the work reads, cites or imports: call this as part of the work, not only when asked, because the Research panel 文献 section is the project reading list. ' +
-      'Maintain the project reading list behind the Research panel 文献 section. Categories are the project\'s own labels (related work, methods, models, data sets …); each entry is a Zotero item key with its title and an optional markdown note that the panel expands. ' +
+      'File every paper the work reads, cites or imports: call this as part of the work, not only when asked, because the Literature section of the Research panel is the project reading list. ' +
+      'Maintain the project reading list behind the Literature section of the Research panel. Categories are the project\'s own labels (related work, methods, models, data sets …); each entry is a Zotero item key with its title and an optional markdown note that the panel expands. ' +
       'The index lives in .research/literature.json and each note in .research/literature/<KEY>.md, so it travels with the project and the writer can cite from it. ' +
       'Ops: list, get, category (add or rename, label), removeCategory (id), add (key, category, title, note, authors, year), remove (key), update the same way as add. ' +
       'Get the key from research_zotero op=search; never invent a key.',

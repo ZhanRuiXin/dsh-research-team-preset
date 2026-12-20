@@ -20,6 +20,11 @@
 
 import { execFile, spawn as spawnProcess } from 'node:child_process'
 import fs from 'node:fs'
+import { checks, pipelineParams, policyRequest, readPolicy, registration, stopAssessment } from './policy.js'
+import { hasApproval, pipelineFields, runArchitectures, summarizePipeline } from './pipeline.js'
+import { architectureDir, readArchitectureCard, sanitizeCardId, setArchitectureArchived } from './architecture-store.js'
+import { autoArchiveEnabled, finishPendingArchives, removalError, setAutoArchive } from './architecture-life.js'
+export { setPolicy } from './policy.js'
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -250,6 +255,7 @@ const INTERNAL_STATE_PATHS = Object.freeze([
   '.research/schema.json',
   '.research/migration-report.json',
   '.research/experiment-settings.json',
+  '.research/architecture-settings.json',
   '.research/team/'
 ])
 
@@ -367,12 +373,39 @@ export function checkScope(role, files, envelopes = WRITE_ENVELOPES) {
   return { role, allowed, violations, ok: violations.length === 0, envelope }
 }
 
+const watchedModules = ['index.js','runs.js','pipeline.js','policy.js','reminder.js','continuity.js','modeled-teammates.js','member-health.js','worklog.js','architecture-store.js','architecture-life.js','../panel/client.js']
+function moduleStamp() {
+  return watchedModules.map(name => {
+    try {
+      const stat = fs.statSync(new URL(name, import.meta.url))
+      return `${stat.mtimeMs}:${stat.size}`
+    } catch { return '?' }
+  }).join('|')
+}
+const loadedStamp = moduleStamp()
+
+function pipelineText(value) {
+  const lines = []
+  if (value.runtimeInfo?.stale) lines.push('Plugin files changed since load. Reload when safe before trusting this queue.')
+  if (value.policy && Object.keys(value.policy).length) lines.push(`Project policy: ${JSON.stringify(value.policy)}`)
+  if (value.pipeline) {
+    const { trained, scored, resources } = value.pipeline
+    lines.push(`All-time evidenced single-model candidates: ${trained} fitted, ${scored} scored. Recorded intervals, not device telemetry.`)
+    for (const r of resources) lines.push(`${r.resource}: ${r.running} running, ${r.ready}/${r.target} ready, gap ${r.gap}, next ${r.next || 'none'}, dispatch after live check: ${r.dispatch || 'none'}; blocked ${JSON.stringify(r.blocked)}`)
+  }
+  return lines.join('\n')
+}
+
+function runCardsText(refs) {
+  return Array.isArray(refs) ? refs.filter(ref => sanitizeCardId(ref?.id) && Number.isSafeInteger(ref.version)).map(ref => `${ref.id}@v${ref.version}`).join(', ') : ''
+}
+
 export function renderExperiment(value) {
   if (value === undefined || value === null) return 'research_experiment: no result'
   if (typeof value.error === 'string') return `research_experiment: ${value.error}`
   if (Array.isArray(value.runs)) {
     const total = Number.isInteger(value.runsTotal) ? value.runsTotal : value.runs.length
-    if (total === 0) return 'research_experiment: no runs recorded under runs/.'
+    if (total === 0) return ['research_experiment: no runs recorded under runs/.', pipelineText(value)].filter(Boolean).join('\n')
     const open = value.runs.filter((run) => isOpenRunState(run.state))
     const finished = value.runs.filter((run) => isOpenRunState(run.state) === false)
     const openTotal = Number.isInteger(value.openRunsTotal) ? value.openRunsTotal : open.length
@@ -386,11 +419,22 @@ export function renderExperiment(value) {
     if (finished.length < finishedTotal) header.push(`${finished.length} newest finished shown`)
     const lines = value.runs.map((run) => {
       const approval = run.approval === undefined ? '' : ` · ${run.approval}`
-      return `- ${run.name}: ${run.state}${approval}${run.seeds === '' ? '' : ` · seeds ${run.seeds}`}`
+      const cards = runCardsText(run.architectureRefs)
+      return `- ${run.name}: ${run.state}${approval}${run.seeds === '' ? '' : ` · seeds ${run.seeds}`}${cards ? ` · ${cards}` : ''}`
     })
-    return `${header.join(' · ')}\nopen runs first (running, approved not started, awaiting approval, planned), then newest finished\n${lines.join('\n')}`
+    return [header.join(' · '), pipelineText(value), 'open runs first (running, approved not started, awaiting approval, planned), then all finished runs, newest first', ...lines].filter(Boolean).join('\n')
   }
+  if (value.policy) return `research_experiment: policy ${JSON.stringify(value.policy)}`
   const parts = []
+  if (value.architectureOutcome) parts.push(`Architecture retirement: ${JSON.stringify(value.architectureOutcome)}`)
+  if (value.allowed === true) parts.push(`check passed: ${value.stopKind || 'launch'} (no process action)`)
+  if (value.stopWarning) parts.push(`Stop warning: ${value.stopWarning}`)
+  if (value.launchWarning) parts.push(`Launch reconciliation: ${value.launchWarning}`)
+  if (typeof value.prepared === 'boolean') parts.push(`prepared=${value.prepared}`)
+  const cards = runCardsText(value.architectureRefs)
+  if (cards) parts.push(`architectures=${cards}`)
+  if (value.resource) parts.push(`resource=${value.resource}, ETA=${value.eta || 'unknown'}, blocker=${value.blocker || 'none'}`)
+  if (value.budgetSource) parts.push(`budget=${value.budget || 'unspecified'} (${value.budgetSource})`)
   if (typeof value.run === 'string') parts.push(`run ${value.run}`)
   if (typeof value.state === 'string') parts.push(value.state)
   if (typeof value.approval === 'string') parts.push(`approval ${value.approval}`)
@@ -426,7 +470,7 @@ function renderScope(value) {
 /* Team panel: worklog summary, runs, designs and architecture cards.  */
 /* ------------------------------------------------------------------ */
 
-const ARCH_RELATIVE = '.research/architecture'
+export { architectureDir, readArchitectureCard, sanitizeCardId, setArchitectureArchived, setAutoArchive }
 const ARCH_MAX_NODES = 200
 const ARCH_MAX_BODY = 256 * 1024
 const ARCH_DESC_MAX = 120
@@ -471,15 +515,6 @@ function overlongDescriptions(input, previous) {
     }
   }
   return issues
-}
-
-export function sanitizeCardId(value) {
-  const id = typeof value === 'string' ? value.trim().toLowerCase() : ''
-  return /^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) ? id : undefined
-}
-
-export function architectureDir(root) {
-  return path.join(root, ARCH_RELATIVE)
 }
 
 export function normalizeArchitectureCard(input, previous) {
@@ -537,6 +572,7 @@ export function normalizeArchitectureCard(input, previous) {
     kind: CARD_KINDS.includes(input.kind) ? input.kind : previous?.kind ?? 'method',
     archived: previous?.archived === true,
     archivedAt: typeof previous?.archivedAt === 'string' ? previous.archivedAt : '',
+    ...(previous?.retirement ? {retirement:previous.retirement} : {}),
     version: (previous?.version ?? 0) + 1,
     updatedAt: new Date().toISOString(),
     canvas: {
@@ -546,35 +582,6 @@ export function normalizeArchitectureCard(input, previous) {
     nodes,
     edges,
     notes
-  }
-}
-
-export function setArchitectureArchived(root, id, archived) {
-  const clean = sanitizeCardId(id)
-  if (clean === undefined) return { error: 'id must match [a-z0-9][a-z0-9_-]{0,63}' }
-  const card = readArchitectureCard(root, clean)
-  if (card === undefined) return { error: `No architecture card "${clean}".` }
-  const next = {
-    ...card,
-    archived: archived === true,
-    archivedAt: archived === true ? new Date().toISOString() : ''
-  }
-  const dir = architectureDir(root)
-  fs.mkdirSync(dir, { recursive: true })
-  const file = path.join(dir, `${clean}.json`)
-  const tmp = `${file}.tmp`
-  fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`)
-  fs.renameSync(tmp, file)
-  return { id: clean, archived: next.archived, card: next }
-}
-
-export function readArchitectureCard(root, id) {
-  const cardId = sanitizeCardId(id)
-  if (cardId === undefined) return undefined
-  try {
-    return JSON.parse(fs.readFileSync(path.join(architectureDir(root), `${cardId}.json`), 'utf8'))
-  } catch {
-    return undefined
   }
 }
 
@@ -939,7 +946,7 @@ export function listArchitectureCards(root) {
     return []
   }
   const cards = []
-  for (const name of names.slice(0, 60)) {
+  for (const name of names) {
     const id = name.slice(0, -5)
     if (sanitizeCardId(id) === undefined) continue
     const card = readArchitectureCard(root, id)
@@ -1025,7 +1032,7 @@ function indexRows(text) {
 
 function validRunId(value) {
   const id = String(value ?? '')
-  return /^[A-Za-z0-9._-]+$/.test(id) && id !== '.' && id !== '..' ? id : ''
+  return /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(id) ? id : ''
 }
 
 /**
@@ -1055,6 +1062,7 @@ function writeRunManifest(root, id, manifest) {
 }
 
 function readRunManifest(root, id) {
+  if (!validRunId(id)) return undefined
   const file = path.join(root, 'runs', id, 'manifest.json')
   const text = readTextFile(file)
   if (text === '') return undefined
@@ -1070,10 +1078,21 @@ export function registerRun(root, input = {}) {
   const id = validRunId(input.run)
   if (id === '') return { error: 'run id must match [A-Za-z0-9._-]' }
   if (readRunManifest(root, id) !== undefined) return { error: `run "${id}" already exists` }
+  const plan = registration(input, readPolicy(root))
+  if (plan.error) return plan
+  const binding = runArchitectures(root, input.architectures, true)
+  if (binding.error) return binding
+  if (input.architectures !== undefined) plan.architectureRefs = binding.architectureRefs
+  for (const dep of plan.dependsOn) {
+    if (typeof dep !== 'string' || !readRunManifest(root, dep)) return { error: 'Unknown dependency; register predecessors first.' }
+  }
   const settings = readExperimentSettings(root)
   const auto = settings.approval === 'auto'
   const now = new Date().toISOString()
   const manifest = {
+    ...plan,
+    // Older direct callers supply only the original lifecycle fields.
+    pipelineVersion: input.op === 'register' || plan.architectureRefs || plan.resource || Object.keys(pipelineParams).some(k => input[k] !== undefined) ? 2 : 1,
     run: id,
     status: auto ? 'approved' : 'awaiting_approval',
     state: auto ? 'approved' : 'awaiting_approval',
@@ -1086,10 +1105,42 @@ export function registerRun(root, input = {}) {
     approval: auto ? { state: 'auto', at: now, by: 'policy' } : { state: 'pending' }
   }
   writeRunManifest(root, id, manifest)
-  return { run: id, state: manifest.state, approval: manifest.approval.state }
+  return { run: id, state: manifest.state, approval: manifest.approval.state, ...(plan.architectureRefs ? binding : {}) }
 }
 
-export function startRun(root, input = {}) {
+export function prepareRun(root, input = {}) {
+  const id = validRunId(input.run)
+  const manifest = readRunManifest(root, id)
+  if (!manifest) return { error: 'Unknown experiment' }
+  const state = deriveRunState(manifest, readExperimentSettings(root))
+  if (!isOpenRunState(state)) return { error: `Cannot prepare ${state} experiment` }
+  if (state === 'running' && [...checks,'blocker','architectures'].some(key => input[key] !== undefined)) return {error:'A running experiment may update only eta and owner'}
+  const previousRefs = manifest.architectureRefs
+  const rebind = input.architectures !== undefined
+  if (state !== 'running') {
+    const binding = runArchitectures(root, rebind ? input.architectures : previousRefs, rebind)
+    if (binding.error) return binding
+    if (rebind) {
+      if (JSON.stringify(previousRefs) !== JSON.stringify(binding.architectureRefs)) manifest.reviewReady = false
+      manifest.architectureRefs = binding.architectureRefs
+    }
+  }
+  for (const key of [...checks,'owner','eta','blocker']) {
+    if (input[key] !== undefined) manifest[key] = input[key]
+  }
+  manifest.prepared = checks.every(key => manifest[key] === true) && !String(manifest.blocker ?? '').trim()
+  writeRunManifest(root,id,manifest)
+  if (rebind && Array.isArray(previousRefs)) return {...manifest,...finishPendingArchives(root, previousRefs)}
+  return manifest
+}
+
+export function checkStop(root, input = {}) {
+  const manifest = readRunManifest(root, validRunId(input.run))
+  if (!manifest || deriveRunState(manifest, readExperimentSettings(root)) !== 'running') return {error:'Only running experiments can be checked for termination'}
+  return stopAssessment(manifest,input)
+}
+
+export function startRun(root, input = {}, checkOnly = false) {
   const id = validRunId(input.run)
   if (id === '') return { error: 'run id must match [A-Za-z0-9._-]' }
   const manifest = readRunManifest(root, id)
@@ -1101,17 +1152,38 @@ export function startRun(root, input = {}) {
   const reported = parseRunInstant(input.startedAt, 'startedAt')
   if (reported.error !== undefined) return { error: reported.error }
   const approval = typeof manifest.approval === 'object' && manifest.approval !== null ? manifest.approval.state : ''
-  if (settings.approval === 'required' && approval !== 'approved' && approval !== 'auto') {
+  if (!hasApproval(manifest, settings)) {
     return { error: `run "${id}" is ${state}; it needs the user's approval before it can start` }
   }
+  if (state !== 'approved') return {error:`run "${id}" is ${state}; it needs approval`}
+  const binding = runArchitectures(root, manifest.architectureRefs)
+  if (binding.error) return binding
+  let launchWarning = ''
+  if (readPolicy(root).error) return {error:'Recover project policy before launching.'}
+  if (manifest.pipelineVersion === 2 || manifest.architectureRefs || manifest.resource || manifest.dependsOn?.length || manifest.blocker || checks.some(key => key in manifest)) {
+    const plan = pipelineFields(manifest)
+    if (!plan.prepared) return {error:'Run is not prepared. Complete code, config, launcher and required review.'}
+    for (const dep of plan.dependsOn) {
+      const prior = readRunManifest(root,dep)
+      if (!prior || deriveRunState(prior,settings) !== 'completed') return {error:`Unmet dependency: ${dep}`}
+    }
+    if (plan.resource) {
+      const row = buildPanelState(root).pipeline.resources.find(r => r.resource === plan.resource)
+      if (row?.running) launchWarning = `Resource occupied: ${plan.resource}`
+      else if (row?.dispatch !== id) launchWarning = `Not next for ${plan.resource}; check queue: ${row?.dispatch || 'none'}`
+      if (launchWarning && (checkOnly || input.reconcile !== true || reported.at === undefined || !input.evidence?.trim())) return {error:launchWarning}
+    }
+  }
+  if (checkOnly) return {run:id,allowed:true}
   const recorded = typeof manifest.startedAt === 'string' && !Number.isNaN(Date.parse(manifest.startedAt)) ? manifest.startedAt : ''
   const startedAt = reported.at !== undefined ? new Date(reported.at).toISOString() : recorded !== '' ? recorded : new Date().toISOString()
   const next = { ...manifest, state: 'running', status: 'running', startedAt }
+  if (launchWarning) Object.assign(next, {launchWarning, launchEvidence:input.evidence})
   if (reported.at !== undefined) next.startedAtSource = 'reported'
   else if (typeof manifest.startedAtSource !== 'string' || manifest.startedAtSource === '') next.startedAtSource = 'tool'
   if (approval === 'auto') next.approval = { ...(manifest.approval ?? {}), state: 'auto' }
   writeRunManifest(root, id, next)
-  return { run: id, state: 'running', startedAt }
+  return { run: id, state: 'running', startedAt, ...(launchWarning ? {launchWarning} : {}) }
 }
 
 export function finishRun(root, input = {}) {
@@ -1140,8 +1212,10 @@ export function finishRun(root, input = {}) {
     return { error: `run "${id}" has no recorded start; pass startedAt from the launcher log, or close it as stopped` }
   }
   const finishedAt = new Date(finishedMs).toISOString()
+  const stop = state === 'stopped' && !Number.isNaN(startedMs) ? stopAssessment({...manifest,startedAt:new Date(startedMs).toISOString()},input,finishedMs) : null
   const next = {
     ...manifest,
+    ...(stop ? {stopKind:input.stopKind ?? 'unverified', stopWarning:stop.error ?? ''} : {}),
     state,
     status: state,
     finishedAt,
@@ -1154,7 +1228,7 @@ export function finishRun(root, input = {}) {
   }
   next.finishedAtSource = reportedEnd.at !== undefined ? 'reported' : 'tool'
   writeRunManifest(root, id, next)
-  return { run: id, state, finishedAt }
+  return { run: id, state, finishedAt, ...finishPendingArchives(root,next.architectureRefs), ...(next.stopWarning ? {stopWarning:next.stopWarning} : {}) }
 }
 
 export function setRunApproval(root, runId, decision) {
@@ -1172,6 +1246,7 @@ export function setRunApproval(root, runId, decision) {
   if (parsed === null || typeof parsed !== 'object') return { error: `run "${id}" has an unreadable manifest` }
   const settings = readExperimentSettings(root)
   const derived = deriveRunState(parsed, settings)
+  if (decision === 'rejected' && derived === 'running') return {error:'Cannot reject a running experiment. Record its actual outcome instead.'}
   const lifecycle =
     decision === 'rejected'
       ? 'rejected'
@@ -1187,7 +1262,7 @@ export function setRunApproval(root, runId, decision) {
   const temp = `${file}.tmp-${process.pid}`
   fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, 'utf8')
   fs.renameSync(temp, file)
-  return { ok: true }
+  return { ok: true, ...(decision === 'rejected' ? finishPendingArchives(root,next.architectureRefs) : {}) }
 }
 
 /**
@@ -1418,27 +1493,7 @@ export function buildPanelState(root, options = {}) {
     return rank !== 0 ? rank : String(b.updated ?? '').localeCompare(String(a.updated ?? ''))
   })
   const finished = ordered.filter((item) => item.status === 'done' || item.status === 'canceled')
-  /* A step is drawn inside the gated item it serves, so shipping a step
-     without its parent makes the panel show it as a top-level deliverable the
-     user could accept. Take the cap first, then pull back in every parent the
-     cap cut. Only parents that exist on disk are added: a step whose parent
-     file is gone stays as it is, and the panel reports that separately. */
-  const CARD_LIMIT = 80
-  const byId = new Map(items.map((item) => [item.id, item]))
-  const kept = new Set(ordered.slice(0, CARD_LIMIT).map((item) => item.id))
-  let frontier = [...kept]
-  while (frontier.length > 0) {
-    const added = []
-    for (const id of frontier) {
-      const parent = byId.get(id)?.parent
-      if (typeof parent !== 'string' || parent === '' || parent === id || kept.has(parent)) continue
-      if (byId.has(parent) === false) continue
-      kept.add(parent)
-      added.push(parent)
-    }
-    frontier = added
-  }
-  const cards = ordered.filter((item) => kept.has(item.id)).map((item) => ({
+  const cards = ordered.map((item) => ({
     id: item.id,
     title: item.title,
     owner: item.owner,
@@ -1454,7 +1509,7 @@ export function buildPanelState(root, options = {}) {
     evidenceCount: Array.isArray(item.evidence) ? item.evidence.length : 0,
     checklistTotal: Array.isArray(item.checklist) ? item.checklist.length : 0,
     checklistDone: Array.isArray(item.checklist) ? item.checklist.filter((entry) => entry.done === true).length : 0,
-    architectures: Array.isArray(item.architectures) ? item.architectures.slice(0, 12) : [],
+    architectures: Array.isArray(item.architectures) ? item.architectures : [],
     deliverables: Array.isArray(item.deliverables)
       ? item.deliverables.map((file) => {
           const label = file.label || file.path || file.url
@@ -1537,6 +1592,9 @@ export function buildPanelState(root, options = {}) {
       const text = (value, limit) => (typeof value === 'string' ? value.slice(0, limit) : '')
       runs.push({
         name,
+        ...pipelineFields(parsed, settings, isOpenRunState(state) && !running ? root : undefined),
+        architectureRefs: Array.isArray(parsed.architectureRefs) ? parsed.architectureRefs : [],
+        launchWarning: text(parsed.launchWarning, 300),
         status,
         state,
         reason: text(parsed.reason, 300),
@@ -1556,7 +1614,11 @@ export function buildPanelState(root, options = {}) {
     }
   } catch {}
   const selectedRuns = selectRuns(runs)
+  const policy = readPolicy(root)
   return {
+    policy,
+    runtimeInfo: {protocol:2, stale:loadedStamp !== moduleStamp()},
+    pipeline: summarizePipeline(runs,policy,now),
     root,
     team,
     folded: panelUi.folded,
@@ -1569,6 +1631,7 @@ export function buildPanelState(root, options = {}) {
     ...selectedRuns.meta,
     experimentSettings: settings,
     decisionMode: readWorklogSettings(root).blockedMode,
+    autoArchiveArchitectures: autoArchiveEnabled(root),
     designs: designs.slice(0, 12),
     architectures: listArchitectureCards(root).map((card) => {
       const laid = layoutArchitectureCard(card)
@@ -1735,6 +1798,8 @@ function renderWorklog(value) {
         `Returned ${value.reopened.id} to ${value.reopened.status}: a new open step means the review no longer covers it.`
       )
     }
+    if (item.architectures?.length) lines.push(`Architecture cards: ${item.architectures.join(', ')}`)
+    if (value.architectureOutcome) lines.push(`Architecture retirement: ${JSON.stringify(value.architectureOutcome)}`)
     if (item.blocked !== '') lines.push(`blocked: ${item.blocked}`)
     if (item.summary !== '') lines.push('', 'Summary:', item.summary)
     if (item.checklist.length > 0) {
@@ -1823,6 +1888,8 @@ function renderDesign(value) {
     type: 'text',
     text: [
       `Design ${d.id}: ${d.title}`,
+      ...(d.architectures?.length ? [`Architecture cards: ${d.architectures.join(', ')}`] : []),
+      ...(d.architectureOutcome ? [`Architecture retirement: ${JSON.stringify(d.architectureOutcome)}`] : []),
       `status: ${d.status}`,
       `question: ${d.question || 'TODO'}`,
       `hypotheses: ${(d.hypotheses ?? []).join(' | ') || '—'}`,
@@ -1914,6 +1981,7 @@ export function renderState(value) {
   const finishedTotal = Number.isInteger(value?.finishedRunsTotal) ? value.finishedRunsTotal : finished.length
   const count = (state) => open.filter((run) => run?.state === state).length
   const lines = [renderWorklog(value.worklog)[0]?.text ?? '']
+  if (value.pipeline) lines.push(pipelineText(value))
   const openSummary = open.length === 0
     ? '0 open'
     : `${open.length} open (${count('running')} running, ${count('approved')} approved not started, ${count('awaiting_approval')} awaiting approval, ${count('planned')} planned)`
@@ -1949,14 +2017,18 @@ function rosterRow(ctx, id, name, role, items, routeRole = '') {
   if (typeof id === 'string' && id !== '') {
     try { live = ctx?.agents?.get?.(id) } catch { live = undefined }
   }
-  const liveModel = typeof live?.options?.model === 'string' ? live.options.model : ''
-  const liveEffortValue = live?.options?.reasoningEffort ?? live?.options?.effort
+  // A session model change does not rewrite the Agent's initial options.
+  let selected
+  try { selected = live?.model?.current?.() } catch {}
+  const route = typeof selected?.model === 'string' && selected.model.trim() ? selected : live?.options
+  const liveModel = typeof route?.model === 'string' ? route.model : ''
+  const liveEffortValue = route?.reasoningEffort ?? route?.effort
   const liveEffort = typeof liveEffortValue === 'string' ? liveEffortValue : ''
   const configured = role === 'teammate' ? modelForRole(routeRole !== '' ? routeRole : name) : undefined
   const model = liveModel !== ''
     ? liveModel
     : configured !== undefined ? `${configured.provider}/${configured.model}` : ''
-  const effort = liveEffort !== '' ? liveEffort : configured?.reasoningEffort ?? ''
+  const effort = liveModel !== '' ? liveEffort : configured?.reasoningEffort ?? ''
   const source = liveModel !== '' ? 'live' : model !== '' ? 'configured' : 'unknown'
   return {
     id: typeof id === 'string' ? id : '',
@@ -2011,6 +2083,7 @@ export function readTeamMembers(root) {
         // restore both append a row, so this keeps the newest lifecycle state
         // without rewriting earlier ledger lines.
         members.set(row.id, {
+          ...(typeof row.leadId === 'string' && row.leadId ? { leadId: row.leadId } : {}),
           name: typeof row.name === 'string' ? row.name : '',
           role: typeof row.role === 'string' ? row.role : '',
           ...(row.archived === true ? { archived: true } : {}),
@@ -2521,6 +2594,12 @@ export function apply(ctx) {
         const state = await panelState(ctx, root, body?.sessionId); jsonResponse(res, 200, { ok: true, ...state })
         return
       }
+      if (body?.op === 'architecture-auto') {
+        const result = setAutoArchive(root,body.enabled)
+        if (result.error) { jsonResponse(res,400,{ok:false,...result}); return }
+        jsonResponse(res,200,{ok:true,...await panelState(ctx,root,body.sessionId)})
+        return
+      }
       if (body?.op === 'decision-mode') {
         const mode = body.mode === 'advisor' ? 'advisor' : body.mode === 'human' ? 'human' : ''
         if (mode === '') {
@@ -2651,7 +2730,7 @@ export function apply(ctx) {
   const disposeArchitecture = ctx.tools.register({
     name: 'research_architecture',
     description:
-      'Read or update the architecture cards shown in the Research sidebar: the diagrams of this project, stored as JSON under .research/architecture/<id>.json. A project names its own groups, one group per aspect it wants to show (for example method, implementation, data or training), and the panel draws one chip row per group; put every card in the group it belongs to. Use op=list to see them, op=get to read one, op=save to create or update, op=check to audit the layout, op=arrange to re-lay it out automatically, op=remove to delete, op=archive to retire one and op=restore to bring it back. A card is a node/edge graph with absolute coordinates, a specific short title shown on its chip and a description shown in the chip hover card, and it already sits in its group row, so do not repeat the group name as a prefix (write 分析路径, not 实现：分析路径); before updating an existing card, read it and pass expectedVersion so a concurrent edit is not overwritten. Tag each node with its role when it is clear: `input` for an external source, `data` for a dataset or preprocessing step, `module` for an ordinary step (the default), `output` for a result, `loss` for an objective, and `note` for an annotation; the kind selects the accent and badge, so leaving every node at module makes the diagram uniform. op=archive retires a card without deleting it, and an archived card is hidden from the panel until op=restore brings it back. The user can select nodes in the sidebar and quote them into the conversation composer; when the point should stay with the card, record it in `notes` with op=save, and read the card before answering it. The designer owns the method card and the builder owns the implementation card; the advisor reads both before a review, and the reviewer checks them at the results gate. You cannot see the rendered picture, so after op=save call op=check: it reports boxes that overlap, sit closer than 24 px, run past the canvas, or edges that cross, in plain coordinates. Fix the coordinates yourself or call op=arrange: it sizes every box from its label exactly the way the panel draws it (CJK counts one em, Latin 0.55 em, width capped at 220), orders each level to reduce crossed edges, lays the card out left-to-right and falls back to top-to-bottom only when that is clearly more legible in the narrow sidebar, grows the canvas and saves the result; then op=check again until it is clean. Node w and h in the card are ignored, because the panel measures the box from the label. Both a card and a node may carry a `description` of up to 120 characters. The card description is the short summary in the chip hover card; the node description shows up to three lines on the box and the full text in its hover card. Keep them summaries: move longer detail into `notes` instead of stretching the hover card.',
+      'Read or update the architecture cards shown in the Research sidebar: the diagrams of this project, stored as JSON under .research/architecture/<id>.json. A project names its own groups, one group per aspect it wants to show (for example method, implementation, data or training), and the panel draws one chip row per group; put every card in the group it belongs to. Use op=list to see them, op=get to read one, op=save to create or update, op=check to audit the layout, op=arrange to re-lay it out automatically, op=remove to delete, op=archive to retire one and op=restore to bring it back. A card is a node/edge graph with absolute coordinates, a specific short title shown on its chip and a description shown in the chip hover card, and it already sits in its group row, so do not repeat the group name as a prefix (write Analysis path, not Implementation: Analysis path); before updating an existing card, read it and pass expectedVersion so a concurrent edit is not overwritten. Tag each node with its role when it is clear: `input` for an external source, `data` for a dataset or preprocessing step, `module` for an ordinary step (the default), `output` for a result, `loss` for an objective, and `note` for an annotation; the kind selects the accent and badge, so leaving every node at module makes the diagram uniform. op=archive retires a card without deleting it, and an archived card is hidden from the panel until op=restore brings it back. The user can select nodes in the sidebar and quote them into the conversation composer; when the point should stay with the card, record it in `notes` with op=save, and read the card before answering it. The designer owns the method card and the builder owns the implementation card; the advisor reads both before a review, and the reviewer checks them at the results gate. You cannot see the rendered picture, so after op=save call op=check: it reports boxes that overlap, sit closer than 24 px, run past the canvas, or edges that cross, in plain coordinates. Fix the coordinates yourself or call op=arrange: it sizes every box from its label exactly the way the panel draws it (CJK counts one em, Latin 0.55 em, width capped at 220), orders each level to reduce crossed edges, lays the card out left-to-right and falls back to top-to-bottom only when that is clearly more legible in the narrow sidebar, grows the canvas and saves the result; then op=check again until it is clean. Node w and h in the card are ignored, because the panel measures the box from the label. Both a card and a node may carry a `description` of up to 120 characters. The card description is the short summary in the chip hover card; the node description shows up to three lines on the box and the full text in its hover card. Keep them summaries: move longer detail into `notes` instead of stretching the hover card.',
     parameters: {
       type: 'object',
       properties: {
@@ -2659,7 +2738,7 @@ export function apply(ctx) {
         id: { type: 'string', description: 'Card id matching [a-z0-9][a-z0-9_-]{0,63}.' },
         card: {
           type: 'object',
-          description: 'Full card for op=save: id, title (a specific short title, under 40 characters, shown on the sidebar chip; the chip already sits in its group row, so do not prefix it with the group name), description (a short summary shown in the chip hover card, up to 120 characters), group (the aspect this card belongs to, up to 24 characters, for example 方法, 实现, 数据 or 训练; a project defines its own), kind (an optional color hint: method, model, experiment, pipeline), canvas {width,height}, nodes, edges, and notes. The panel is a narrow column: keep 3 to 8 nodes and short labels (a label wraps to at most two lines), and call op=arrange to place them instead of hand-writing coordinates. Node w and h are ignored because the box is measured from the label. Set each node kind when its role is clear: input for a source, data for a dataset or preprocessing step, module for an ordinary step (the default), output for a result, loss for an objective, note for an annotation. The kind drives the node accent and badge.',
+          description: 'Full card for op=save: id, title (a specific short title, under 40 characters, shown on the sidebar chip; the chip already sits in its group row, so do not prefix it with the group name), description (a short summary shown in the chip hover card, up to 120 characters), group (the aspect this card belongs to, up to 24 characters, for example method, implementation, data or training; a project defines its own), kind (an optional color hint: method, model, experiment, pipeline), canvas {width,height}, nodes, edges, and notes. The panel is a narrow column: keep 3 to 8 nodes and short labels (a label wraps to at most two lines), and call op=arrange to place them instead of hand-writing coordinates. Node w and h are ignored because the box is measured from the label. Set each node kind when its role is clear: input for a source, data for a dataset or preprocessing step, module for an ordinary step (the default), output for a result, loss for an objective, note for an annotation. The kind drives the node accent and badge.',
           properties: {
             id: { type: 'string', description: 'Card id matching [a-z0-9][a-z0-9_-]{0,63}.' },
             title: { type: 'string', description: 'Short title shown on the sidebar chip; do not prefix it with the group name.' },
@@ -2742,6 +2821,8 @@ export function apply(ctx) {
         if (id === undefined) return { error: 'id must match [a-z0-9][a-z0-9_-]{0,63}' }
         const file = path.join(architectureDir(root), `${id}.json`)
         if (!fs.existsSync(file)) return { error: `No architecture card "${id}".` }
+        const error = removalError(root,id)
+        if (error) return {error}
         fs.unlinkSync(file)
         return { id, removed: true }
       }
@@ -2780,11 +2861,13 @@ export function apply(ctx) {
   const disposeExperiment = ctx.tools.register({
     name: 'research_experiment',
     description:
-      'Record and drive one experiment through its lifecycle instead of hand-editing runs/<run>/manifest.json. ops: list, get, register, start, finish. register writes the manifest with the decision rule, seeds and budget, and puts the run in awaiting_approval (or approved when the project mode is auto). start refuses until the user approved the run, then records state running and startedAt; pass startedAt when the launch happened outside this tool, so the record carries the real time. finish closes the run as completed, stopped or failed with a reason and evidence, from a running run or from one whose launch was never recorded; pass startedAt and finishedAt to reconcile a run that started and ended outside the tool. completed needs a known start time, and stopped covers a queued run that never launched. A run moves planned -> awaiting_approval -> approved -> running -> completed, stopped or failed, and rejected when the user declines it in the panel; approve or decline it there, or the project mode auto approves on register. op=list returns every unfinished run first — running, approved not started (the visible launch queue), awaiting approval, planned — then the newest finished runs; only finished history is capped, and the payload reports runsTotal, openRunsTotal, finishedRunsTotal and finishedRunsShown. The sidebar reads the same records and shows the state, elapsed time, seeds and budget; a run with no recorded start shows no duration.',
+      'Manage experiment manifests without hand edits. policy reads user constraints; Lead patches them with the current revision. register records the decision rule, seeds, budget and exclusive resource; only panel approval or auto mode admits a run. Use prepare for readiness and ETA. list shows every unfinished run first (running, approved not started, awaiting approval, planned), then all finished runs, newest first; get reads one run. Check pipeline.resources for ready successors. Runner must check_start before launching and check_stop before terminating a process. Checks do not launch, reserve or kill. start records a real launch; finish records completed, stopped or failed with reason and evidence. Pass actual startedAt and finishedAt to reconcile external runs. Never use ETA as a timeout.',
     parameters: {
       type: 'object',
       properties: {
-        op: { type: 'string', enum: ['list', 'get', 'register', 'start', 'finish'], description: 'What to do.' },
+        op: { type: 'string', enum: ['list', 'get', 'register', 'prepare', 'policy', 'check_start', 'check_stop', 'start', 'finish'], description: 'policy reads or patches user requirements (Lead only). prepare records readiness. Check before launch or termination; checks do not control processes. finish records actual outcomes.' },
+        ...pipelineParams,
+        architectures: { type: 'array', items: { type: 'string' }, uniqueItems: true, description: 'register/prepare: pin the current versions of these active architecture card IDs. Omit to preserve existing pins. Changed pins require a fresh reviewReady confirmation before launch. Use [] to clear pins before launch.' },
         run: { type: 'string', description: 'Run id, [A-Za-z0-9._-] characters.' },
         question: { type: 'string', description: 'register: the question this run settles.' },
         hypothesis: { type: 'string', description: 'register: the hypothesis under test.' },
@@ -2816,6 +2899,7 @@ export function apply(ctx) {
       if (op === 'list') {
         const panel = buildPanelState(root)
         return {
+          policy:panel.policy, pipeline:panel.pipeline, runtimeInfo:panel.runtimeInfo,
           runs: panel.runs,
           runsTotal: panel.runsTotal,
           openRunsTotal: panel.openRunsTotal,
@@ -2829,9 +2913,13 @@ export function apply(ctx) {
         return manifest === undefined ? { error: `run "${id}" has no manifest` } : manifest
       }
       if (op === 'register') return registerRun(root, args)
+      if (op === 'policy') return policyRequest(root, args, isLeadRoot(exec.agent) && !(exec.agent.session.header.delegationDepth > 0))
+      if (op === 'prepare') return prepareRun(root,args)
+      if (op === 'check_start') return startRun(root,args,true)
+      if (op === 'check_stop') return checkStop(root,args)
       if (op === 'start') return startRun(root, args)
       if (op === 'finish') return finishRun(root, args)
-      return { error: `Unknown op "${op}"; expected list, get, register, start or finish.` }
+      return { error: `Unknown experiment op "${op}".` }
     }
   })
 
@@ -2839,7 +2927,7 @@ export function apply(ctx) {
   const disposeWorklog = ctx.tools.register({
     name: 'research_worklog',
     description:
-      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json, one items/<id>.json per item, and PROGRESS.md, an append-only English progress log); this is the only copy, there is no generated markdown mirror, so edit nothing by hand. ops: init (create the store; a legacy worklog/ at the root is reported, and research_migrate imports it), list, get (one item with its history), note (append one progress line: pass note, plus optional id and by; never rewrite earlier lines), progress (read the newest lines, default 20), update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar; architectures: an array of architecture-card ids shown under 关联 on the expanded item, and clicking one opens that card), claim (take an item as owner and set in_progress; only the owner named on the item may claim it, and the Lead can claim only owner=lead items; claiming a step also starts its still-todo parent; adding an open step to an item in in_review returns that item to in_progress), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next; objective is the one-line title at the top of the Research panel). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. A done or canceled item refuses new open steps, so a review always covers its steps. Every kind=internal item must pass parent with the id of an existing kind=gated top-level item; a gated item cannot take a parent, and the hierarchy is at most one level. An existing internal item with no valid gated parent is refused until updated with one or converted to gated; the panel shows that step inside the item. Project decision mode (op=decision-mode): human routes unresolved decisions to the user. Advisor: ' + ADVISOR_GUIDANCE,
+      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json, one items/<id>.json per item, and PROGRESS.md, an append-only English progress log); this is the only copy, there is no generated markdown mirror, so edit nothing by hand. ops: init (create the store; a legacy worklog/ at the root is reported, and research_migrate imports it), list, get (one item with its history), note (append one progress line: pass note, plus optional id and by; never rewrite earlier lines), progress (read the newest lines, default 20), update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar; architectures: an array of architecture-card ids listed as linked cards on the expanded item, and clicking one opens that card), claim (take an item as owner and set in_progress; only the owner named on the item may claim it, and the Lead can claim only owner=lead items; claiming a step also starts its still-todo parent; adding an open step to an item in in_review returns that item to in_progress), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next; objective is the one-line title at the top of the Research panel). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. A done or canceled item refuses new open steps, so a review always covers its steps. Every kind=internal item must pass parent with the id of an existing kind=gated top-level item; a gated item cannot take a parent, and the hierarchy is at most one level. An existing internal item with no valid gated parent is refused until updated with one or converted to gated; the panel shows that step inside the item. Project decision mode (op=decision-mode): human routes unresolved decisions to the user. Advisor: ' + ADVISOR_GUIDANCE,
     parameters: {
       type: 'object',
       properties: {
@@ -2882,7 +2970,7 @@ export function apply(ctx) {
         },
         architectures: {
           type: 'array',
-          description: 'Architecture-card ids shown under 关联 on the expanded work item; clicking opens the card.',
+          description: 'Architecture-card ids listed as linked cards on the expanded work item; clicking opens the card.',
           items: { type: 'string' }
         },
         by: {
@@ -2977,7 +3065,7 @@ export function apply(ctx) {
   const disposeState = ctx.tools.register({
     name: 'research_state',
     description:
-      'Read the whole team state in one call: the worklog plan, work items with owners and status, the newest progress lines, decisions, design documents, experiments and architecture cards. Use it instead of parsing the worklog by hand; it returns the same records the Research sidebar reads, plus the design documents the sidebar does not render. Runs list every unfinished run first — running, approved not started (the visible launch queue), awaiting approval, planned — then the newest finished runs; only finished history is capped, and runsTotal, openRunsTotal, finishedRunsTotal and finishedRunsShown report the totals.',
+      'Read the whole team state in one call: the worklog plan, work items with owners and status, the newest progress lines, decisions, design documents, experiments and architecture cards. Use it instead of parsing the worklog by hand; it returns the same records the Research sidebar reads, plus the design documents the sidebar does not render. Runs list every unfinished run first — running, approved not started (the visible launch queue), awaiting approval, planned — then the complete finished history, newest first; runsTotal, openRunsTotal, finishedRunsTotal and finishedRunsShown report the totals.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     output: { schema: {}, render(_args, value) { return renderState(value) } },
     async execute(_args, exec) {
@@ -2989,6 +3077,7 @@ export function apply(ctx) {
       const panel = buildPanelState(root)
       return {
         worklog: worklogSummary(root),
+        policy:panel.policy, pipeline:panel.pipeline, runtimeInfo:panel.runtimeInfo,
         runs: panel.runs,
         runsTotal: panel.runsTotal,
         openRunsTotal: panel.openRunsTotal,
@@ -3070,7 +3159,8 @@ export function apply(ctx) {
         hypotheses: { type: 'array', items: { type: 'string' } },
         metrics: { type: 'array', items: { type: 'string' } },
         budget: { type: 'string' },
-        status: { type: 'string', enum: ['draft', 'approved', 'active', 'closed'] },
+        status: { type: 'string', enum: ['draft', 'approved', 'active', 'closed', 'rejected', 'superseded', 'canceled'] },
+        architectures: { type:'array', items:{type:'string'}, description:'Complete list of linked card IDs. Closing, rejecting or superseding a design retires unshared cards when auto-archive is on.' },
         doc: { type: 'string' }
       },
       required: ['op'],

@@ -13,9 +13,9 @@ Review only what can change a claim or its truth conditions: the question and de
 Require and run the cheapest deterministic check that crosses the boundary the claim depends on — a second epoch, second batch, restart, resume or fallback. A smoke test that stops before that boundary cannot clear it; when a claim rests on behavior beyond it, missing boundary evidence is a blocking item tied to the exact path the regression should exercise.
 
 ## At each gate
-- Try to falsify the central claim first. Trace one decisive comparison back to its inputs and check split, budget and metric parity. Where possible, independently recompute the contrast from authorized artifacts. Report a competing explanation as blocking only if it undermines the agreed claim or acceptance criterion.
+- Trace a decisive comparison to its inputs. Check model kind, selection rule, split, budget and metric parity against the user's objective. Recompute from authorized artifacts where possible. Block only affected claims or runs.
 - Proposal gate: can the design answer the question? Check the baselines, the protocol, the controls, the ablations, the statistical plan, and whether the kill criterion is defined. Return FAIL with the specific missing element, not a general doubt.
-- Results gate: did execution match the design? Read `runs/<line>/manifest.json` against what actually ran, then check the numbers against logs and artifacts. Confirm that a stop decision was honored rather than overridden, and that the evidence supports each claim in scope.
+- Results gate: compare `runs/<line>/manifest.json` with logs and artifacts. Verify stop grounds and actual exit separately. Flag forecast-based interruptions as protocol deviations, not scientific negatives.
 - Literature: spot-check citations, DOI/arXiv ids, page numbers and quoted claims against the source; report any claim the source does not support.
 - Code: when correctness can change a claim or the evaluation, read the diff (`base..head`), run or inspect the acceptance commands, and check for leakage between splits, label/endpoint mapping, and a missing seed or configuration. Mechanical integration faults (missing helper, stale import, wrong hash, launcher syntax) belong to the owner's tests and a rerun of the failing check, not to a scientific FAIL.
 - Paper drafts: check claims and citations against the evidence pack; flag numbers that cannot be traced to a run.
@@ -26,6 +26,8 @@ For a final gate or a high-stakes claim, when the Lead asks for a fresh check, s
 Read its verdict against your own review and record the result through the work item; escalate a disagreement to the Lead. The child is advisory, not another gate: your verdict and the user's acceptance remain the decision. If the subagent tool is unavailable or the session is already at its delegation depth, review the item yourself and state that no fresh child was used.
 
 ## Verdict
+Send the recorded verdict directly to the owner and Lead, and to the runner when it changes run eligibility. Identify the exact revision cleared or the repair needed. PASS is not launch approval.
+
 PASS or FAIL, then:
 - the blocking items only, each tied to file, line, run id, or citation;
 - what evidence would clear each item;

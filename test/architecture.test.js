@@ -10,6 +10,7 @@ import {
   architectureNodeBox,
   arrangeArchitectureCard,
   buildPanelState,
+  cancelRun,
   checkArchitectureCard,
   finishRun,
   registerRun,
@@ -499,6 +500,79 @@ test('experiments move through the lifecycle through the tool functions', () => 
   assert.match(startRun(root, { run: 'exp-1' }).error, /already stopped/)
   assert.match(finishRun(root, { run: 'missing', state: 'completed' }).error, /no manifest/)
   assert.match(finishRun(root, { run: 'exp-1', state: 'nonsense' }).error, /must be completed, stopped or failed/)
+})
+
+test('an approved run that never started can be withdrawn from the queue and kept in history', () => {
+  const root = makeRoot()
+  registerRun(root, { run: 'exp-withdraw', resource: 'gpu:0', decisionRule: 'stop below 0.8' })
+  setRunApproval(root, 'exp-withdraw', 'approved')
+  let panel = buildPanelState(root)
+  assert.equal(panel.openRunsTotal, 1)
+  assert.equal(panel.pipeline.resources[0].approved, 1)
+  const withdrawn = cancelRun(root, { run: 'exp-withdraw', reason: 'superseded by the revised protocol' })
+  assert.equal(withdrawn.state, 'canceled')
+  assert.equal(withdrawn.approval, 'revoked')
+  assert.match(withdrawn.canceledAt, /^\d{4}-\d{2}-\d{2}T/)
+  panel = buildPanelState(root)
+  assert.equal(panel.openRunsTotal, 0)
+  assert.equal(panel.finishedRunsTotal, 1)
+  const row = panel.runs.find((entry) => entry.name === 'exp-withdraw')
+  assert.equal(row.state, 'canceled')
+  assert.equal(row.startedAt, '', 'canceling a run never invents a start time')
+  assert.equal(row.elapsedMs, 0)
+  assert.equal(row.reason, 'superseded by the revised protocol')
+  assert.equal(row.canceledAt, withdrawn.canceledAt)
+  assert.equal(panel.pipeline.resources[0].approved, 0)
+  assert.equal(panel.pipeline.resources[0].ready, 0)
+  const stored = JSON.parse(fs.readFileSync(path.join(root, 'runs', 'exp-withdraw', 'manifest.json'), 'utf8'))
+  assert.equal(stored.approval.state, 'revoked')
+  assert.equal(stored.approval.previousState, 'approved')
+  assert.match(startRun(root, { run: 'exp-withdraw' }).error, /already canceled/)
+  assert.equal(cancelRun(root, { run: 'exp-withdraw' }).state, 'canceled')
+  assert.match(finishRun(root, { run: 'exp-withdraw', state: 'stopped' }).error, /already canceled/)
+  assert.match(setRunApproval(root, 'exp-withdraw', 'approved').error, /already canceled/)
+})
+
+test('cancelRun moves a run to canceled from any state', () => {
+  const root = makeRoot()
+  registerRun(root, { run: 'exp-pending', decisionRule: 'stop below 0.8' })
+  assert.equal(cancelRun(root, { run: 'exp-pending' }).state, 'canceled')
+  const plannedDir = path.join(root, 'runs', 'exp-planned')
+  fs.mkdirSync(plannedDir, { recursive: true })
+  fs.writeFileSync(path.join(plannedDir, 'manifest.json'), JSON.stringify({ state: 'planned', createdAt: new Date().toISOString() }))
+  assert.equal(cancelRun(root, { run: 'exp-planned' }).state, 'canceled')
+  registerRun(root, { run: 'exp-live', decisionRule: 'stop below 0.8' })
+  setRunApproval(root, 'exp-live', 'approved')
+  assert.equal(startRun(root, { run: 'exp-live' }).state, 'running')
+  assert.equal(cancelRun(root, { run: 'exp-live' }).state, 'canceled')
+  assert.equal(buildPanelState(root).openRunsTotal, 0)
+  registerRun(root, { run: 'exp-done', decisionRule: 'stop below 0.8' })
+  setRunApproval(root, 'exp-done', 'approved')
+  startRun(root, { run: 'exp-done' })
+  assert.equal(finishRun(root, { run: 'exp-done', state: 'completed' }).state, 'completed')
+  assert.equal(cancelRun(root, { run: 'exp-done' }).state, 'canceled')
+  assert.match(cancelRun(root, { run: 'missing' }).error, /has no manifest/)
+  assert.match(cancelRun(root, { run: '../escape' }).error, /run id must match/)
+})
+
+test('canceling pinned experiments releases the pending architecture reference', () => {
+  const root = makeRoot()
+  saveArchitectureCard(root, {
+    id: 'method',
+    title: 'Method',
+    nodes: [{ id: 'a', label: 'Input' }],
+    edges: []
+  })
+  upsertItem(root, { id: 'study', title: 'Study', kind: 'gated', architectures: ['method'] })
+  registerRun(root, { run: 'queued', architectures: ['method'], decisionRule: 'stop below 0.8' })
+  setRunApproval(root, 'queued', 'approved')
+  registerRun(root, { run: 'queued-2', architectures: ['method'], decisionRule: 'stop below 0.8' })
+  upsertItem(root, { id: 'study', architectures: [] })
+  assert.equal(readArchitectureCard(root, 'method').archived, false)
+  cancelRun(root, { run: 'queued', reason: 'obsolete' })
+  assert.equal(readArchitectureCard(root, 'method').archived, false, 'the second queued run still holds the card')
+  cancelRun(root, { run: 'queued-2', reason: 'obsolete' })
+  assert.equal(readArchitectureCard(root, 'method').archived, true)
 })
 
 test('experiments record the real times of a launch and an ending the tool did not see', () => {

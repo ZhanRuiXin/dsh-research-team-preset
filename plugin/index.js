@@ -1231,6 +1231,38 @@ export function finishRun(root, input = {}) {
   return { run: id, state, finishedAt, ...finishPendingArchives(root,next.architectureRefs), ...(next.stopWarning ? {stopWarning:next.stopWarning} : {}) }
 }
 
+/**
+ * Move a run to the terminal canceled state. The manifest stays on disk as
+ * finished history, leaves the open queue, refuses every later launch, and
+ * releases its pinned architectures like a rejected approval.
+ */
+export function cancelRun(root, input = {}) {
+  const id = validRunId(input.run)
+  if (id === '') return { error: 'run id must match [A-Za-z0-9._-]' }
+  const manifest = readRunManifest(root, id)
+  if (manifest === undefined) return { error: `run "${id}" has no manifest` }
+  const at = new Date().toISOString()
+  const by = typeof input.by === 'string' && input.by.trim() !== '' ? input.by.trim().slice(0, 40) : 'user'
+  const previous = typeof manifest.approval === 'object' && manifest.approval !== null ? manifest.approval : {}
+  const next = {
+    ...manifest,
+    state: 'canceled',
+    status: 'canceled',
+    canceledAt: at,
+    canceledBy: by,
+    reason: String(input.reason ?? ''),
+    approval: {
+      ...previous,
+      state: 'revoked',
+      at,
+      by,
+      previousState: typeof previous.state === 'string' ? previous.state : ''
+    }
+  }
+  writeRunManifest(root, id, next)
+  return { run: id, state: 'canceled', approval: 'revoked', canceledAt: at, ...finishPendingArchives(root, next.architectureRefs) }
+}
+
 export function setRunApproval(root, runId, decision) {
   const id = String(runId ?? '')
   if (!/^[A-Za-z0-9._-]+$/.test(id) || id === '.' || id === '..') return { error: 'invalid run id' }
@@ -1247,6 +1279,9 @@ export function setRunApproval(root, runId, decision) {
   const settings = readExperimentSettings(root)
   const derived = deriveRunState(parsed, settings)
   if (decision === 'rejected' && derived === 'running') return {error:'Cannot reject a running experiment. Record its actual outcome instead.'}
+  if (TERMINAL_RUN_STATES.has(derived)) {
+    return { error: `run "${id}" is already ${derived}; its approval can no longer change` }
+  }
   const lifecycle =
     decision === 'rejected'
       ? 'rejected'
@@ -1262,7 +1297,13 @@ export function setRunApproval(root, runId, decision) {
   const temp = `${file}.tmp-${process.pid}`
   fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, 'utf8')
   fs.renameSync(temp, file)
-  return { ok: true, ...(decision === 'rejected' ? finishPendingArchives(root,next.architectureRefs) : {}) }
+  return {
+    ok: true,
+    run: id,
+    state: lifecycle,
+    approval: decision,
+    ...(decision === 'rejected' ? finishPendingArchives(root,next.architectureRefs) : {})
+  }
 }
 
 /**
@@ -1579,6 +1620,7 @@ export function buildPanelState(root, options = {}) {
       const startedMs = typeof parsed.startedAt === 'string' ? Date.parse(parsed.startedAt) : NaN
       const finishedMs = typeof parsed.finishedAt === 'string' ? Date.parse(parsed.finishedAt) : NaN
       const createdMs = typeof parsed.createdAt === 'string' ? Date.parse(parsed.createdAt) : NaN
+      const canceledMs = typeof parsed.canceledAt === 'string' ? Date.parse(parsed.canceledAt) : NaN
       const status = typeof parsed.status === 'string' ? parsed.status : ''
       const state = deriveRunState(parsed, settings)
       const running = state === 'running'
@@ -1607,6 +1649,7 @@ export function buildPanelState(root, options = {}) {
         createdAt: Number.isNaN(createdMs) ? '' : new Date(createdMs).toISOString(),
         startedAt: Number.isNaN(startedMs) ? '' : new Date(startedMs).toISOString(),
         finishedAt: Number.isNaN(finishedMs) ? '' : new Date(finishedMs).toISOString(),
+        canceledAt: Number.isNaN(canceledMs) ? '' : new Date(canceledMs).toISOString(),
         elapsedMs: Number.isNaN(startedMs) || Number.isNaN(measured) ? 0 : Math.max(0, measured - startedMs),
         running,
         approval
@@ -1976,7 +2019,7 @@ export function renderState(value) {
   }
   const runs = Array.isArray(value?.runs) ? value.runs : []
   const open = runs.filter((run) => isOpenRunState(run?.state))
-  const finished = runs.filter((run) => ['completed', 'stopped', 'failed', 'rejected'].includes(run?.state))
+  const finished = runs.filter((run) => TERMINAL_RUN_STATES.has(run?.state))
   const total = Number.isInteger(value?.runsTotal) ? value.runsTotal : runs.length
   const finishedTotal = Number.isInteger(value?.finishedRunsTotal) ? value.finishedRunsTotal : finished.length
   const count = (state) => open.filter((run) => run?.state === state).length
@@ -2624,6 +2667,15 @@ export function apply(ctx) {
         const state = await panelState(ctx, root, body?.sessionId); jsonResponse(res, 200, { ok: true, ...state })
         return
       }
+      if (body?.op === 'cancel') {
+        const result = cancelRun(root, { run: body.runId, reason: body.reason, by: 'user' })
+        if (result.error !== undefined) {
+          jsonResponse(res, 409, { ok: false, error: result.error })
+          return
+        }
+        const state = await panelState(ctx, root, body?.sessionId); jsonResponse(res, 200, { ok: true, ...state })
+        return
+      }
       if (body?.op === 'open-file') {
         const result = openProjectFile(root, body.path)
         jsonResponse(res, result.ok ? 200 : 400, result)
@@ -2861,11 +2913,11 @@ export function apply(ctx) {
   const disposeExperiment = ctx.tools.register({
     name: 'research_experiment',
     description:
-      'Manage experiment manifests without hand edits. policy reads user constraints; Lead patches them with the current revision. register records the decision rule, seeds, budget and exclusive resource; only panel approval or auto mode admits a run. Use prepare for readiness and ETA. list shows every unfinished run first (running, approved not started, awaiting approval, planned), then all finished runs, newest first; get reads one run. Check pipeline.resources for ready successors. Runner must check_start before launching and check_stop before terminating a process. Checks do not launch, reserve or kill. start records a real launch; finish records completed, stopped or failed with reason and evidence. Pass actual startedAt and finishedAt to reconcile external runs. Never use ETA as a timeout.',
+      'Manage experiment manifests without hand edits. policy reads user constraints; Lead patches them with the current revision. register records the decision rule, seeds, budget and exclusive resource; only panel approval or auto mode admits a run. Use prepare for readiness and ETA. list shows every unfinished run first (running, approved not started, awaiting approval, planned), then all finished runs, newest first; get reads one run. cancel (also accepts withdraw or revoke) moves any run to the terminal canceled state with an optional reason, so it leaves the launch queue and can no longer start; reject records a rejected approval decision. Check pipeline.resources for ready successors. Runner must check_start before launching and check_stop before terminating a process. Checks do not launch, reserve or kill. start records a real launch; finish records completed, stopped or failed with reason and evidence. Pass actual startedAt and finishedAt to reconcile external runs. Never use ETA as a timeout.',
     parameters: {
       type: 'object',
       properties: {
-        op: { type: 'string', enum: ['list', 'get', 'register', 'prepare', 'policy', 'check_start', 'check_stop', 'start', 'finish'], description: 'policy reads or patches user requirements (Lead only). prepare records readiness. Check before launch or termination; checks do not control processes. finish records actual outcomes.' },
+        op: { type: 'string', enum: ['list', 'get', 'register', 'prepare', 'policy', 'check_start', 'check_stop', 'start', 'finish', 'cancel', 'withdraw', 'revoke', 'reject'], description: 'policy reads or patches user requirements (Lead only). prepare records readiness. Check before launch or termination; checks do not control processes. finish records actual outcomes. cancel/withdraw/revoke move any run to canceled; reject records a rejected approval decision.' },
         ...pipelineParams,
         architectures: { type: 'array', items: { type: 'string' }, uniqueItems: true, description: 'register/prepare: pin the current versions of these active architecture card IDs. Omit to preserve existing pins. Changed pins require a fresh reviewReady confirmation before launch. Use [] to clear pins before launch.' },
         run: { type: 'string', description: 'Run id, [A-Za-z0-9._-] characters.' },
@@ -2877,7 +2929,7 @@ export function apply(ctx) {
         startedAt: { type: 'string', description: 'start/finish: ISO 8601 time the run actually started, when this tool did not see the launch; defaults to now.' },
         finishedAt: { type: 'string', description: 'finish: ISO 8601 time the run actually ended; defaults to now, and it must not precede startedAt.' },
         state: { type: 'string', enum: ['completed', 'stopped', 'failed'], description: 'finish: terminal state.' },
-        reason: { type: 'string', description: 'finish: why it ended, especially for stopped or failed.' },
+        reason: { type: 'string', description: 'finish/cancel: why it ended, especially for stopped, failed or canceled before launch.' },
         evidence: { type: 'string', description: 'finish: where the numbers are (log, table, summary path).' }
       },
       required: ['op'],
@@ -2919,6 +2971,11 @@ export function apply(ctx) {
       if (op === 'check_stop') return checkStop(root,args)
       if (op === 'start') return startRun(root, args)
       if (op === 'finish') return finishRun(root, args)
+      if (op === 'cancel' || op === 'withdraw' || op === 'revoke') {
+        const member = exec?.agent?.session?.header?.origin === 'subagent' || exec?.agent?.session?.header?.delegationDepth > 0
+        return cancelRun(root, { ...args, by: member ? 'member' : 'lead' })
+      }
+      if (op === 'reject') return setRunApproval(root, args.run, 'rejected')
       return { error: `Unknown experiment op "${op}".` }
     }
   })

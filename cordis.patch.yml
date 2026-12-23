@@ -1,4 +1,4 @@
-# Research-team agent preset: PTC tool presentation + Agent Teams + a
+# Research-team agent preset: PTC tool registry + Agent Teams + a
 # worklog-first research workflow. One `@deepseek-ai/dsh-agent-preset`
 # declaration inserted over the web profile; the profile supplies the subagent
 # and agent-team services, while this preset mounts the tool packages that
@@ -111,7 +111,7 @@
                 config:
                   provider: spawn
                   toolName: subagent
-                  modelSelectionSettings: true
+                  modelSelection: true
               - id: tool-subagent-fork
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
@@ -132,10 +132,8 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
-          - id: tool-presentation
-            name: '@deepseek-ai/dsh-agent-tool-presentation'
-            config:
-              mode: ptc
+          - id: tool-registry-ptc
+            name: '@deepseek-ai/dsh-tool-registry-ptc'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
           - id: tool-plugin-manager

@@ -1,6 +1,6 @@
 # Research Team Mode
 
-[![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness) [![DSH 0.2.x](https://img.shields.io/badge/DSH-0.2.x-4D6BFE?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness) [![license MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](../LICENSE)
+[![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness) [![DSH 0.4.x](https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness) [![license MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](../LICENSE)
 
 **إعداد وكيل في DSH يحوّل جلسة واحدة إلى فريق بحث صغير ومنسّق.**
 
@@ -60,9 +60,9 @@
 
 | القدرة | المزوّد | ملاحظات |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | طُوِّر على `0.2.3-alpha.3`؛ قد تعمل إصدارات أخرى، لكن ذلك غير مضمون |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | طُوِّر على `0.4.0-alpha.1`؛ قد تعمل إصدارات أخرى، لكن ذلك غير مضمون |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | تتيح مشاركة DAG المهام وانتظارات التغيير عبر شجرة subagent؛ والزملاء أبناء subagent قابلون للاستمرار، ويسجّل الإعداد المسبق العمل في سجل العمل الخاص به. وتُفتح كل جلسة في ملف التعريف بتعاون الفريق مفعّلًا، بما في ذلك مساحات العمل الأقدم، فلا يلزم ضبط مفتاح 智能体团队协作 يدويًا. |
-| بيئة PTC | [`@deepseek-ai/dsh-agent-tool-presentation`](https://github.com/deepseek-ai/deepseek-harness) و[`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | جزء من أساس DSH؛ يتيح `run_code` |
+| بيئة PTC | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) و[`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | جزء من أساس DSH؛ يتيح `run_code` |
 
 **تكاملات اختيارية.** هذه إضافات من مؤلفين آخرين. يعمل الإعداد المسبق بدونها ولا يثبّتها؛ أضف واحدة فقط لربط الفريق بها:
 

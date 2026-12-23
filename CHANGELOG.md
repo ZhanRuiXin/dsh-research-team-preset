@@ -2,6 +2,10 @@
 
 All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.5.0.
 
+## Unreleased
+
+- Compatible with DSH 0.4.0-alpha.1: the preset uses the PTC tool registry, asks for the model catalog namespace by its scoped service name, resolves each session's workspace through its environment and owning workspace id, and declares the host range `^0.4.0-alpha.1`.
+
 ## 0.5.0 — 2026-12-20
 
 - Research teams now use message-driven checkpoints by default. The Lead records what it is waiting for, honors pauses and follows up on returned work without a polling loop. Checkpoints do not guarantee recovery after a host restart.

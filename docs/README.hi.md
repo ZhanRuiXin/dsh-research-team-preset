@@ -1,6 +1,6 @@
 # Research Team Mode
 
-[![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness) [![DSH 0.2.x](https://img.shields.io/badge/DSH-0.2.x-4D6BFE?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness) [![license MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](../LICENSE)
+[![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness) [![DSH 0.4.x](https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness) [![license MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](../LICENSE)
 
 **एक DSH एजेंट प्रीसेट जो एक सत्र को एक छोटी, समन्वित शोध टीम में बदलता है।**
 
@@ -60,9 +60,9 @@ Research Team Mode एक **प्रोफ़ाइल-स्तरीय DSH �
 
 | क्षमता | प्रदाता | नोट्स |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | `0.2.3-alpha.3` के विरुद्ध विकसित; अन्य रिलीज़ काम कर सकते हैं, परंतु गारंटी नहीं है |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | `0.4.0-alpha.1` के विरुद्ध विकसित; अन्य रिलीज़ काम कर सकते हैं, परंतु गारंटी नहीं है |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | subagent वृक्ष में कार्य DAG और परिवर्तन-प्रतीक्षाएँ साझा करता है; साथी ऐसे subagent चाइल्ड हैं जिन्हें जारी रखा जा सकता है, और प्रीसेट अपना काम अपने वर्कलॉग में दर्ज करता है। प्रोफ़ाइल में खुलने वाला हर सत्र Team सहयोग के साथ खुलता है, पुराने कार्यक्षेत्र भी, इसलिए 智能体团队协作 टॉगल हाथ से सेट करना नहीं पड़ता। |
-| PTC runtime | [`@deepseek-ai/dsh-agent-tool-presentation`](https://github.com/deepseek-ai/deepseek-harness) और [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | DSH बेस का हिस्सा; `run_code` सक्षम करता है |
+| PTC runtime | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) और [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | DSH बेस का हिस्सा; `run_code` सक्षम करता है |
 
 **वैकल्पिक एकीकरण।** ये अन्य लेखकों के प्लगइन हैं। प्रीसेट इनके बिना चलता है और इन्हें इंस्टॉल नहीं करता; केवल टीम को इनसे जोड़ने के लिए इनमें से एक जोड़ें:
 

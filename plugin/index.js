@@ -64,6 +64,7 @@ import {
   verifyMigration
 } from './migrate.js'
 import { ROLE_NAMES, modelForRole } from './settings-store.js'
+import { workspaceDirectory, workspaceOfSession } from './workspace-path.js'
 import {
   installLeadGate,
   isLeadRoot,
@@ -1740,8 +1741,8 @@ function readBody(req) {
 async function projectRootOf(ctx, exec) {
   const cwd = exec?.agent?.session?.header?.cwd
   if (typeof cwd !== 'string' || cwd.length === 0) return undefined
-  const workspace = await ctx.workspaceRegistry.resolveByPath(cwd).catch(() => undefined)
-  return workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0 ? workspace.path : cwd
+  const workspace = await workspaceOfSession(ctx, exec?.agent?.session?.id, cwd)
+  return workspaceDirectory(ctx, workspace) ?? cwd
 }
 
 /**
@@ -1785,14 +1786,13 @@ async function sessionCwd(ctx, sessionId) {
 async function sessionProjectRoot(ctx, sessionId) {
   if (typeof sessionId !== 'string' || sessionId === '') return undefined
   try {
+    const owner = await workspaceOfSession(ctx, sessionId, undefined)
+    const ownedDirectory = workspaceDirectory(ctx, owner)
+    if (ownedDirectory !== undefined) return ownedDirectory
     const cwd = await sessionCwd(ctx, sessionId)
     if (typeof cwd !== 'string' || cwd === '') return undefined
-    try {
-      const workspace = await ctx.workspaceRegistry.resolveByPath(cwd)
-      if (workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0) return workspace.path
-    } catch {
-      /* A registry miss must not hide the project the session already has. */
-    }
+    const fallback = workspaceDirectory(ctx, await workspaceOfSession(ctx, sessionId, cwd))
+    if (fallback !== undefined) return fallback
     return cwd
   } catch {
     return undefined
@@ -2478,7 +2478,7 @@ export function apply(ctx) {
       if (typeof cwd !== 'string' || cwd.length === 0) {
         return { error: 'Cannot determine the session working directory; workspaceId was not resolved. Ask the user to confirm the project.' }
       }
-      const workspace = await ctx.workspaceRegistry.resolveByPath(cwd)
+      const workspace = await workspaceOfSession(ctx, exec?.agent?.session?.id, cwd)
       if (workspace === undefined) {
         return {
           error:
@@ -2486,7 +2486,7 @@ export function apply(ctx) {
             'Open it as a project in the DSH GUI, or ask the user to confirm the workspaceId; do not guess.'
         }
       }
-      return { id: workspace.id, title: workspace.title, path: workspace.path }
+      return { id: workspace.id, title: workspace.title, path: workspaceDirectory(ctx, workspace) ?? cwd }
     }
   })
 
@@ -2520,10 +2520,9 @@ export function apply(ctx) {
       // session opened in a subdirectory does not create a second worklog.
       let target = cwd
       try {
-        const workspace = await ctx.workspaceRegistry.resolveByPath(cwd)
-        if (workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0) {
-          target = workspace.path
-        }
+        const workspace = await workspaceOfSession(ctx, exec?.agent?.session?.id, cwd)
+        const directory = workspaceDirectory(ctx, workspace)
+        if (directory !== undefined) target = directory
       } catch {
         target = cwd
       }
@@ -2872,8 +2871,8 @@ export function apply(ctx) {
       if (typeof cwd !== 'string' || cwd.length === 0) {
         return { error: 'Cannot determine the session working directory; no card was read or written.' }
       }
-      const workspace = await ctx.workspaceRegistry.resolveByPath(cwd).catch(() => undefined)
-      const root = workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0 ? workspace.path : cwd
+      const workspace = await workspaceOfSession(ctx, exec?.agent?.session?.id, cwd)
+      const root = workspaceDirectory(ctx, workspace) ?? cwd
       const op = typeof args.op === 'string' ? args.op : ''
       if (op === 'list') return listArchitectureCards(root)
       if (op === 'get') {
@@ -2957,8 +2956,8 @@ export function apply(ctx) {
       await ensureTeamMode(ctx, exec?.agent)
       const cwd = exec?.agent?.session?.header?.cwd
       if (typeof cwd !== 'string' || cwd.length === 0) return { error: 'cannot resolve the project directory' }
-      const workspace = await ctx.workspaceRegistry.resolveByPath(cwd).catch(() => undefined)
-      const root = workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0 ? workspace.path : cwd
+      const workspace = await workspaceOfSession(ctx, exec?.agent?.session?.id, cwd)
+      const root = workspaceDirectory(ctx, workspace) ?? cwd
       const op = typeof args.op === 'string' ? args.op : ''
       if (op === 'list') {
         const panel = buildPanelState(root)
@@ -3058,8 +3057,8 @@ export function apply(ctx) {
       await ensureTeamMode(ctx, exec?.agent)
       const cwd = exec?.agent?.session?.header?.cwd
       if (typeof cwd !== 'string' || cwd.length === 0) return { error: 'cannot resolve the project directory' }
-      const workspace = await ctx.workspaceRegistry.resolveByPath(cwd).catch(() => undefined)
-      const root = workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0 ? workspace.path : cwd
+      const workspace = await workspaceOfSession(ctx, exec?.agent?.session?.id, cwd)
+      const root = workspaceDirectory(ctx, workspace) ?? cwd
       const op = typeof args.op === 'string' ? args.op : ''
       if (op === 'init') {
         if (!fs.existsSync(worklogDirs(root).planFile)) writePlan(root, { objective: args.objective })
@@ -3141,8 +3140,8 @@ export function apply(ctx) {
       await ensureTeamMode(ctx, exec?.agent)
       const cwd = exec?.agent?.session?.header?.cwd
       if (typeof cwd !== 'string' || cwd.length === 0) return { error: 'cannot resolve the project directory' }
-      const workspace = await ctx.workspaceRegistry.resolveByPath(cwd).catch(() => undefined)
-      const root = workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0 ? workspace.path : cwd
+      const workspace = await workspaceOfSession(ctx, exec?.agent?.session?.id, cwd)
+      const root = workspaceDirectory(ctx, workspace) ?? cwd
       const panel = buildPanelState(root)
       return {
         worklog: worklogSummary(root),

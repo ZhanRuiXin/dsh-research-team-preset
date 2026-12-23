@@ -1,6 +1,6 @@
 # Research Team Mode
 
-[![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness) [![DSH 0.2.x](https://img.shields.io/badge/DSH-0.2.x-4D6BFE?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness) [![license MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](../LICENSE)
+[![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness) [![DSH 0.4.x](https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness) [![license MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](../LICENSE)
 
 **Пресет агента DSH, превращающий одну сессию в небольшую слаженную исследовательскую команду.**
 
@@ -60,9 +60,9 @@ Research Team Mode — это **бандл DSH уровня профиля**. Б
 
 | Возможность | Провайдер | Примечания |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | Разработано для `0.2.3-alpha.3`; другие версии могут работать, но не гарантируются |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | Разработано для `0.4.0-alpha.1`; другие версии могут работать, но не гарантируются |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | Делит DAG задач и ожидание изменений в дереве subagent; участники — продолжаемые дочерние subagent, а пресет записывает работу в собственный worklog. Каждая сессия, открытая в профиле, получает включённое командное взаимодействие, включая старые рабочие пространства, поэтому переключатель «智能体团队协作» не нужно задавать вручную. |
-| Среда PTC | [`@deepseek-ai/dsh-agent-tool-presentation`](https://github.com/deepseek-ai/deepseek-harness) и [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | Входит в базовый DSH; включает `run_code` |
+| Среда PTC | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) и [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | Входит в базовый DSH; включает `run_code` |
 
 **Необязательные интеграции.** Это плагины других авторов. Пресет работает без них и ничего не устанавливает; добавьте плагин только для того, чтобы связать с ним команду:
 

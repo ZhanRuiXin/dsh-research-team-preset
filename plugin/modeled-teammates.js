@@ -33,6 +33,7 @@ import { rememberRole } from './role-context.js'
 const TEAMMATE_ROLES = ROLES.filter((role) => role !== 'lead')
 import { ensureTeamMode, legacyTeamMembers, readTeamMembers } from './index.js'
 import { readRouteTable } from './settings-file.js'
+import { workspaceDirectory, workspaceOfSession } from './workspace-path.js'
 import { readItem } from './worklog.js'
 import { createHealthReader, memberHealth, recordAssessment } from './member-health.js'
 import { readPolicy } from './policy.js'
@@ -100,8 +101,9 @@ async function projectRootOf(ctx, agent) {
   if (typeof cwd !== 'string' || cwd === '') return undefined
   let root = cwd
   try {
-    const workspace = await ctx.workspaceRegistry?.resolveByPath?.(cwd)
-    if (workspace !== undefined && typeof workspace?.path === 'string' && workspace.path !== '') root = workspace.path
+    const workspace = await workspaceOfSession(ctx, agent?.session?.id ?? agent?.id, cwd)
+    const directory = workspaceDirectory(ctx, workspace)
+    if (directory !== undefined) root = directory
   } catch {}
   return root
 }

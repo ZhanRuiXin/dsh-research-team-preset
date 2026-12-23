@@ -79,7 +79,7 @@ test('the settings page reads the model catalog from the models namespace', asyn
       }
     }
   })
-  assert.deepEqual(inject, ['slots', 'remote', 'remote.models'], 'the client injects the models namespace, not the session namespace')
+  assert.deepEqual(inject, ['slots', 'remote', 'remote:models'], 'the client injects the models namespace, not the session namespace')
   // The old `session.modelCatalog` call is kept in the fake context: if the
   // bundle regresses to it, the recorded calls name the wrong method.
   const response = await loadCatalog()

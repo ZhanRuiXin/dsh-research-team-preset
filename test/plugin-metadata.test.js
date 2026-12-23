@@ -47,9 +47,9 @@ test('the bundle declares the DSH versions it was checked against', () => {
   const manifest = readJson('package.json')
   assert.equal(typeof manifest.engines?.dsh, 'string', 'engines.dsh is the only DSH compatibility gate')
   // A prerelease lower bound must carry its suffix, otherwise the running
-  // alpha is rejected by an otherwise matching range. alpha.3 is the first
-  // release with the subagents roster the panel reads.
-  assert.match(manifest.engines.dsh, />=0\.2\.3-alpha\.3/)
+  // alpha is rejected by an otherwise matching range. 0.4.0-alpha.1 is the
+  // first release with the environment-backed workspace model this bundle reads.
+  assert.equal(manifest.engines.dsh, '^0.4.0-alpha.1')
 })
 
 test('each locale carries a title and a description with the entry points', () => {

@@ -14,11 +14,13 @@ export const EXPERIMENT_STATES = Object.freeze([
   'completed',
   'stopped',
   'failed',
+  'canceled',
   'rejected'
 ])
 
 export const OPEN_RUN_STATES = Object.freeze(['planned', 'awaiting_approval', 'approved', 'running'])
-export const TERMINAL_RUN_STATES = new Set(['completed', 'stopped', 'failed', 'rejected'])
+export const CANCELABLE_RUN_STATES = Object.freeze(['planned', 'awaiting_approval', 'approved'])
+export const TERMINAL_RUN_STATES = new Set(['completed', 'stopped', 'failed', 'canceled', 'rejected'])
 
 const OPEN_RUN_RANK = Object.freeze({
   running: 0,
@@ -52,12 +54,14 @@ export function writeExperimentSettings(root, settings) {
 export function deriveRunState(parsed, settings) {
   const raw = typeof parsed?.state === 'string' ? parsed.state.toLowerCase() : ''
   if (EXPERIMENT_STATES.includes(raw)) return raw
+  if (raw === 'cancelled') return 'canceled'
   const status = String(parsed?.status ?? '').toLowerCase()
   const approval = typeof parsed?.approval === 'object' && parsed.approval !== null ? parsed.approval.state : ''
   if (/fail|error|crash|异常/.test(status)) return 'failed'
   if (/stop|kill|abort|halt|终止|停止/.test(status)) return 'stopped'
   if (/done|complete|finish|success|完成/.test(status)) return 'completed'
   if (/run|active|in_progress|进行中|运行/.test(status)) return 'running'
+  if (/cancel|revoke|withdraw|撤销|取消/.test(status)) return 'canceled'
   if (approval === 'rejected') return 'rejected'
   if (typeof parsed?.finishedAt === 'string' && !Number.isNaN(Date.parse(parsed.finishedAt))) return 'completed'
   if (approval === 'approved' || approval === 'auto') return 'approved'

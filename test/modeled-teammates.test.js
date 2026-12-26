@@ -36,6 +36,36 @@ const ROUTES = {
   writer: { provider: 'commandcode', model: 'deepseek-v4.1-flash', reasoningEffort: 'max' }
 }
 
+// Mirrors @deepseek-ai/dsh-typert-protocol isRemoteJsonValue: a tool output
+// that nests undefined, NaN, -0, a non-plain prototype or an array hole is
+// rejected by the host before the model ever sees it.
+function isRemoteJsonValue(value, ancestors = new Set()) {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true
+  if (typeof value === 'number') return Number.isFinite(value) && !Object.is(value, -0)
+  if (typeof value !== 'object') return false
+  if (ancestors.has(value)) return false
+  ancestors.add(value)
+  try {
+    if (Array.isArray(value)) {
+      if (Object.getPrototypeOf(value) !== Array.prototype || Reflect.ownKeys(value).length !== value.length + 1) return false
+      for (let index = 0; index < value.length; index += 1) {
+        if (!Object.hasOwn(value, index) || !isRemoteJsonValue(value[index], ancestors)) return false
+      }
+      return true
+    }
+    const prototype = Object.getPrototypeOf(value)
+    if (prototype !== Object.prototype && prototype !== null) return false
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== 'string') return false
+      const descriptor = Object.getOwnPropertyDescriptor(value, key)
+      if (descriptor?.enumerable !== true || !isRemoteJsonValue(Reflect.get(value, key), ancestors)) return false
+    }
+    return true
+  } finally {
+    ancestors.delete(value)
+  }
+}
+
 function writeSettingsFile(body, { bom = false } = {}) {
   const file = settingsPath()
   const json = typeof body === 'string' ? body : JSON.stringify(body)
@@ -763,7 +793,10 @@ function waitingTeam() {
 
 test('a live handoff permits yield; a lost source triggers one bounded check', async () => {
   const env = waitingTeam()
-  assert.equal((await env.checkpoint()).canYield,true)
+  const receipt = await env.checkpoint()
+  assert.equal(isRemoteJsonValue(receipt), true, 'checkpoint output is lossless JSON')
+  assert.equal('job' in receipt.returns[0], false)
+  assert.equal(receipt.canYield,true)
   await env.stop()
   assert.equal(env.sent.length,0)
   env.child.status = 'idle'

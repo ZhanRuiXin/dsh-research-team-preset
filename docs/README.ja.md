@@ -1,10 +1,10 @@
 # Research Team Mode
 
-[![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness) [![DSH 0.2.x](https://img.shields.io/badge/DSH-0.2.x-4D6BFE?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness) [![license MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](../LICENSE)
+[![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness) [![DSH 0.4.x](https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness) [![license MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](../LICENSE)
 
 **1 つのセッションを、小規模で連携の取れた研究チームに変える DSH エージェントプリセット。**
 
-**バージョン 0.5.0** · **更新 2026-12-20**
+**バージョン 0.6.0** · **更新 2026-12-26**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <strong>日本語</strong> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -17,6 +17,8 @@ Research Team Mode は、単一のチャットではなくチームとしてエ�
 このモードは、数日から数週間にわたる研究、追跡可能な証拠を必要とする研究、明確な役割の境界が有効な研究のために作られています。単発の Q&A モードではありません。Lead は、タスクが実際に必要とする役割だけを作成します。
 
 プリセットはチーム全体で 1 つの共有コアを持ちます。`prompt/core.md` が共有の規律を保持し、`plugin/prompt.js` がそれをマウントします。同じ行が `prompt/roles/` から各エージェント自身の役割のブリーフを追加するため、Lead には Lead のブリーフが、チームメイトには `spawn_teammate_with_model` が記録したブリーフが渡されます。ブリーフは `plugin/roles.js` を通じて `research-role-<role>` スキルとしても利用でき、手動で再読み込みできます。すべてのメンバーが同じプリセットを、同じキャッシュ可能な共有プレフィックスで実行し、必要な規則だけを携えます。
+
+**リサーチモード（`research-lite`）。** 同じバンドルは、エンドツーエンドの研究を単独で進めるためのプリセットも宣言します。メイン agent は Research タブ、worklog、エビデンス、設計、アーキテクチャカード、実験の承認、文献ツールを保持し、文献調査、データ取得、設計、実装、実験、検証、論文執筆までを直接担います。また、境界の明確なタスクには一時的なサブエージェントを起動できます。セッション作成時に「リサーチモード」を選んでください。
 
 ## 一目でわかる概要
 
@@ -60,9 +62,9 @@ Research Team Mode は**プロファイル単位の DSH バンドル**です。�
 
 | 機能 | Provider | 備考 |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | `0.2.3-alpha.3` を基準に開発。他のリリースでも動作する可能性はありますが保証はありません |
-| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | サブエージェントツリーをまたいでタスク DAG と変更待ちを共有します。チームメイトは継続可能なサブエージェントの子セッションで、プリセットは作業を独自のワークログに記録します。プロファイルで開くすべてのセッション（既存のワークスペースを含む）でチーム協働が有効になるため、「智能体团队协作」トグルを手動で設定する必要はありません |
-| PTC ランタイム | [`@deepseek-ai/dsh-agent-tool-presentation`](https://github.com/deepseek-ai/deepseek-harness) と [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | DSH ベースの一部。`run_code` を有効化 |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | `0.4.0-alpha.1` を基準に開発。他のリリースでも動作する可能性はありますが保証はありません |
+| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | サブエージェントツリーをまたいでタスク DAG と変更待ちを共有します。チームメイトは継続可能なサブエージェントの子セッションで、プリセットは作業を独自のワークログに記録します。リサーチチームモードのセッション（既存のワークスペースを含む）ではチーム協働が有効になるため、「智能体团队协作」トグルを手動で設定する必要はありません。リサーチモードでは有効にせず、このバンドルも必要としません |
+| PTC ランタイム | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) と [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | DSH ベースの一部。`run_code` を有効化 |
 
 **任意の連携プラグイン。** これらは他者が開発したプラグインです。本プリセットはこれらに依存せず、インストールもしません。チームと連携させたい場合にのみ追加します:
 
@@ -79,20 +81,20 @@ Research Team Mode は**プロファイル単位の DSH バンドル**です。�
 
 1. 対象のプロファイルで**必要なバンドルを有効化**します: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness)。上記の任意の連携プラグインは今追加しても、後で追加してもかまいません。
 2. **設定 → プラグイン** を開き、**追加** をクリックします。
-3. インストール元を貼り付けます: npm パッケージは `dsh-research-team-preset@0.5.0`、ソースを固定する場合は `github:ZhanRuiXin/dsh-research-team-preset#v0.5.0`、ローカルチェックアウトは `link:/absolute/path/to/dsh-research-team-preset`。
+3. インストール元を貼り付けます: npm パッケージは `dsh-research-team-preset@0.6.0`、ソースを固定する場合は `github:ZhanRuiXin/dsh-research-team-preset#v0.6.0`、ローカルチェックアウトは `link:/absolute/path/to/dsh-research-team-preset`。
 4. **DSH を再起動します。** プリセット行とバンドルのクライアント側は起動時に読み込まれます。
-5. **同じプロファイルでバンドルが有効になっていることを確認**し、**新しいセッションを開いて** モード選択で **Research Team Mode** を選びます。
+5. **同じプロファイルでバンドルが有効になっていることを確認**し、**新しいセッションを開いて** モード選択で **Research Mode** または **Research Team Mode** を選びます。
 
 ### コマンドラインからインストール
 
 ```text
-dsh plugin add dsh-research-team-preset@0.5.0
+dsh plugin add dsh-research-team-preset@0.6.0
 ```
 
 レジストリではなくソースを固定する場合:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.5.0
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.0
 ```
 
 > このモードはプロファイル単位のバンドルです。あるプロファイルにインストールしても別のプロファイルでは有効になりません。プロファイルごとにインストールと前提条件を繰り返してください。
@@ -322,7 +324,7 @@ $DSH_HOME/research-team-settings.json
 
 | 設定 | 場所 | 備考 |
 | --- | --- | --- |
-| プリセット ID | `cordis.patch.yml` | `research-team`。セッションでこのプリセットを使うときに指定します。チームメイトはこれを継承するため、選ぶプリセットはこれだけです |
+| プリセット ID | `cordis.patch.yml` | `research-lite` または `research-team`。セッション作成時にどちらかを選びます。チームのチームメイトは `research-team` を継承し、リサーチモードは一時サブエージェントを使います |
 | プロンプト | `prompt/` | `plugin/prompt.js` がプリセットのペルソナとしてマウントする英語の共有コアと、`prompt/roles/` から注入されるエージェントごとの役割セクション。`plugin/roles.js` は手動で再読み込みするための組み込みスキルとしてもブリーフを提供します |
 | `research-modeled-teammates.enabled` | `cordis.patch.yml` | `false` にすると `spawn_teammate_with_model`、`research_team_member` とそれらのサービスラッパーを削除します |
 | `freshProvider` / `forkProvider` | `cordis.patch.yml` | modeled spawn ツールが使うサブエージェント provider。既定値は `spawn` / `fork` |
@@ -332,7 +334,7 @@ $DSH_HOME/research-team-settings.json
 
 ## 仕組み
 
-- **プリセット**: `cordis.patch.yml` は `research-team` という 1 つのプリセット行を、prompt 行、役割ブリーフ行、ツール行、modeled-teammates サブモジュール、トップレベルの設定行とともに宣言します。prompt 行はすべてのメンバーに `prompt/core.md` をマウントし、各エージェント自身の役割のブリーフを追加します。役割ブリーフ行は、手動で再読み込みするための組み込みスキルとして `research-role-lead` と 8 つの専門ブリーフを引き続き提供します。プリセットは `@deepseek-ai/dsh-tool-subagent-control` と `@deepseek-ai/dsh-tool-agent-team` もマウントします。サブエージェントとエージェントチームのサービスを供給するのはプロファイルであり、ツールパッケージではないため、`list_agents`、`send_message`、`wait_agent`、`interrupt_agent`、`team_task_*` はプリセットが宣言するときにだけ存在します。起動されたチームメイトは 2 つ目のプリセットをマウントするのではなくこのプリセットを継承し、spawn ツールはチームメイトからの呼び出しを拒否するため、チームメイトを作れるのは Lead だけです。
+`cordis.patch.yml` は `research-team` と `research-lite` の 2 つのプリセットをトップレベルの設定行とともに宣言します。`research-team` には prompt 行、役割ブリーフ行、ツール行、modeled-teammates サブモジュールがあります。prompt 行はすべてのメンバーに `prompt/core.md` をマウントし、各エージェント自身の役割のブリーフを追加します。役割ブリーフ行は、手動で再読み込みするための組み込みスキルとして `research-role-lead` と 8 つの専門ブリーフを引き続き提供します。プリセットは `@deepseek-ai/dsh-tool-subagent-control` と `@deepseek-ai/dsh-tool-agent-team` もマウントします。サブエージェントとエージェントチームのサービスを供給するのはプロファイルであり、ツールパッケージではないため、`list_agents`、`send_message`、`wait_agent`、`interrupt_agent`、`team_task_*` はプリセットが宣言するときにだけ存在します。起動されたチームメイトは 2 つ目のプリセットをマウントするのではなくこのプリセットを継承し、spawn ツールはチームメイトからの呼び出しを拒否するため、チームメイトを作れるのは Lead だけです。
 - **調整台帳**: `plugin/index.js` がプリセットスコープに英語の台帳セクション（`plugin:dsh-research-team-worklog`）を登録し、現在のプロジェクトルートを解決する `research_project` を提供します。
 - **ロールごとのルーティングとメンバーのライフサイクル**: `plugin/modeled-teammates.js` が `subagents.startActivation` を `AsyncLocalStorage` でラップし、`research_team_member op=reset` による置換を含め、modeled spawn に限って `agentOptions` を注入します。ルートは `plugin/settings-file.js`（spawn 時に読む設定 JSON）から解決し、プロセス内ストアにフォールバックするため、プリセットのサブモジュールがトップレベルの設定行によるストアの充填に依存することはありません。`research_team_member` は `workspaceRegistry.archiveSession(id, { stopActivity: true })` でアーカイブし、`unarchiveSession` で復元し、各ライフサイクル変更を `.research/team/members.jsonl` の追記専用行として記録します。パネルのロスターはアーカイブ済みの行を飛ばします。公式の Agent Teams パッケージには手を加えません。Cordis はサービスをトレース可能なプロキシとして返すため、ラッパーはメソッドの同一性ではなく自身のプロパティ記述子を検証します。
 - **設定**: `settings/index.js` がプロファイルの JSON ファイルを読み書きし、`GET/POST /api/dsh-research-team-settings` を提供します。`client/index.js` は `plugins.row.config` を通じて Plugins ページのプロファイルエディターを登録します。

@@ -725,7 +725,7 @@ window.__ModuleLoader__.load({
 
     exports.apply = apply
     exports.name = 'research-team-settings-client'
-    exports.inject = ["slots", "remote", "remote.models"]
+    exports.inject = ["slots", "remote", "remote:models"]
     return module.exports
   }
 })

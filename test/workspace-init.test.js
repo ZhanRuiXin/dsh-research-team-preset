@@ -15,6 +15,56 @@ import path from 'node:path'
 import test from 'node:test'
 
 const { initWorkspace } = await import('../plugin/index.js')
+const { workspaceDirectory, workspaceOfSession } = await import('../plugin/workspace-path.js')
+
+test('workspaceDirectory resolves the default environment through the registry', () => {
+  const asked = []
+  const ctx = {
+    workspaceRegistry: {
+      environments: {
+        mainDirectory(id) {
+          asked.push(id)
+          return id === 'env-one' ? '/work/one' : undefined
+        },
+      },
+    },
+  }
+  assert.equal(workspaceDirectory(ctx, { defaultEnvironmentId: 'env-one', path: '/legacy' }), '/work/one')
+  assert.equal(workspaceDirectory(ctx, { defaultEnvironmentId: 'env-missing' }), undefined)
+  assert.equal(workspaceDirectory(ctx, { path: '/legacy-only' }), undefined)
+  assert.equal(workspaceDirectory(ctx, null), undefined)
+  assert.deepEqual(asked, ['env-one', 'env-missing'])
+})
+
+test('workspaceOfSession prefers the workspace that accounts for the session id', async () => {
+  const calls = []
+  const owner = { id: 'ws-two', defaultEnvironmentId: 'env-two' }
+  const ctx = {
+    workspaceRegistry: {
+      resolveBySession(id) {
+        calls.push(['session', id])
+        return id === 'sess-two' ? owner : undefined
+      },
+      async resolveByPath(dir) {
+        calls.push(['path', dir])
+        return { id: 'ws-one', defaultEnvironmentId: 'env-one' }
+      },
+    },
+  }
+  assert.equal(await workspaceOfSession(ctx, 'sess-two', '/work/shared'), owner)
+  assert.deepEqual(calls, [['session', 'sess-two']])
+
+  // Several workspaces may share one directory; a session no workspace accounts
+  // for still falls back to the first workspace starting in its cwd.
+  calls.length = 0
+  assert.deepEqual(await workspaceOfSession(ctx, 'sess-unknown', '/work/shared'), { id: 'ws-one', defaultEnvironmentId: 'env-one' })
+  assert.deepEqual(calls, [['session', 'sess-unknown'], ['path', '/work/shared']])
+})
+
+test('workspaceOfSession stays optional outside the 0.4 registry', async () => {
+  assert.equal(await workspaceOfSession({}, 'sess-one', '/work/one'), undefined)
+  assert.equal(await workspaceOfSession({ workspaceRegistry: { resolveByPath: async () => undefined } }, '', '/work/one'), undefined)
+})
 
 test('initWorkspace creates the worklog store and seeds the objective', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-worklog-'))

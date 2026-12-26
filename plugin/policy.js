@@ -43,9 +43,9 @@ export function setPolicy(root, input) {
   return { policy }
 }
 
-export function policyRequest(root, input, lead) {
+export function policyRequest(root, input, lead, denied = 'Only the research Lead can record user requirements.') {
   if (!fields.some(key => input[key] !== undefined)) return { policy: readPolicy(root) }
-  return lead ? setPolicy(root, input) : { error: 'Only the research Lead can record user requirements.' }
+  return lead ? setPolicy(root, input) : { error: denied }
 }
 
 export const checks = ['codeReady', 'configReady', 'launcherReady', 'reviewReady']
@@ -57,7 +57,7 @@ const text = (description) => ({type:'string', description})
 export const pipelineParams = {
   reconcile: {type:'boolean',description:'start only: record a previously launched process after a queue race; requires actual startedAt and launch evidence. Not permission to launch.'},
   revision: {type:'integer', description:'policy: current revision required for updates.'},
-  objective: text('policy: user objective, not a team milestone.'),
+  objective: text('policy: user objective, not a project milestone.'),
   constraints: text('policy: user constraints, exclusions, comparison protocol and stopping conditions.'),
   queueDepth: {type:'integer', minimum:0, maximum:100, description:'policy: desired ready successors, excluding running jobs.'},
   resource: text('policy/register: exclusive resource key, e.g. gpu:0. Use the same name across runs.'),

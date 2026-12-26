@@ -64,17 +64,21 @@ import {
   verifyMigration
 } from './migrate.js'
 import { ROLE_NAMES, modelForRole } from './settings-store.js'
+import { workspaceDirectory, workspaceOfSession } from './workspace-path.js'
 import {
   installLeadGate,
   isLeadRoot,
+  isLiteRoot,
   markLeadRoot,
   releaseLeadTools,
+  RESEARCH_LITE_PRESET_ID,
   RESEARCH_PRESET_ID,
   restrictLeadTools,
   setLeadPresetReader,
   unmarkLeadRoot
 } from './lead-gate.js'
 import {
+  CANCELABLE_RUN_STATES,
   TERMINAL_RUN_STATES,
   deriveRunState,
   isOpenRunState,
@@ -84,6 +88,7 @@ import {
 } from './runs.js'
 
 export {
+  CANCELABLE_RUN_STATES,
   EXPERIMENT_STATES,
   OPEN_RUN_STATES,
   deriveRunState,
@@ -139,6 +144,8 @@ __pycache__/
  * research-team protocol stays the only one agents in this preset see.
  */
 const WORKLOG_PROTOCOL_EN = `The worklog protocol for Research Team Mode is the shared core prompt (Coordination ledger, Deliverables, Experiment admission, Session continuity, and your role brief). It is the single authority for the ledger, deliverables and team discipline; any other worklog or task-board protocol does not apply in this preset. The worklog lives at the project root from research_project; for a pre-0.4 layout, run research_migrate op=scan before trusting the JSON store.`
+
+const WORKLOG_PROTOCOL_LITE = `The worklog protocol for Research Mode is this preset's own researcher manual (Working record and state, Experiments and runs, Deliverables and architecture cards, Continuity and reporting). It is the single authority for the ledger, evidence and deliverables; any other worklog or task-board protocol does not apply in this preset. The worklog lives at the project root from research_project; for a pre-0.4 layout, run research_migrate op=scan before trusting the JSON store.`
 
 async function runGit(cwd, args) {
   return execFileAsync('git', args, { cwd, windowsHide: true, maxBuffer: 1024 * 1024 })
@@ -373,6 +380,41 @@ export function checkScope(role, files, envelopes = WRITE_ENVELOPES) {
   return { role, allowed, violations, ok: violations.length === 0, envelope }
 }
 
+/**
+ * Compare changed files with explicit project-relative allowed path prefixes.
+ * Research Mode has one owner across every stage, so it checks a task's stated
+ * allowed paths instead of a role-owned directory table. Internal tool state
+ * is ignored exactly as in `checkScope`.
+ *
+ * @param {string[]} allow - project-relative path prefixes; a trailing slash is optional.
+ * @param {string[]} files - repository-relative changed paths.
+ * @returns {object} `{ scope, allow, allowed, violations, ok, envelope }` or `{ error }`.
+ */
+export function checkAllowedScope(allow, files) {
+  if (!Array.isArray(allow)) return { error: 'allow must be an array of project-relative path prefixes' }
+  const prefixes = []
+  for (const entry of allow) {
+    if (typeof entry !== 'string') return { error: 'each allow entry must be a string' }
+    let normalized = normalizeRepoPath(entry.trim()).replace(/\/+$/, '')
+    if (normalized === '') continue
+    if (normalized === '.' || normalized.split('/').includes('..') || /^(\/|[A-Za-z]:)/.test(normalized)) {
+      return { error: `allow entry "${entry}" must be a project-relative path prefix without ".."` }
+    }
+    if (!prefixes.includes(normalized)) prefixes.push(normalized)
+  }
+  const allowed = []
+  const violations = []
+  for (const file of Array.isArray(files) ? files : []) {
+    const normalized = normalizeRepoPath(file)
+    if (normalized === '') continue
+    if (isInternalStatePath(normalized)) continue
+    const inside = prefixes.some((root) => normalized === root || normalized.startsWith(`${root}/`))
+    if (inside) allowed.push(normalized)
+    else violations.push(normalized)
+  }
+  return { scope: 'allow', allow: prefixes, allowed, violations, ok: violations.length === 0, envelope: prefixes }
+}
+
 const watchedModules = ['index.js','runs.js','pipeline.js','policy.js','reminder.js','continuity.js','modeled-teammates.js','member-health.js','worklog.js','architecture-store.js','architecture-life.js','../panel/client.js']
 function moduleStamp() {
   return watchedModules.map(name => {
@@ -446,6 +488,22 @@ export function renderExperiment(value) {
 function renderScope(value) {
   if (value !== null && typeof value === 'object' && typeof value.error === 'string') {
     return [{ type: 'text', text: value.error }]
+  }
+  if (value?.scope === 'allow' || Array.isArray(value?.allow)) {
+    const allow = Array.isArray(value?.allow) ? value.allow : []
+    const total = (Array.isArray(value?.allowed) ? value.allowed.length : 0) +
+      (Array.isArray(value?.violations) ? value.violations.length : 0)
+    const lines = []
+    lines.push(`Scope check against allowed paths: ${value?.ok === true ? 'PASS' : 'FAIL'} (${total} changed file${total === 1 ? '' : 's'})`)
+    lines.push(`Allowed paths: ${allow.length > 0 ? allow.join(', ') : '(none)'}`)
+    for (const file of Array.isArray(value?.violations) ? value.violations : []) {
+      lines.push(`- outside allowed paths: ${file} — narrow the task, obtain approval for the wider scope, or return the change to its owner`)
+    }
+    const naming = Array.isArray(value?.naming) ? value.naming : []
+    for (const issue of naming) lines.push(`- naming: ${issue}`)
+    if (naming.length > 0) lines.push('Naming warnings do not fail the scope check; rename before the deliverable reaches the user.')
+    if (value?.ok === true) lines.push('Every changed file is inside the allowed paths.')
+    return [{ type: 'text', text: lines.join(NL) }]
   }
   const role = String(value?.role ?? '(unknown)')
   const total = (Array.isArray(value?.allowed) ? value.allowed.length : 0) +
@@ -1231,6 +1289,48 @@ export function finishRun(root, input = {}) {
   return { run: id, state, finishedAt, ...finishPendingArchives(root,next.architectureRefs), ...(next.stopWarning ? {stopWarning:next.stopWarning} : {}) }
 }
 
+/**
+ * Withdraw a run that has not started (planned, awaiting approval or approved
+ * not started). The manifest stays on disk as finished history, leaves the
+ * open queue, refuses every later launch, and releases its pinned
+ * architectures like a rejected approval. A record with a real start is
+ * closed through finish instead.
+ */
+export function cancelRun(root, input = {}) {
+  const id = validRunId(input.run)
+  if (id === '') return { error: 'run id must match [A-Za-z0-9._-]' }
+  const manifest = readRunManifest(root, id)
+  if (manifest === undefined) return { error: `run "${id}" has no manifest` }
+  const state = deriveRunState(manifest, readExperimentSettings(root))
+  if (TERMINAL_RUN_STATES.has(state)) return { error: `run "${id}" is already ${state}` }
+  if (!CANCELABLE_RUN_STATES.includes(state)) {
+    return { error: `run "${id}" is running; record its actual outcome with finish instead` }
+  }
+  if (typeof manifest.startedAt === 'string' && !Number.isNaN(Date.parse(manifest.startedAt))) {
+    return { error: `run "${id}" has a recorded start; record its actual outcome instead` }
+  }
+  const at = new Date().toISOString()
+  const by = typeof input.by === 'string' && input.by.trim() !== '' ? input.by.trim().slice(0, 40) : 'user'
+  const previous = typeof manifest.approval === 'object' && manifest.approval !== null ? manifest.approval : {}
+  const next = {
+    ...manifest,
+    state: 'canceled',
+    status: 'canceled',
+    canceledAt: at,
+    canceledBy: by,
+    reason: String(input.reason ?? ''),
+    approval: {
+      ...previous,
+      state: 'revoked',
+      at,
+      by,
+      previousState: typeof previous.state === 'string' ? previous.state : ''
+    }
+  }
+  writeRunManifest(root, id, next)
+  return { run: id, state: 'canceled', approval: 'revoked', canceledAt: at, ...finishPendingArchives(root, next.architectureRefs) }
+}
+
 export function setRunApproval(root, runId, decision) {
   const id = String(runId ?? '')
   if (!/^[A-Za-z0-9._-]+$/.test(id) || id === '.' || id === '..') return { error: 'invalid run id' }
@@ -1247,6 +1347,9 @@ export function setRunApproval(root, runId, decision) {
   const settings = readExperimentSettings(root)
   const derived = deriveRunState(parsed, settings)
   if (decision === 'rejected' && derived === 'running') return {error:'Cannot reject a running experiment. Record its actual outcome instead.'}
+  if (TERMINAL_RUN_STATES.has(derived)) {
+    return { error: `run "${id}" is already ${derived}; its approval can no longer change` }
+  }
   const lifecycle =
     decision === 'rejected'
       ? 'rejected'
@@ -1262,7 +1365,13 @@ export function setRunApproval(root, runId, decision) {
   const temp = `${file}.tmp-${process.pid}`
   fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, 'utf8')
   fs.renameSync(temp, file)
-  return { ok: true, ...(decision === 'rejected' ? finishPendingArchives(root,next.architectureRefs) : {}) }
+  return {
+    ok: true,
+    run: id,
+    state: lifecycle,
+    approval: decision,
+    ...(decision === 'rejected' ? finishPendingArchives(root,next.architectureRefs) : {})
+  }
 }
 
 /**
@@ -1579,6 +1688,7 @@ export function buildPanelState(root, options = {}) {
       const startedMs = typeof parsed.startedAt === 'string' ? Date.parse(parsed.startedAt) : NaN
       const finishedMs = typeof parsed.finishedAt === 'string' ? Date.parse(parsed.finishedAt) : NaN
       const createdMs = typeof parsed.createdAt === 'string' ? Date.parse(parsed.createdAt) : NaN
+      const canceledMs = typeof parsed.canceledAt === 'string' ? Date.parse(parsed.canceledAt) : NaN
       const status = typeof parsed.status === 'string' ? parsed.status : ''
       const state = deriveRunState(parsed, settings)
       const running = state === 'running'
@@ -1607,6 +1717,7 @@ export function buildPanelState(root, options = {}) {
         createdAt: Number.isNaN(createdMs) ? '' : new Date(createdMs).toISOString(),
         startedAt: Number.isNaN(startedMs) ? '' : new Date(startedMs).toISOString(),
         finishedAt: Number.isNaN(finishedMs) ? '' : new Date(finishedMs).toISOString(),
+        canceledAt: Number.isNaN(canceledMs) ? '' : new Date(canceledMs).toISOString(),
         elapsedMs: Number.isNaN(startedMs) || Number.isNaN(measured) ? 0 : Math.max(0, measured - startedMs),
         running,
         approval
@@ -1685,8 +1796,8 @@ function readBody(req) {
 async function projectRootOf(ctx, exec) {
   const cwd = exec?.agent?.session?.header?.cwd
   if (typeof cwd !== 'string' || cwd.length === 0) return undefined
-  const workspace = await ctx.workspaceRegistry.resolveByPath(cwd).catch(() => undefined)
-  return workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0 ? workspace.path : cwd
+  const workspace = await workspaceOfSession(ctx, exec?.agent?.session?.id, cwd)
+  return workspaceDirectory(ctx, workspace) ?? cwd
 }
 
 /**
@@ -1730,14 +1841,13 @@ async function sessionCwd(ctx, sessionId) {
 async function sessionProjectRoot(ctx, sessionId) {
   if (typeof sessionId !== 'string' || sessionId === '') return undefined
   try {
+    const owner = await workspaceOfSession(ctx, sessionId, undefined)
+    const ownedDirectory = workspaceDirectory(ctx, owner)
+    if (ownedDirectory !== undefined) return ownedDirectory
     const cwd = await sessionCwd(ctx, sessionId)
     if (typeof cwd !== 'string' || cwd === '') return undefined
-    try {
-      const workspace = await ctx.workspaceRegistry.resolveByPath(cwd)
-      if (workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0) return workspace.path
-    } catch {
-      /* A registry miss must not hide the project the session already has. */
-    }
+    const fallback = workspaceDirectory(ctx, await workspaceOfSession(ctx, sessionId, cwd))
+    if (fallback !== undefined) return fallback
     return cwd
   } catch {
     return undefined
@@ -1976,7 +2086,7 @@ export function renderState(value) {
   }
   const runs = Array.isArray(value?.runs) ? value.runs : []
   const open = runs.filter((run) => isOpenRunState(run?.state))
-  const finished = runs.filter((run) => ['completed', 'stopped', 'failed', 'rejected'].includes(run?.state))
+  const finished = runs.filter((run) => TERMINAL_RUN_STATES.has(run?.state))
   const total = Number.isInteger(value?.runsTotal) ? value.runsTotal : runs.length
   const finishedTotal = Number.isInteger(value?.finishedRunsTotal) ? value.finishedRunsTotal : finished.length
   const count = (state) => open.filter((run) => run?.state === state).length
@@ -2252,6 +2362,22 @@ export async function teamRoster(ctx, sessionId, items, projectRoot) {
 /** Build one panel payload, including the live team for this session. */
 export async function panelState(ctx, root, sessionId) {
   const state = buildPanelState(root, { sessionId })
+  let lite = false
+  try {
+    const agent = typeof sessionId === 'string' && sessionId !== '' && typeof ctx?.agents?.get === 'function'
+      ? ctx.agents.get(sessionId)
+      : undefined
+    lite = isLiteRoot(agent)
+  } catch {
+    lite = false
+  }
+  if (lite === true) {
+    state.mode = 'lite'
+    state.team = []
+    if (typeof sessionId === 'string' && sessionId !== '') teamRosterFallback.delete(sessionId)
+    return state
+  }
+  state.mode = 'team'
   const rows = await teamRoster(ctx, sessionId, state.cards, root)
   if (rows.length > 0) {
     if (typeof sessionId === 'string' && sessionId !== '') {
@@ -2291,6 +2417,12 @@ function renderInit(value) {
   return [{ type: 'text', text: lines.join(NL) }]
 }
 
+/** A temporary subagent context, as opposed to the session's main agent. */
+function isSubagentExecution(agent) {
+  const header = agent?.session?.header
+  return header?.origin === 'subagent' || (typeof header?.delegationDepth === 'number' && header.delegationDepth > 0)
+}
+
 /**
  * Turn on Team collaboration for a root session. Teammates are continuable
  * subagent children, but the host exposes the team tools and guidance only
@@ -2300,12 +2432,14 @@ function renderInit(value) {
  */
 export async function ensureTeamMode(ctx, agent) {
   if (agent === undefined || agent === null) return false
-  // Even when the Teams service is absent, a research Lead must not keep the
-  // file/command tools it would use to do a teammate's work. A creation-mode
-  // root keeps its normal tools, and a session that switched away from the
-  // preset gets its tools back.
-  if (isLeadRoot(agent)) restrictLeadTools(agent)
-  else releaseLeadTools(agent)
+  // Only a research-team Lead gets Agent Teams and the Lead gate. A
+  // Research Mode root, a creation-mode root and a session that switched away
+  // from the team preset keep their own tools and stay out of host Team mode.
+  if (isLeadRoot(agent) === false) {
+    releaseLeadTools(agent)
+    return false
+  }
+  restrictLeadTools(agent)
   const teams = typeof ctx.get === 'function' ? ctx.get('agentTeams', false) : undefined
   if (teams === undefined || teams === null) return false
   if (typeof teams.isEnabled !== 'function' || typeof teams.setEnabled !== 'function') return false
@@ -2318,7 +2452,8 @@ export async function ensureTeamMode(ctx, agent) {
   }
 }
 
-export function apply(ctx) {
+export function apply(ctx, config = {}) {
+  const liteMode = config?.mode === 'lite'
   // The session header keeps the preset a session was created with, so a
   // session switched to another preset would still read as a research Lead.
   // Ask the registry which preset generation the Agent is composed from (a
@@ -2339,12 +2474,18 @@ export function apply(ctx) {
     }
     return undefined
   })
-  const disposeLeadGuard = installLeadGate(ctx)
-  const disposeSection = ctx.systemPrompt.section({
-    name: 'plugin:dsh-research-team-worklog',
-    order: 180,
-    text: WORKLOG_PROTOCOL_EN
-  })
+  const disposeLeadGuard = liteMode ? () => {} : installLeadGate(ctx)
+  const disposeSection = liteMode
+    ? ctx.systemPrompt.section({
+        name: 'plugin:dsh-research-team-worklog',
+        order: 180,
+        text: WORKLOG_PROTOCOL_LITE
+      })
+    : ctx.systemPrompt.section({
+        name: 'plugin:dsh-research-team-worklog',
+        order: 180,
+        text: WORKLOG_PROTOCOL_EN
+      })
 
   // The host shows the team tools only while the root session's Team selection
   // is on. Turn it on when a Research Team session starts, so creating a
@@ -2358,7 +2499,7 @@ export function apply(ctx) {
     void ensureTeamMode(ctx, agent)
   }
 
-  const disposeTeamModeCreated = typeof ctx.on === 'function'
+  const disposeTeamModeCreated = !liteMode && typeof ctx.on === 'function'
     ? ctx.on('agent/created', ({ agent } = {}) => {
         // Only an actual research-preset root gets Team collaboration and the
         // Lead gate; creation-mode sessions must keep their tools.
@@ -2371,7 +2512,7 @@ export function apply(ctx) {
   // the authority here. Mark on research-team and release on any other preset.
   // Retry briefly because the agent may not be registered yet when the event
   // fires.
-  const disposeTeamModeSelected = typeof ctx.on === 'function'
+  const disposeTeamModeSelected = !liteMode && typeof ctx.on === 'function'
     ? ctx.on('agent-preset/selected', (sessionId, agentPreset) => {
         if (typeof ctx.agents?.get !== 'function') return
         const attempt = (left) => {
@@ -2423,7 +2564,7 @@ export function apply(ctx) {
       if (typeof cwd !== 'string' || cwd.length === 0) {
         return { error: 'Cannot determine the session working directory; workspaceId was not resolved. Ask the user to confirm the project.' }
       }
-      const workspace = await ctx.workspaceRegistry.resolveByPath(cwd)
+      const workspace = await workspaceOfSession(ctx, exec?.agent?.session?.id, cwd)
       if (workspace === undefined) {
         return {
           error:
@@ -2431,7 +2572,7 @@ export function apply(ctx) {
             'Open it as a project in the DSH GUI, or ask the user to confirm the workspaceId; do not guess.'
         }
       }
-      return { id: workspace.id, title: workspace.title, path: workspace.path }
+      return { id: workspace.id, title: workspace.title, path: workspaceDirectory(ctx, workspace) ?? cwd }
     }
   })
 
@@ -2465,10 +2606,9 @@ export function apply(ctx) {
       // session opened in a subdirectory does not create a second worklog.
       let target = cwd
       try {
-        const workspace = await ctx.workspaceRegistry.resolveByPath(cwd)
-        if (workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0) {
-          target = workspace.path
-        }
+        const workspace = await workspaceOfSession(ctx, exec?.agent?.session?.id, cwd)
+        const directory = workspaceDirectory(ctx, workspace)
+        if (directory !== undefined) target = directory
       } catch {
         target = cwd
       }
@@ -2482,32 +2622,59 @@ export function apply(ctx) {
 
   const disposeScope = ctx.tools.register({
     name: 'research_scope_check',
-    description:
-      'Check the files a teammate changed against that role\'s write envelope before a work item handoff. Pass paths, or a base commit (with an optional head) to read `git diff --name-only base..head`. Returns PASS or FAIL with every file outside the envelope; a violation is fixed by moving the change to its owning role. Tool-written state under .research/worklog/, .research/decisions.jsonl, .research/evidence.jsonl and the migration report is ignored, so ledger bookkeeping does not fail a handoff. The envelope table is the default; a role-owned path under .research/ (docs/, designs/, literature.json, architecture/) is checked normally. A `naming` list adds docs/ warnings without failing the check: a report folder is 001-<slug> (three digits, append-only), a design file is named after its design id, paper files are main.tex or NN-<slug>.tex, a shared figure is fig-<slug>.<ext>, and every segment is a lowercase ASCII slug.',
-    parameters: {
-      type: 'object',
-      properties: {
-        role: {
-          type: 'string',
-          description: 'Role whose envelope to check: advisor, researcher, data, designer, builder, runner, reviewer, writer, or lead.'
-        },
-        paths: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Repository-relative changed files. Omit to use base/head with git diff.'
-        },
-        base: {
-          type: 'string',
-          description: 'Base commit or ref for `git diff --name-only base..head`.'
-        },
-        head: {
-          type: 'string',
-          description: 'Head commit for the diff; defaults to HEAD.'
+    description: liteMode
+      ? 'Check changed files against explicit allowed project-relative path prefixes. Pass `allow` with the allowed prefixes for this task, then `paths`, or a base commit with an optional head to read `git diff --name-only base..head`. Returns PASS or FAIL with every file outside the allowed prefixes; narrow an over-broad task, get approval for wider scope, or revert the out-of-scope change. Tool-written state under .research/worklog/, .research/decisions.jsonl, .research/evidence.jsonl and the migration report is ignored. A `naming` list adds docs/ warnings without failing the check: a report folder is 001-<slug> (three digits, append-only), a design file is named after its design id, paper files are main.tex or NN-<slug>.tex, a shared figure is fig-<slug>.<ext>, and every segment is a lowercase ASCII slug.'
+      : 'Check the files a teammate changed against that role\'s write envelope before a work item handoff. Pass paths, or a base commit (with an optional head) to read `git diff --name-only base..head`. Returns PASS or FAIL with every file outside the envelope; a violation is fixed by moving the change to its owning role. Tool-written state under .research/worklog/, .research/decisions.jsonl, .research/evidence.jsonl and the migration report is ignored, so ledger bookkeeping does not fail a handoff. The envelope table is the default; a role-owned path under .research/ (docs/, designs/, literature.json, architecture/) is checked normally. A `naming` list adds docs/ warnings without failing the check: a report folder is 001-<slug> (three digits, append-only), a design file is named after its design id, paper files are main.tex or NN-<slug>.tex, a shared figure is fig-<slug>.<ext>, and every segment is a lowercase ASCII slug.',
+    parameters: liteMode
+      ? {
+          type: 'object',
+          properties: {
+            allow: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Allowed project-relative path prefixes for this task, for example "src/" and "tests/". A path is allowed when it equals a prefix or starts with prefix + "/".'
+            },
+            paths: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Repository-relative changed files. Omit to use base/head with git diff.'
+            },
+            base: {
+              type: 'string',
+              description: 'Base commit or ref for `git diff --name-only base..head`.'
+            },
+            head: {
+              type: 'string',
+              description: 'Head commit for the diff; defaults to HEAD.'
+            }
+          },
+          required: ['allow'],
+          additionalProperties: false
         }
-      },
-      required: ['role'],
-      additionalProperties: false
-    },
+      : {
+          type: 'object',
+          properties: {
+            role: {
+              type: 'string',
+              description: 'Role whose envelope to check: advisor, researcher, data, designer, builder, runner, reviewer, writer, or lead.'
+            },
+            paths: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Repository-relative changed files. Omit to use base/head with git diff.'
+            },
+            base: {
+              type: 'string',
+              description: 'Base commit or ref for `git diff --name-only base..head`.'
+            },
+            head: {
+              type: 'string',
+              description: 'Head commit for the diff; defaults to HEAD.'
+            }
+          },
+          required: ['role'],
+          additionalProperties: false
+        },
     output: {
       schema: {},
       render(_args, value) {
@@ -2538,7 +2705,7 @@ export function apply(ctx) {
       } else {
         return { error: 'Pass paths, or base (with an optional head) to read a git diff.' }
       }
-      const scope = checkScope(role, files)
+      const scope = liteMode ? checkAllowedScope(args.allow, files) : checkScope(role, files)
       if (scope.error !== undefined) return { cwd, ...scope }
       const designIds = []
       try {
@@ -2606,6 +2773,16 @@ export function apply(ctx) {
           jsonResponse(res, 400, { ok: false, code: 'panel.decision-mode', error: 'mode must be human or advisor' })
           return
         }
+        let liteSession = false
+        try {
+          liteSession = isLiteRoot(ctx.agents?.get?.(body?.sessionId))
+        } catch {
+          liteSession = false
+        }
+        if (liteSession && mode !== 'human') {
+          jsonResponse(res, 400, { ok: false, code: 'panel.decision-mode', error: 'Research Mode keeps decision mode human; advisor mode is not available in this preset' })
+          return
+        }
         writeWorklogSettings(root, { blockedMode: mode })
         const state = await panelState(ctx, root, body?.sessionId); jsonResponse(res, 200, { ok: true, ...state })
         return
@@ -2617,6 +2794,15 @@ export function apply(ctx) {
           return
         }
         const result = setRunApproval(root, body.runId, decision)
+        if (result.error !== undefined) {
+          jsonResponse(res, 409, { ok: false, error: result.error })
+          return
+        }
+        const state = await panelState(ctx, root, body?.sessionId); jsonResponse(res, 200, { ok: true, ...state })
+        return
+      }
+      if (body?.op === 'cancel') {
+        const result = cancelRun(root, { run: body.runId, reason: body.reason, by: 'user' })
         if (result.error !== undefined) {
           jsonResponse(res, 409, { ok: false, error: result.error })
           return
@@ -2730,7 +2916,7 @@ export function apply(ctx) {
   const disposeArchitecture = ctx.tools.register({
     name: 'research_architecture',
     description:
-      'Read or update the architecture cards shown in the Research sidebar: the diagrams of this project, stored as JSON under .research/architecture/<id>.json. A project names its own groups, one group per aspect it wants to show (for example method, implementation, data or training), and the panel draws one chip row per group; put every card in the group it belongs to. Use op=list to see them, op=get to read one, op=save to create or update, op=check to audit the layout, op=arrange to re-lay it out automatically, op=remove to delete, op=archive to retire one and op=restore to bring it back. A card is a node/edge graph with absolute coordinates, a specific short title shown on its chip and a description shown in the chip hover card, and it already sits in its group row, so do not repeat the group name as a prefix (write Analysis path, not Implementation: Analysis path); before updating an existing card, read it and pass expectedVersion so a concurrent edit is not overwritten. Tag each node with its role when it is clear: `input` for an external source, `data` for a dataset or preprocessing step, `module` for an ordinary step (the default), `output` for a result, `loss` for an objective, and `note` for an annotation; the kind selects the accent and badge, so leaving every node at module makes the diagram uniform. op=archive retires a card without deleting it, and an archived card is hidden from the panel until op=restore brings it back. The user can select nodes in the sidebar and quote them into the conversation composer; when the point should stay with the card, record it in `notes` with op=save, and read the card before answering it. The designer owns the method card and the builder owns the implementation card; the advisor reads both before a review, and the reviewer checks them at the results gate. You cannot see the rendered picture, so after op=save call op=check: it reports boxes that overlap, sit closer than 24 px, run past the canvas, or edges that cross, in plain coordinates. Fix the coordinates yourself or call op=arrange: it sizes every box from its label exactly the way the panel draws it (CJK counts one em, Latin 0.55 em, width capped at 220), orders each level to reduce crossed edges, lays the card out left-to-right and falls back to top-to-bottom only when that is clearly more legible in the narrow sidebar, grows the canvas and saves the result; then op=check again until it is clean. Node w and h in the card are ignored, because the panel measures the box from the label. Both a card and a node may carry a `description` of up to 120 characters. The card description is the short summary in the chip hover card; the node description shows up to three lines on the box and the full text in its hover card. Keep them summaries: move longer detail into `notes` instead of stretching the hover card.',
+      'Read or update the architecture cards shown in the Research sidebar: the diagrams of this project, stored as JSON under .research/architecture/<id>.json. A project names its own groups, one group per aspect it wants to show (for example method, implementation, data or training), and the panel draws one chip row per group; put every card in the group it belongs to. Use op=list to see them, op=get to read one, op=save to create or update, op=check to audit the layout, op=arrange to re-lay it out automatically, op=remove to delete, op=archive to retire one and op=restore to bring it back. A card is a node/edge graph with absolute coordinates, a specific short title shown on its chip and a description shown in the chip hover card, and it already sits in its group row, so do not repeat the group name as a prefix (write Analysis path, not Implementation: Analysis path); before updating an existing card, read it and pass expectedVersion so a concurrent edit is not overwritten. Tag each node with its role when it is clear: `input` for an external source, `data` for a dataset or preprocessing step, `module` for an ordinary step (the default), `output` for a result, `loss` for an objective, and `note` for an annotation; the kind selects the accent and badge, so leaving every node at module makes the diagram uniform. op=archive retires a card without deleting it, and an archived card is hidden from the panel until op=restore brings it back. The user can select nodes in the sidebar and quote them into the conversation composer; when the point should stay with the card, record it in `notes` with op=save, and read the card before answering it. ' + (liteMode ? 'You own every architecture card in this mode: keep each card current in its project group with accurate coordinates, descriptions and notes, and have a fresh-context temporary subagent read the relevant cards before a results review.' : 'The designer owns the method card and the builder owns the implementation card; the advisor reads both before a review, and the reviewer checks them at the results gate.') + ' You cannot see the rendered picture, so after op=save call op=check: it reports boxes that overlap, sit closer than 24 px, run past the canvas, or edges that cross, in plain coordinates. Fix the coordinates yourself or call op=arrange: it sizes every box from its label exactly the way the panel draws it (CJK counts one em, Latin 0.55 em, width capped at 220), orders each level to reduce crossed edges, lays the card out left-to-right and falls back to top-to-bottom only when that is clearly more legible in the narrow sidebar, grows the canvas and saves the result; then op=check again until it is clean. Node w and h in the card are ignored, because the panel measures the box from the label. Both a card and a node may carry a `description` of up to 120 characters. The card description is the short summary in the chip hover card; the node description shows up to three lines on the box and the full text in its hover card. Keep them summaries: move longer detail into `notes` instead of stretching the hover card.',
     parameters: {
       type: 'object',
       properties: {
@@ -2808,8 +2994,8 @@ export function apply(ctx) {
       if (typeof cwd !== 'string' || cwd.length === 0) {
         return { error: 'Cannot determine the session working directory; no card was read or written.' }
       }
-      const workspace = await ctx.workspaceRegistry.resolveByPath(cwd).catch(() => undefined)
-      const root = workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0 ? workspace.path : cwd
+      const workspace = await workspaceOfSession(ctx, exec?.agent?.session?.id, cwd)
+      const root = workspaceDirectory(ctx, workspace) ?? cwd
       const op = typeof args.op === 'string' ? args.op : ''
       if (op === 'list') return listArchitectureCards(root)
       if (op === 'get') {
@@ -2861,11 +3047,11 @@ export function apply(ctx) {
   const disposeExperiment = ctx.tools.register({
     name: 'research_experiment',
     description:
-      'Manage experiment manifests without hand edits. policy reads user constraints; Lead patches them with the current revision. register records the decision rule, seeds, budget and exclusive resource; only panel approval or auto mode admits a run. Use prepare for readiness and ETA. list shows every unfinished run first (running, approved not started, awaiting approval, planned), then all finished runs, newest first; get reads one run. Check pipeline.resources for ready successors. Runner must check_start before launching and check_stop before terminating a process. Checks do not launch, reserve or kill. start records a real launch; finish records completed, stopped or failed with reason and evidence. Pass actual startedAt and finishedAt to reconcile external runs. Never use ETA as a timeout.',
+      'Manage experiment manifests without hand edits. policy reads user constraints; ' + (liteMode ? 'the main agent records them with the current revision.' : 'Lead patches them with the current revision.') + ' register records the decision rule, seeds, budget and exclusive resource; only panel approval or auto mode admits a run. Use prepare for readiness and ETA. list shows every unfinished run first (running, approved not started, awaiting approval, planned), then all finished runs, newest first; get reads one run. cancel (also accepts withdraw or revoke) withdraws an unstarted run — planned, awaiting approval or approved not started — into the terminal canceled state with an optional reason, so it leaves the launch queue and can no longer start; reject records a rejected approval decision. A running or already finished run cannot be canceled: record its actual outcome with finish instead. Check pipeline.resources for ready successors. ' + (liteMode ? 'Call check_start before launching and check_stop before deliberately terminating a process.' : 'Runner must check_start before launching and check_stop before terminating a process.') + ' Checks do not launch, reserve or kill. start records a real launch; finish records completed, stopped or failed with reason and evidence. Pass actual startedAt and finishedAt to reconcile external runs. Never use ETA as a timeout.',
     parameters: {
       type: 'object',
       properties: {
-        op: { type: 'string', enum: ['list', 'get', 'register', 'prepare', 'policy', 'check_start', 'check_stop', 'start', 'finish'], description: 'policy reads or patches user requirements (Lead only). prepare records readiness. Check before launch or termination; checks do not control processes. finish records actual outcomes.' },
+        op: { type: 'string', enum: ['list', 'get', 'register', 'prepare', 'policy', 'check_start', 'check_stop', 'start', 'finish', 'cancel', 'withdraw', 'revoke', 'reject'], description: 'policy reads or patches user requirements ' + (liteMode ? '(main agent only). ' : '(Lead only). ') + 'prepare records readiness. Check before launch or termination; checks do not control processes. finish records actual outcomes. cancel/withdraw/revoke withdraw an unstarted run as canceled; reject records a rejected approval decision.' },
         ...pipelineParams,
         architectures: { type: 'array', items: { type: 'string' }, uniqueItems: true, description: 'register/prepare: pin the current versions of these active architecture card IDs. Omit to preserve existing pins. Changed pins require a fresh reviewReady confirmation before launch. Use [] to clear pins before launch.' },
         run: { type: 'string', description: 'Run id, [A-Za-z0-9._-] characters.' },
@@ -2877,7 +3063,7 @@ export function apply(ctx) {
         startedAt: { type: 'string', description: 'start/finish: ISO 8601 time the run actually started, when this tool did not see the launch; defaults to now.' },
         finishedAt: { type: 'string', description: 'finish: ISO 8601 time the run actually ended; defaults to now, and it must not precede startedAt.' },
         state: { type: 'string', enum: ['completed', 'stopped', 'failed'], description: 'finish: terminal state.' },
-        reason: { type: 'string', description: 'finish: why it ended, especially for stopped or failed.' },
+        reason: { type: 'string', description: 'finish/cancel: why it ended, especially for stopped, failed or canceled before launch.' },
         evidence: { type: 'string', description: 'finish: where the numbers are (log, table, summary path).' }
       },
       required: ['op'],
@@ -2893,8 +3079,8 @@ export function apply(ctx) {
       await ensureTeamMode(ctx, exec?.agent)
       const cwd = exec?.agent?.session?.header?.cwd
       if (typeof cwd !== 'string' || cwd.length === 0) return { error: 'cannot resolve the project directory' }
-      const workspace = await ctx.workspaceRegistry.resolveByPath(cwd).catch(() => undefined)
-      const root = workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0 ? workspace.path : cwd
+      const workspace = await workspaceOfSession(ctx, exec?.agent?.session?.id, cwd)
+      const root = workspaceDirectory(ctx, workspace) ?? cwd
       const op = typeof args.op === 'string' ? args.op : ''
       if (op === 'list') {
         const panel = buildPanelState(root)
@@ -2913,12 +3099,37 @@ export function apply(ctx) {
         return manifest === undefined ? { error: `run "${id}" has no manifest` } : manifest
       }
       if (op === 'register') return registerRun(root, args)
-      if (op === 'policy') return policyRequest(root, args, isLeadRoot(exec.agent) && !(exec.agent.session.header.delegationDepth > 0))
+      if (op === 'policy') {
+        const agent = exec?.agent
+        const allowed = liteMode
+          ? isLiteRoot(agent)
+          : isLeadRoot(agent) && !(agent?.session?.header?.delegationDepth > 0)
+        return policyRequest(
+          root,
+          args,
+          allowed,
+          liteMode ? 'Only the main agent of this Research Mode session can record user requirements.' : undefined
+        )
+      }
       if (op === 'prepare') return prepareRun(root,args)
       if (op === 'check_start') return startRun(root,args,true)
       if (op === 'check_stop') return checkStop(root,args)
       if (op === 'start') return startRun(root, args)
       if (op === 'finish') return finishRun(root, args)
+      if (op === 'cancel' || op === 'withdraw' || op === 'revoke') {
+        if (liteMode && isSubagentExecution(exec?.agent)) {
+          return { error: 'Temporary subagents do not withdraw runs; report the finding to the main agent.' }
+        }
+        if (liteMode) return cancelRun(root, { ...args, by: 'self' })
+        const member = isSubagentExecution(exec?.agent)
+        return cancelRun(root, { ...args, by: member ? 'member' : 'lead' })
+      }
+      if (op === 'reject') {
+        if (liteMode && isSubagentExecution(exec?.agent)) {
+          return { error: 'Temporary subagents do not change panel approval state; report the finding to the main agent.' }
+        }
+        return setRunApproval(root, args.run, 'rejected')
+      }
       return { error: `Unknown experiment op "${op}".` }
     }
   })
@@ -2927,7 +3138,7 @@ export function apply(ctx) {
   const disposeWorklog = ctx.tools.register({
     name: 'research_worklog',
     description:
-      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json, one items/<id>.json per item, and PROGRESS.md, an append-only English progress log); this is the only copy, there is no generated markdown mirror, so edit nothing by hand. ops: init (create the store; a legacy worklog/ at the root is reported, and research_migrate imports it), list, get (one item with its history), note (append one progress line: pass note, plus optional id and by; never rewrite earlier lines), progress (read the newest lines, default 20), update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar; architectures: an array of architecture-card ids listed as linked cards on the expanded item, and clicking one opens that card), claim (take an item as owner and set in_progress; only the owner named on the item may claim it, and the Lead can claim only owner=lead items; claiming a step also starts its still-todo parent; adding an open step to an item in in_review returns that item to in_progress), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next; objective is the one-line title at the top of the Research panel). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. A done or canceled item refuses new open steps, so a review always covers its steps. Every kind=internal item must pass parent with the id of an existing kind=gated top-level item; a gated item cannot take a parent, and the hierarchy is at most one level. An existing internal item with no valid gated parent is refused until updated with one or converted to gated; the panel shows that step inside the item. Project decision mode (op=decision-mode): human routes unresolved decisions to the user. Advisor: ' + ADVISOR_GUIDANCE,
+      'Read and write the project worklog. The machine state lives in .research/worklog (plan.json, one items/<id>.json per item, and PROGRESS.md, an append-only English progress log); this is the only copy, there is no generated markdown mirror, so edit nothing by hand. ops: init (create the store; a legacy worklog/ at the root is reported, and research_migrate imports it), list, get (one item with its history), note (append one progress line: pass note, plus optional id and by; never rewrite earlier lines), progress (read the newest lines, default 20), update (create or patch an item: title, owner, status, kind, next, blocked, summary, base, head, evidence, checklist, deliverables: an array of { label, path } files relative to the project root, or { label, url } for an http(s) link; the panel shows each as a button that opens it in the right sidebar; architectures: an array of architecture-card ids listed as linked cards on the expanded item, and clicking one opens that card), claim (take an item as owner and set in_progress; ' + (liteMode ? 'claim it as owner=self: the main agent is the sole owner, and temporary subagents do not own or claim items;' : 'only the owner named on the item may claim it, and the Lead can claim only owner=lead items;') + ' claiming a step also starts its still-todo parent; adding an open step to an item in in_review returns that item to in_progress), gate (set in_review after writing the checklist with evidence, summary, base..head and next), plan (patch objective, milestone, milestones, next; objective is the one-line title at the top of the Research panel). Status is one of todo, in_progress, in_review, blocked, done, canceled; an item enters in_progress only through claim, never through update. An internal step may be closed with done by its owner, while a gated item reaches done only after the user accepted it in the Research panel. Moves follow one table: todo -> in_progress -> in_review -> done, with blocked and canceled as side states; blocked requires its reason, canceled may carry one (usually an internal step), a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. A done or canceled item refuses new open steps, so a review always covers its steps. Every kind=internal item must pass parent with the id of an existing kind=gated top-level item; a gated item cannot take a parent, and the hierarchy is at most one level. An existing internal item with no valid gated parent is refused until updated with one or converted to gated; the panel shows that step inside the item. ' + (liteMode ? 'Decision mode is fixed to human: a blocked item says what it waits for, the main agent decides ordinary research choices, and only user-owned decisions go to the user.' : 'Project decision mode (op=decision-mode): human routes unresolved decisions to the user. Advisor: ' + ADVISOR_GUIDANCE),
     parameters: {
       type: 'object',
       properties: {
@@ -2936,18 +3147,24 @@ export function apply(ctx) {
         note: { type: 'string', description: 'op=note: one English line of internal progress, at most 600 characters.' },
         limit: { type: 'number', description: 'op=progress: how many trailing lines to return; default 20.' },
         title: { type: 'string' },
-        owner: { type: 'string', description: 'Role name of the owner, one of the eight standard teammate roles (advisor, researcher, data, designer, builder, runner, reviewer, writer).' },
+        owner: { type: 'string', description: liteMode ? 'Use "self": the main agent is the sole owner in Research Mode.' : 'Role name of the owner, one of the eight standard teammate roles (advisor, researcher, data, designer, builder, runner, reviewer, writer).' },
         status: { type: 'string', enum: ['todo', 'in_progress', 'in_review', 'blocked', 'done', 'canceled'] },
         kind: { type: 'string', enum: ['gated', 'internal'] },
         parent: { type: 'string', description: 'Required when kind=internal: the id of the existing gated top-level item this step serves; a gated item cannot have a parent. The panel nests the step inside that item when expanded.' },
         next: { type: 'string' },
         blocked: { type: 'string' },
-        blockedMode: {
-          type: 'string',
-          enum: ['human', 'advisor'],
-          description:
-            `For op=decision-mode: human permits blocked with a reason. Advisor: ${ADVISOR_GUIDANCE}`
-        },
+        blockedMode: liteMode
+          ? {
+              type: 'string',
+              enum: ['human'],
+              description: 'Fixed to human in Research Mode: blocked items carry a reason and the main agent decides research choices or asks the user when their authority is required.'
+            }
+          : {
+              type: 'string',
+              enum: ['human', 'advisor'],
+              description:
+                `For op=decision-mode: human permits blocked with a reason. Advisor: ${ADVISOR_GUIDANCE}`
+            },
         reason: { type: 'string', description: 'op=update: why a canceled item was closed; optional.' },
         summary: { type: 'string' },
         base: { type: 'string' },
@@ -2975,7 +3192,9 @@ export function apply(ctx) {
         },
         by: {
           type: 'string',
-          description: 'Who records this; a gated item needs by: "user" before it can be closed as done.'
+          description: liteMode
+            ? 'Optional recorder label. A gated item still reaches done only when the user accepts it in the Research panel; the tool cannot close it with by "user".'
+            : 'Who records this; a gated item needs by: "user" before it can be closed as done.'
         },
         objective: { type: 'string', description: 'op=plan: the project objective; it is the one-line title at the top of the Research panel.' },
         milestone: { type: 'string', description: 'op=plan: the current milestone.' },
@@ -2989,9 +3208,12 @@ export function apply(ctx) {
       await ensureTeamMode(ctx, exec?.agent)
       const cwd = exec?.agent?.session?.header?.cwd
       if (typeof cwd !== 'string' || cwd.length === 0) return { error: 'cannot resolve the project directory' }
-      const workspace = await ctx.workspaceRegistry.resolveByPath(cwd).catch(() => undefined)
-      const root = workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0 ? workspace.path : cwd
+      const workspace = await workspaceOfSession(ctx, exec?.agent?.session?.id, cwd)
+      const root = workspaceDirectory(ctx, workspace) ?? cwd
       const op = typeof args.op === 'string' ? args.op : ''
+      if (liteMode && isSubagentExecution(exec?.agent) && op !== 'list' && op !== 'get' && op !== 'progress') {
+        return { error: 'Temporary subagents do not write the worklog in Research Mode; return your result to the main agent.' }
+      }
       if (op === 'init') {
         if (!fs.existsSync(worklogDirs(root).planFile)) writePlan(root, { objective: args.objective })
         return worklogSummary(root)
@@ -3002,7 +3224,17 @@ export function apply(ctx) {
       if (op === 'progress') return { progress: readProgress(root, typeof args.limit === 'number' ? args.limit : 20) }
       if (op === 'plan') return { plan: writePlan(root, { objective: args.objective, milestone: args.milestone, milestones: args.milestones, next: args.next }) }
       if (op === 'decision-mode') {
-        if (args.blockedMode === 'human' || args.blockedMode === 'advisor') {
+        if (liteMode) {
+          if (args.blockedMode === 'advisor') {
+            return { error: 'decision mode is fixed to human in Research Mode; advisor mode is not available.' }
+          }
+          if (args.blockedMode === 'human') writeWorklogSettings(root, { blockedMode: 'human' })
+          return {
+            mode: 'human',
+            message: 'Decision mode is fixed to human in Research Mode: record what a blocked item waits for and the next action; ask the user only when their authority is required.'
+          }
+        }
+      if (args.blockedMode === 'human' || args.blockedMode === 'advisor') {
           const next = writeWorklogSettings(root, { blockedMode: args.blockedMode })
           return next.blockedMode === 'advisor'
             ? { mode: 'advisor', message: ADVISOR_GUIDANCE }
@@ -3011,6 +3243,10 @@ export function apply(ctx) {
         return { mode: readWorklogSettings(root).blockedMode }
       }
       if (op === 'claim') {
+        if (liteMode) {
+          const owner = typeof args.owner === 'string' && args.owner !== '' ? args.owner : 'self'
+          return claimItem(root, { id: args.id, owner, actor: 'solo' }, { blockedMode: 'human' })
+        }
         const worker = exec?.agent?.session?.header?.origin === 'subagent'
         return claimItem(root, { id: args.id, owner: args.owner, actor: worker ? 'member' : 'lead' })
       }
@@ -3020,13 +3256,28 @@ export function apply(ctx) {
       if (op === 'update') {
         // Claim is the single entry into in_progress: it records the owner and
         // keeps the Lead from advancing a member's item without dispatching it.
+        const previous = readItem(root, args.id)
+        if (liteMode) {
+          if (args.owner !== undefined && args.owner !== 'self') {
+            return { error: 'Research Mode uses owner "self"; the main agent is the sole owner of every work item.' }
+          }
+          if (previous?.kind === 'gated' && args.kind === 'internal') {
+            return { error: 'A gated item cannot be converted into an internal step to bypass user acceptance.' }
+          }
+          const kind = args.kind ?? previous?.kind ?? (/^t-/.test(args.id) ? 'gated' : 'internal')
+          if (args.status === 'done' && kind === 'gated') {
+            return { error: 'A gated item reaches done only when the user accepts it in the Research panel; the worklog tool cannot close it.' }
+          }
+        }
         if (args.status === 'in_progress') {
-          const previous = readItem(root, args.id)
           if (previous === undefined || previous.status !== 'in_progress') {
             return { error: 'in_progress is entered only by op=claim with the item owner; use claim, or leave the item in todo for its owner' }
           }
         }
-        const result = upsertItem(root, args)
+        const input = liteMode && (previous === undefined || previous.owner === '') && args.owner === undefined
+          ? { ...args, owner: 'self' }
+          : args
+        const result = liteMode ? upsertItem(root, input, { blockedMode: 'human' }) : upsertItem(root, input)
         return result
       }
       return { error: `Unknown op "${op}"; expected init, list, get, note, progress, update, claim, gate, plan or decision-mode.` }
@@ -3065,15 +3316,15 @@ export function apply(ctx) {
   const disposeState = ctx.tools.register({
     name: 'research_state',
     description:
-      'Read the whole team state in one call: the worklog plan, work items with owners and status, the newest progress lines, decisions, design documents, experiments and architecture cards. Use it instead of parsing the worklog by hand; it returns the same records the Research sidebar reads, plus the design documents the sidebar does not render. Runs list every unfinished run first — running, approved not started (the visible launch queue), awaiting approval, planned — then the complete finished history, newest first; runsTotal, openRunsTotal, finishedRunsTotal and finishedRunsShown report the totals.',
+      'Read the whole ' + (liteMode ? 'project' : 'team') + ' state in one call: the worklog plan, work items with owners and status, the newest progress lines, decisions, design documents, experiments and architecture cards. Use it instead of parsing the worklog by hand; it returns the same records the Research sidebar reads, plus the design documents the sidebar does not render. Runs list every unfinished run first — running, approved not started (the visible launch queue), awaiting approval, planned — then the complete finished history, newest first; runsTotal, openRunsTotal, finishedRunsTotal and finishedRunsShown report the totals.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     output: { schema: {}, render(_args, value) { return renderState(value) } },
     async execute(_args, exec) {
       await ensureTeamMode(ctx, exec?.agent)
       const cwd = exec?.agent?.session?.header?.cwd
       if (typeof cwd !== 'string' || cwd.length === 0) return { error: 'cannot resolve the project directory' }
-      const workspace = await ctx.workspaceRegistry.resolveByPath(cwd).catch(() => undefined)
-      const root = workspace !== undefined && typeof workspace.path === 'string' && workspace.path.length > 0 ? workspace.path : cwd
+      const workspace = await workspaceOfSession(ctx, exec?.agent?.session?.id, cwd)
+      const root = workspaceDirectory(ctx, workspace) ?? cwd
       const panel = buildPanelState(root)
       return {
         worklog: worklogSummary(root),

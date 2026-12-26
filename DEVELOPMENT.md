@@ -11,7 +11,7 @@ dsh-research-team-preset/
 ├── AGENTS.md                 # Branch and merge rules for coding agents
 ├── CHANGELOG.md
 ├── LICENSE
-├── cordis.patch.yml          # Preset declaration: one preset row, prompt row, role-brief row, tool rows, settings row
+├── cordis.patch.yml          # Preset declarations: research-lite (科研模式) and research-team (科研团队模式), tool rows, settings row
 ├── package.json
 ├── prompt/
 │   ├── core.md               # Shared persona every member loads
@@ -33,7 +33,7 @@ dsh-research-team-preset/
 ├── locale/                   # Plugin-page title and description (en, zh)
 ├── docs/                     # Translated READMEs and translation notes
 ├── icon.svg                  # 36×36 plugin-page artwork (also panel/icon.svg)
-└── test/                     # 23 Node test files, including migrate.test.js and worklog.test.js
+└── test/                     # 38 Node test files, including research-lite.test.js, migrate.test.js and worklog.test.js
 ```
 
 ## Development loop
@@ -66,9 +66,9 @@ node --check client/index.js
 npm test
 ```
 
-`npm test` runs the twenty-three test files: spawn routing, permission inheritance and automatic team mode, the Lead tool gate, write-envelope scope checks, worklog scaffolding, the JSON worklog store and its progress log, the pre-0.4 migration, architecture cards and the experiment lifecycle, the shared persona and per-agent role injection, the role-brief provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, settings-route mounting, the Plugins-page client's model-catalog call, and the bundle's plugin-page display metadata plus the sidebar's in-bundle mount.
+`npm test` runs the thirty-eight test files: spawn routing, permission inheritance and automatic team mode, the Lead tool gate, write-envelope scope checks, worklog scaffolding, the JSON worklog store and its progress log, the pre-0.4 migration, architecture cards and the experiment lifecycle, the shared persona and per-agent role injection, the role-brief provider, the Zotero local-API library client, the project literature index, the panel copy, the collapsible panel sections, the Zotero and deliverable openers, the lossless-JSON tool outputs, the ledger reminder, settings-route mounting, the Plugins-page client's model-catalog call, the bundle's plugin-page display metadata plus the sidebar's in-bundle mount, and Research Mode's preset isolation, prompts, tool contracts and panel state.
 
-Parse `cordis.patch.yml` with the `yaml` package after stripping `!!js` tags, confirm the single `research-team` preset carries the prompt row, the role-brief row and the `research-modeled-teammates` row, then check `prompt/core.md` and every `prompt/roles/*.md` (`node tmp/val-prompt.cjs`). Keep the 12 READMEs structurally in sync (same `## ` and `### ` headings in each).
+Parse `cordis.patch.yml` with the `yaml` package after stripping `!!js` tags, confirm both presets are declared: `research-lite` comes first with its prompt row in `lite` mode and no role-brief, modeled-teammates or agent-team rows, while `research-team` carries the prompt row, the role-brief row and the `research-modeled-teammates` row. Then check `prompt/core.md`, `prompt/lite.md`, `prompt/lite-worker.md` and every `prompt/roles/*.md` (`node tmp/val-prompt.cjs`). Keep the 12 READMEs structurally in sync (same `## ` and `### ` headings in each).
 
 `prompt/core.md` is the whole team's system prompt, so it has a budget: about 20,000 characters, enforced by `test/prompt.test.js`. Every member pays for it on every turn; when a section grows, cut elsewhere in the same edit, and leave role duties in `prompt/roles/*.md` rather than in the shared core.
 
@@ -81,6 +81,7 @@ Manual end-to-end checks against a real profile:
 ```text
 plugin_manager list_plugins              # bundle active
 Config.listConfigs name=@deepseek-ai/dsh-agent-preset   # include:preset-research-team
+new session -> Research Mode             # research-lite: no team roster, self-owned work items
 new session -> Research Team Mode
 list_agents                              # roles can be created
 research_project                         # returns the current workspaceId
@@ -90,4 +91,4 @@ research_scope_check                     # envelope check on a card handoff
 
 ## Versioning
 
-Semantic versioning. The current release is **0.5.0**; see [CHANGELOG.md](CHANGELOG.md). Releases are tagged from `main` as `vX.Y.Z` and published to npm as `dsh-research-team-preset`.
+Semantic versioning. The current release is **0.6.0**; see [CHANGELOG.md](CHANGELOG.md). Releases are tagged from `main` as `vX.Y.Z` and published to npm as `dsh-research-team-preset`.

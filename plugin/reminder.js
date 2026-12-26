@@ -70,7 +70,7 @@ function experimentRows(root) {
   return rows
 }
 
-function pipelineLines(history, runs, policy) {
+function pipelineLines(history, runs, policy, lite = false) {
   if (policy.error) return ['Project policy unreadable or invalid. Recover it before changing the queue.']
   const lines = []
   if (policy.objective || policy.constraints || policy.resource || policy.queueDepth !== undefined) {
@@ -84,7 +84,11 @@ function pipelineLines(history, runs, policy) {
   } catch {
     return [...lines, 'Cannot assess readiness. Check run manifests before dispatch.']
   }
-  if (resources.length) lines.push('Resource gaps are ledger records, not GPU telemetry. Have the runner verify availability and launch conditions before dispatch.')
+  if (resources.length) {
+    lines.push(lite
+      ? 'Resource gaps are ledger records, not GPU telemetry. Verify availability and launch conditions before launching.'
+      : 'Resource gaps are ledger records, not GPU telemetry. Have the runner verify availability and launch conditions before dispatch.')
+  }
   for (const row of resources) {
     const status = row.running ? `${row.running} running` : 'no registered run in progress'
     const gap = row.gap ? `; shortfall ${row.gap}. Prepare eligible successors in parallel within user constraints` : ''
@@ -140,7 +144,8 @@ function activeTeammates(root, hostArchivedIds, leadId) {
     .sort((a, b) => a.role.localeCompare(b.role) || a.name.localeCompare(b.name))
 }
 
-export function buildReminder(root, hostArchivedIds, agents, returns, leadId) {
+export function buildReminder(root, hostArchivedIds, agents, returns, leadId, options = {}) {
+  const lite = options?.mode === 'lite' || options?.lite === true
   if (typeof root !== 'string' || root === '' || fs.existsSync(path.join(root, '.research')) === false) return ''
   const hostIds = hostArchivedIds instanceof Set
     ? hostArchivedIds
@@ -156,8 +161,8 @@ export function buildReminder(root, hostArchivedIds, agents, returns, leadId) {
   const history = experimentRows(root)
   const runs = history.filter(run => isOpenRunState(run.state)).sort(compareRuns)
   const policy = readPolicy(root)
-  const pipeline = pipelineLines(history, runs, policy)
-  const teammates = activeTeammates(root, hostIds, leadId)
+  const pipeline = pipelineLines(history, runs, policy, lite)
+  const teammates = lite ? [] : activeTeammates(root, hostIds, leadId)
   if (plan.objective === '' && items.length === 0 && done.length === 0 && cards.length === 0 && runs.length === 0 && teammates.length === 0 && pipeline.length === 0) return ''
   const lines = ['[Research ledger reminder]', ...pipeline]
   for (const member of teammates) {
@@ -212,15 +217,21 @@ export function buildReminder(root, hostArchivedIds, agents, returns, leadId) {
     const rows = closed.map((item) => `${item.id} (${item.title})`).join('; ')
     lines.push(`Recently completed (${done.length}): ${rows}${done.length > closed.length ? '; …' : ''}`)
   }
-  const loose = items.filter((item) => typeof item.owner !== 'string' || item.owner === '' || item.owner === 'lead')
+  const loose = items.filter((item) => typeof item.owner !== 'string' || item.owner === '' || (!lite && item.owner === 'lead'))
   if (loose.length > 0) {
     const ids = loose.slice(0, MAX_ITEMS).map((item) => `${item.id} (${item.status}, ${typeof item.owner === 'string' && item.owner !== '' ? item.owner : 'unowned'})`).join(', ')
     const rest = loose.length > MAX_ITEMS ? ', +more' : ''
-    lines.push(`Unowned or Lead-owned open items (${loose.length}): ${ids}${rest}. Assign every specialist step to its role; the Lead keeps integration, the ledger and the user channel.`)
+    lines.push(lite
+      ? `Unassigned open items (${loose.length}): ${ids}${rest}. Claim each one as owner=self or close it when its work is done.`
+      : `Unowned or Lead-owned open items (${loose.length}): ${ids}${rest}. Assign every specialist step to its role; the Lead keeps integration, the ledger and the user channel.`)
   }
-  const blockedMode = readWorklogSettings(root).blockedMode
+  const blockedMode = lite ? 'human' : readWorklogSettings(root).blockedMode
   if (items.length > 0) {
-    lines.push(blockedMode === 'advisor' ? `Decision mode: advisor. ${ADVISOR_GUIDANCE}` : 'Decision mode: human. Give a reason for blocked work.')
+    lines.push(blockedMode === 'advisor'
+      ? `Decision mode: advisor. ${ADVISOR_GUIDANCE}`
+      : lite
+        ? 'Decision mode: human. Record what a blocked item is waiting for and the next action; ask the user only when their authority is required.'
+        : 'Decision mode: human. Give a reason for blocked work.')
   }
   const blockedItems = items.filter((item) => item.status === 'blocked')
   if (blockedMode === 'advisor' && blockedItems.length > 0) {
@@ -268,7 +279,7 @@ export function buildReminder(root, hostArchivedIds, agents, returns, leadId) {
 
 // Fold only current-turn metadata from the scoped commit feed. No transcript,
 // stream, reasoning text or tool arguments are retained or replayed.
-function responseAlerts(ctx) {
+function responseAlerts(ctx, lite = false) {
   const turns = new WeakMap()
   const receipts = new WeakMap()
   // DSH claims steering before assembly but commits user/message only after it.
@@ -308,16 +319,17 @@ function responseAlerts(ctx) {
   const alert = session => {
     const turn = turns.get(session)
     if (!turn) return ''
+    const label = lite ? 'Research update' : 'Lead response'
     const elapsed = Date.now() - turn.since
     const reason = turn.followup ? 'user follow-up' : turn.waits >= 2 ? 'repeated waits' : elapsed >= 600000 ? '10 min without a visible update' : ''
-    if (reason) return `Lead response: ${reason}. Reply now before further waits: answer the user, give verified progress, blockers and the next action.`
-    return elapsed >= 300000 ? 'Lead response: 5 min without a visible update. Prepare a progress report before 10 min.' : ''
+    if (reason) return `${label}: ${reason}. Reply now before further waits: answer the user, give verified progress, blockers and the next action.`
+    return elapsed >= 300000 ? `${label}: 5 min without a visible update. Prepare a progress report before 10 min.` : ''
   }
   alert.returns = session => receipts.get(session)?.rows
   return alert
 }
 
-export function reminderFor(ctx, assembly, alert) {
+export function reminderFor(ctx, assembly, alert, options = {}) {
   // DSH 0.2.3 assembles with `session`; older builds put the same Session on
   // `agent`. Both resolve the same project, so read whichever is present.
   const session = assembly?.session ?? assembly?.agent?.session
@@ -352,18 +364,19 @@ export function reminderFor(ctx, assembly, alert) {
   const hold = heldMode(session)
   const status = hold ? `Research ${hold}. A late result cannot authorize resumption. Ignore dispatch advice until the blocker clears or the user authorizes paused or completed work again.` : ''
   const leadId = session.header?.origin === 'subagent' ? session.header.parentSession : session.id
-  return [alert?.(session), buildReminder(root, hostArchivedIds, agents, hold ? undefined : alert?.returns?.(session), leadId), status].filter(Boolean).join('\n')
+  return [alert?.(session), buildReminder(root, hostArchivedIds, agents, hold ? undefined : alert?.returns?.(session), leadId, options), status].filter(Boolean).join('\n')
 }
 
 export function apply(ctx, config = {}) {
   const order = Number.isInteger(config?.order) ? config.order : REMINDER_ORDER
-  const alert = responseAlerts(ctx)
+  const lite = config?.mode === 'lite'
+  const alert = responseAlerts(ctx, lite)
   ctx.inject(['systemPrompt'], (scope) => {
     scope.systemPrompt.context({
       name: REMINDER_CONTEXT,
       order,
       interpolate: false,
-      text: (assembly) => reminderFor(ctx, assembly, alert)
+      text: (assembly) => reminderFor(ctx, assembly, alert, lite ? { mode: 'lite' } : undefined)
     })
   })
 }

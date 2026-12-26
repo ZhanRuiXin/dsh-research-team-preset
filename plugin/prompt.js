@@ -34,6 +34,29 @@ export function corePrompt() {
   return readFileSync(join(PROMPT_ROOT, 'core.md'), 'utf8').trim()
 }
 
+/**
+ * The single-researcher manual for a Research Mode root session.
+ * @returns {string}
+ */
+export function litePrompt() {
+  return readFileSync(join(PROMPT_ROOT, 'lite.md'), 'utf8').trim()
+}
+
+/**
+ * The short brief a Research Mode temporary subagent receives in place of the
+ * main researcher's manual.
+ * @returns {string}
+ */
+export function liteWorkerBrief() {
+  return readFileSync(join(PROMPT_ROOT, 'lite-worker.md'), 'utf8').trim()
+}
+
+function isTemporaryWorkerContext(context) {
+  const holder = context?.agent ?? context
+  const header = holder?.session?.header ?? holder?.header
+  return header?.origin === 'subagent' || header?.delegationDepth > 0
+}
+
 /** Cordis plugin name. */
 export const name = 'research-team-prompt'
 
@@ -43,13 +66,16 @@ export const inject = ['systemPrompt']
 /**
  * Register the shared core as the deployment persona prefix for this scope.
  * @param {import('@deepseek-ai/cordis').Context} ctx
+ * @param {{ mode?: string }} [config]
  */
-export function apply(ctx) {
-  const text = corePrompt()
+export function apply(ctx, config = {}) {
+  const lite = config?.mode === 'lite'
   ctx.effect(() => ctx.systemPrompt.section({
     name: PERSONA_PREFIX_SECTION,
     order: ctx.systemPrompt.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX'),
-    text,
+    text: lite
+      ? (context = {}) => isTemporaryWorkerContext(context) ? liteWorkerBrief() : litePrompt()
+      : corePrompt(),
     interpolate: false
   }), 'research-team-prompt.section()')
   ctx.effect(() => ctx.systemPrompt.section({
@@ -57,6 +83,7 @@ export function apply(ctx) {
     order: ctx.systemPrompt.getSectionOrder('DEPLOYMENT_PERSONA_SUFFIX'),
     text: ''
   }), 'research-team-prompt.suffix()')
+  if (lite) return
   ctx.effect(() => ctx.systemPrompt.section({
     name: ROLE_SECTION,
     order: ctx.systemPrompt.getSectionOrder('DEPLOYMENT_PERSONA_SUFFIX') + 1,

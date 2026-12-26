@@ -1,10 +1,10 @@
 # Research Team Mode
 
-[![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness) [![DSH 0.2.x](https://img.shields.io/badge/DSH-0.2.x-4D6BFE?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness) [![license MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](../LICENSE)
+[![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness) [![DSH 0.4.x](https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness) [![license MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](../LICENSE)
 
 **하나의 세션을 작고 긴밀하게 협력하는 연구 팀으로 바꾸는 DSH 에이전트 프리셋입니다.**
 
-**버전 0.5.0** · **업데이트 2026-12-20**
+**버전 0.6.0** · **업데이트 2026-12-26**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <strong>한국어</strong> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -17,6 +17,8 @@ Research Team Mode는 단일 채팅이 아니라 팀으로 연구를 끝까지 �
 이 모드는 며칠 또는 몇 주에 걸친 연구, 추적 가능한 증거가 필요한 작업, 명확한 역할 경계가 도움이 되는 작업을 위해 만들어졌습니다. 일회성 질의응답 모드가 아닙니다. Lead는 작업에 실제로 필요한 역할만 생성합니다.
 
 이 프리셋은 팀 전체가 공유하는 코어를 하나 둡니다. `prompt/core.md`가 공유 규율을 담고 있으며 `plugin/prompt.js`가 이를 마운트합니다. 같은 행이 `prompt/roles/`에서 각 에이전트 자신의 역할 브리프를 덧붙이므로 Lead는 Lead 브리프를 받고, 팀원은 `spawn_teammate_with_model`이 기록한 브리프를 받습니다. 브리프는 `plugin/roles.js`를 통해 `research-role-<role>` skill로 남아 있어 수동으로 다시 불러올 수 있습니다. 모든 멤버는 필요한 규칙만 지닌 채 동일하고 캐시 가능한 공유 접두사로 같은 프리셋을 실행합니다.
+
+**리서치 모드(`research-lite`).** 같은 번들에는 엔드투엔드 연구를 단독으로 진행하기 위한 프리셋도 선언되어 있습니다. 메인 agent는 Research 탭, worklog, 증거, 설계, 아키텍처 카드, 실험 승인, 문헌 도구를 유지하며 문헌 조사, 데이터 확보, 설계, 구현, 실험, 검증, 논문 작성까지 직접 수행합니다. 또한 경계가 분명한 작업에는 임시 서브에이전트를 시작할 수 있습니다. 새 세션을 만들 때 **리서치 모드**를 선택하세요.
 
 ## 한눈에 보기
 
@@ -60,9 +62,9 @@ Research Team Mode는 **프로필 수준 DSH 번들**입니다. 이 번들은 �
 
 | 기능 | 제공자 | 비고 |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | `0.2.3-alpha.3` 기준으로 개발되었습니다. 다른 릴리스에서도 동작할 수 있지만 보장되지는 않습니다 |
-| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | 하위 에이전트 트리 전체에서 작업 DAG와 변경 대기를 공유합니다. 팀원은 이어서 쓸 수 있는 하위 에이전트 자식이며, 프리셋은 작업을 자체 작업 로그에 기록합니다. 프로필에서 여는 모든 세션은 오래된 워크스페이스를 포함해 팀 협업이 활성화된 상태로 열리므로 智能体团队协作 토글을 직접 설정할 필요가 없습니다. |
-| PTC 런타임 | [`@deepseek-ai/dsh-agent-tool-presentation`](https://github.com/deepseek-ai/deepseek-harness) 및 [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | DSH 기본 구성의 일부이며 `run_code`를 활성화합니다 |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | `0.4.0-alpha.1` 기준으로 개발되었습니다. 다른 릴리스에서도 동작할 수 있지만 보장되지는 않습니다 |
+| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | 하위 에이전트 트리 전체에서 작업 DAG와 변경 대기를 공유합니다. 팀원은 이어서 쓸 수 있는 하위 에이전트 자식이며, 프리셋은 작업을 자체 작업 로그에 기록합니다. 리서치 팀 모드 세션은 오래된 워크스페이스를 포함해 팀 협업이 활성화된 상태로 열리므로 智能体团队协作 토글을 직접 설정할 필요가 없습니다. 리서치 모드에서는 활성화하지 않으며 이 번들도 필요 없습니다. |
+| PTC 런타임 | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) 및 [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | DSH 기본 구성의 일부이며 `run_code`를 활성화합니다 |
 
 **선택적 연동 플러그인.** 다른 제작자가 만든 플러그인입니다. 이 프리셋은 이들 없이도 동작하며 아무것도 설치하지 않습니다. 팀과 연동하려는 경우에만 추가하십시오:
 
@@ -79,20 +81,20 @@ Research Team Mode는 **프로필 수준 DSH 번들**입니다. 이 번들은 �
 
 1. 대상 프로필에서 필요한 번들을 **활성화**합니다. Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). 위의 선택적 연동은 지금 추가해도 되고 나중에 추가해도 됩니다.
 2. **설정 → 플러그인**을 열고 **추가**를 클릭합니다.
-3. 설치 소스를 붙여넣습니다: npm 패키지는 `dsh-research-team-preset@0.5.0`, 소스를 고정하려면 `github:ZhanRuiXin/dsh-research-team-preset#v0.5.0`, 로컬 체크아웃은 `link:/absolute/path/to/dsh-research-team-preset`.
+3. 설치 소스를 붙여넣습니다: npm 패키지는 `dsh-research-team-preset@0.6.0`, 소스를 고정하려면 `github:ZhanRuiXin/dsh-research-team-preset#v0.6.0`, 로컬 체크아웃은 `link:/absolute/path/to/dsh-research-team-preset`.
 4. **DSH를 재시작합니다.** 프리셋 행과 번들의 클라이언트 부분은 시작 시 로드됩니다.
-5. **같은 프로필에서 번들이 활성화되어 있는지 확인**한 뒤, **새 세션을 열고** 모드 선택기에서 **Research Team Mode**를 선택합니다.
+5. **같은 프로필에서 번들이 활성화되어 있는지 확인**한 뒤, **새 세션을 열고** 모드 선택기에서 **Research Mode** 또는 **Research Team Mode**를 선택합니다.
 
 ### 명령줄에서 설치
 
 ```text
-dsh plugin add dsh-research-team-preset@0.5.0
+dsh plugin add dsh-research-team-preset@0.6.0
 ```
 
 레지스트리 대신 소스를 고정하려면:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.5.0
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.0
 ```
 
 > 이 모드는 프로필 수준 번들입니다. 한 프로필에 설치해도 다른 프로필에서는 활성화되지 않습니다. 프로필마다 설치와 사전 요구사항을 반복하세요.
@@ -322,7 +324,7 @@ $DSH_HOME/research-team-settings.json
 
 | 설정 | 위치 | 비고 |
 | --- | --- | --- |
-| 프리셋 id | `cordis.patch.yml` | `research-team`; 세션이 이 프리셋으로 실행되어야 할 때 사용합니다. 팀원이 이를 상속하므로 사용자가 고르는 유일한 프리셋입니다 |
+| 프리셋 id | `cordis.patch.yml` | `research-lite` 또는 `research-team`; 새 세션을 만들 때 하나를 선택합니다. 팀 모드의 팀원은 `research-team`을 상속하고 리서치 모드는 임시 서브에이전트를 사용합니다 |
 | 프롬프트 | `prompt/` | `plugin/prompt.js`가 프리셋 페르소나로 마운트하는 영어 공유 코어와 `prompt/roles/`에서 주입하는 에이전트별 역할 절입니다. `plugin/roles.js`는 수동 재로드를 위해 브리프를 내장 skill로도 제공합니다 |
 | `research-modeled-teammates.enabled` | `cordis.patch.yml` | `false`로 설정하면 `spawn_teammate_with_model`, `research_team_member`와 그 서비스 래퍼가 제거됩니다 |
 | `freshProvider` / `forkProvider` | `cordis.patch.yml` | modeled spawn 도구가 사용하는 하위 에이전트 제공자; 기본값 `spawn` / `fork` |
@@ -332,7 +334,7 @@ $DSH_HOME/research-team-settings.json
 
 ## 동작 방식
 
-- **프리셋**: `cordis.patch.yml`은 프리셋 행 하나(`research-team`)를 선언하며, prompt 행, 역할 브리프 행, 도구 행, modeled-teammates 하위 모듈, 최상위 설정 행을 담습니다. prompt 행은 모든 멤버에게 `prompt/core.md`를 마운트하고 각 에이전트 자신의 역할 브리프를 덧붙이며, 역할 브리프 행은 수동 재로드를 위해 `research-role-lead`와 여덟 전문 브리프를 내장 skill로 계속 제공합니다. 프리셋은 `@deepseek-ai/dsh-tool-subagent-control`과 `@deepseek-ai/dsh-tool-agent-team`도 마운트합니다. 프로필은 하위 에이전트와 에이전트 팀 서비스를 제공할 뿐 도구 패키지는 제공하지 않으므로, `list_agents`, `send_message`, `wait_agent`, `interrupt_agent`, `team_task_*`는 프리셋이 이를 선언할 때만 존재합니다. 시작된 팀원은 두 번째 프리셋을 마운트하지 않고 이 프리셋을 상속하며, spawn 도구는 팀원의 호출을 거부하므로 Lead만 팀원을 만들 수 있습니다.
+`cordis.patch.yml`은 `research-team`과 `research-lite` 두 프리셋 및 최상위 설정 행을 선언합니다. `research-team`에는 prompt 행, 역할 브리프 행, 도구 행, modeled-teammates 하위 모듈이 있습니다. prompt 행은 모든 멤버에게 `prompt/core.md`를 마운트하고 각 에이전트 자신의 역할 브리프를 덧붙이며, 역할 브리프 행은 수동 재로드를 위해 `research-role-lead`와 여덟 전문 브리프를 내장 skill로 계속 제공합니다. 프리셋은 `@deepseek-ai/dsh-tool-subagent-control`과 `@deepseek-ai/dsh-tool-agent-team`도 마운트합니다. 프로필은 하위 에이전트와 에이전트 팀 서비스를 제공할 뿐 도구 패키지는 제공하지 않으므로, `list_agents`, `send_message`, `wait_agent`, `interrupt_agent`, `team_task_*`는 프리셋이 이를 선언할 때만 존재합니다. 시작된 팀원은 두 번째 프리셋을 마운트하지 않고 이 프리셋을 상속하며, spawn 도구는 팀원의 호출을 거부하므로 Lead만 팀원을 만들 수 있습니다.
 - **조정 작업 로그**: `plugin/index.js`가 프리셋 범위에 영어 작업 로그 절(`plugin:dsh-research-team-worklog`)을 등록하고 현재 프로젝트 루트를 확인하는 `research_project`를 제공합니다.
 - **역할별 라우팅과 멤버 수명 주기**: `plugin/modeled-teammates.js`가 `AsyncLocalStorage`로 `subagents.startActivation`을 감싸고 modeled spawn에만 `agentOptions`를 주입하며, `research_team_member op=reset` 교체도 포함합니다. 라우트는 `plugin/settings-file.js`(스폰 시 읽는 설정 JSON)에서 확인하고 프로세스 내 저장소로 대체하므로, 프리셋 하위 모듈이 최상위 설정 행이 그 저장소를 채웠는지에 의존하지 않습니다. `research_team_member`는 `workspaceRegistry.archiveSession(id, { stopActivity: true })`로 보관하고 `unarchiveSession`으로 복원하며, 각 수명 주기 변경을 `.research/team/members.jsonl`에 덧붙이기만 하는 행으로 기록합니다. 패널 로스터는 보관된 행을 건너뜁니다. 공식 Agent Teams 패키지는 수정되지 않습니다. Cordis는 서비스를 추적 가능한 프록시로 반환하므로 래퍼는 메서드 동일성 대신 자체 속성 설명자를 검증합니다.
 - **설정**: `settings/index.js`가 프로필 JSON 파일을 로드/저장하고 `GET/POST /api/dsh-research-team-settings`를 제공합니다. `client/index.js`는 `plugins.row.config`를 통해 Plugins 페이지의 프로필 편집기를 등록합니다.

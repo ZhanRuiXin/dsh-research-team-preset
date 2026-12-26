@@ -96,7 +96,7 @@ export function continuity(ctx) {
       if (input.job !== undefined && member.role !== 'runner') throw new Error('Only the Runner can attest a job notification.')
       const job = input.job === undefined ? undefined : field(input.job)
       const source = job ? 'reported-job' : ctx.agents.get(member.id)?.status === 'running' ? 'live-member' : 'missing'
-      return { item, id: member.id, member: member.name, event: field(input.event), next: field(input.next), fallback: input.fallback, job, source }
+      return { item, id: member.id, member: member.name, event: field(input.event), next: field(input.next), fallback: input.fallback, ...(job === undefined ? {} : { job }), source }
     })
     holds.delete(agent.session)
     const live = routes.filter(r => r.source === 'live-member')

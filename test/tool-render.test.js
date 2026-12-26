@@ -141,6 +141,37 @@ test('research_experiment executes and renders blocks', async () => {
   assert.match(blocks[0].text, /research_experiment/)
 })
 
+test('research_experiment cancel removes a run from the open queue and keeps it in history', async (t) => {
+  const fs = await import('node:fs')
+  const os = await import('node:os')
+  const path = await import('node:path')
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'rtp-cancel-'))
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
+  const tools = []
+  apply(fakeContext(tools))
+  const tool = tools.find((entry) => entry.name === 'research_experiment')
+  const execute = (op, args = {}) => tool.execute({ op, ...args }, { agent: { session: { header: { cwd } } } })
+  const { setRunApproval } = await import('../plugin/index.js')
+  await execute('register', { run: 'old-approved', decisionRule: 'stop below 0.8' })
+  setRunApproval(cwd, 'old-approved', 'approved')
+  assert.equal((await execute('list')).openRunsTotal, 1)
+  const canceled = await execute('cancel', { run: 'old-approved', reason: 'superseded' })
+  assert.equal(canceled.state, 'canceled')
+  const listed = await execute('list')
+  assert.equal(listed.openRunsTotal, 0)
+  assert.equal(listed.finishedRunsTotal, 1)
+  const text = tool.output.render({}, listed)[0].text
+  assert.match(text, /0 open \(0 running, 0 approved not started, 0 awaiting approval, 0 planned\).*1 finished/)
+  assert.match(text, /- old-approved: canceled · revoked/)
+  assert.match((await execute('start', { run: 'old-approved' })).error, /already canceled/)
+  await execute('register', { run: 'second' })
+  setRunApproval(cwd, 'second', 'approved')
+  assert.equal((await execute('withdraw', { run: 'second' })).state, 'canceled')
+  await execute('register', { run: 'pending' })
+  assert.equal((await execute('reject', { run: 'pending' })).state, 'rejected')
+  assert.equal((await execute('list')).openRunsTotal, 0)
+})
+
 test('research_experiment list and research_state show the approved queue ahead of finished history', async (t) => {
   const fs = await import('node:fs')
   const os = await import('node:os')

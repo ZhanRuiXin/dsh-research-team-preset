@@ -1,10 +1,10 @@
 # Research Team Mode
 
-[![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness) [![DSH 0.2.x](https://img.shields.io/badge/DSH-0.2.x-4D6BFE?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness) [![license MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](../LICENSE)
+[![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness) [![DSH 0.4.x](https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness) [![license MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](../LICENSE)
 
 **Ein DSH-Agent-Preset, das eine Sitzung in ein kleines, koordiniertes Forschungsteam verwandelt.**
 
-**Version 0.5.0** · **Aktualisiert 2026-12-20**
+**Version 0.6.0** · **Aktualisiert 2026-12-26**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <strong>Deutsch</strong> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -17,6 +17,8 @@ Research Team Mode ist ein DSH-Agent-Preset, mit dem sich End-to-End-Forschung a
 Der Modus ist für Forschung gedacht, die sich über Tage oder Wochen erstreckt, nachvollziehbare Evidenz benötigt und von klaren Rollengrenzen profitiert. Er ist kein Modus für einmalige Fragen und Antworten: Der Lead erstellt nur die Rollen, die eine Aufgabe tatsächlich braucht.
 
 Das Preset hat einen gemeinsamen Kern für das ganze Team. `prompt/core.md` enthält die gemeinsame Disziplin und wird von `plugin/prompt.js` eingebunden; dieselbe Zeile hängt den Brief der jeweiligen Rolle aus `prompt/roles/` an, sodass der Lead den Lead-Brief erhält und ein Teammitglied den Brief, der von `spawn_teammate_with_model` festgehalten wurde. Die Briefs bleiben über `plugin/roles.js` als Skills `research-role-<role>` zum manuellen Nachladen verfügbar. Jedes Mitglied führt dasselbe Preset mit demselben cachebaren gemeinsamen Präfix aus und trägt nur die Regeln, die es braucht.
+
+**Forschungsmodus (`research-lite`).** Dasselbe Bundle deklariert auch ein Preset für die unabhängige Durchführung von Forschung von Anfang bis Ende. Der Hauptagent behält den Research-Tab, das Worklog, Evidenz, Design, Architekturkarten, die Experimentfreigabe und die Literaturwerkzeuge, deckt Literaturrecherche, Datenbeschaffung, Design, Umsetzung, Experimente, Prüfung und die Erstellung des Papers direkt ab und kann für klar abgegrenzte Aufgaben vorübergehende Subagenten starten. Wählen Sie beim Erstellen einer Sitzung **Forschungsmodus**.
 
 ## Auf einen Blick
 
@@ -60,9 +62,9 @@ Research Team Mode ist ein **profilweites DSH-Bundle**. Das Bundle installiert o
 
 | Funktion | Provider | Hinweise |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.2.x` | Entwickelt gegen `0.2.3-alpha.3`; andere Releases können funktionieren, sind aber nicht garantiert |
-| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | Teilt den Aufgaben-DAG und Änderungswarten über einen Subagent-Baum; Teammitglieder sind fortsetzbare Subagent-Kinder, und das Preset führt seine Arbeit im eigenen Worklog. Jede im Profil geöffnete Sitzung erhält Team-Zusammenarbeit, auch ältere Workspaces, sodass der Schalter 智能体团队协作 nicht von Hand gesetzt werden muss. |
-| PTC-Laufzeit | [`@deepseek-ai/dsh-agent-tool-presentation`](https://github.com/deepseek-ai/deepseek-harness) und [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | Teil der DSH-Basis; aktiviert `run_code` |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | Entwickelt gegen `0.4.0-alpha.1`; andere Releases können funktionieren, sind aber nicht garantiert |
+| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | Teilt den Aufgaben-DAG und Änderungswarten über einen Subagent-Baum; Teammitglieder sind fortsetzbare Subagent-Kinder, und das Preset führt seine Arbeit im eigenen Worklog. Sitzungen im Forschungs-Teammodus erhalten Team-Zusammenarbeit, auch ältere Workspaces, sodass der Schalter 智能体团队协作 nicht von Hand gesetzt werden muss; der Forschungsmodus aktiviert sie nicht und braucht dieses Bundle nicht. |
+| PTC-Laufzeit | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) und [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | Teil der DSH-Basis; aktiviert `run_code` |
 
 **Optionale Integrationen.** Diese Plugins stammen von anderen Autoren. Das Preset läuft ohne sie und installiert nichts; fügen Sie eines nur hinzu, um das Team damit zu verknüpfen:
 
@@ -79,20 +81,20 @@ Dieses Preset wird als DSH-Bundle ausgeliefert und ist auf npm als `dsh-research
 
 1. **Aktivieren Sie die erforderlichen Bundles** im Zielprofil: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). Die optionalen Integrationen oben können jetzt oder später hinzugefügt werden.
 2. Öffnen Sie **Einstellungen → Plugins** und klicken Sie auf **Hinzufügen**.
-3. Fügen Sie die Installationsquelle ein: `dsh-research-team-preset@0.5.0` für das npm-Paket, `github:ZhanRuiXin/dsh-research-team-preset#v0.5.0` um die Quelle zu pinnen, oder `link:/absolute/path/to/dsh-research-team-preset` für einen lokalen Checkout.
+3. Fügen Sie die Installationsquelle ein: `dsh-research-team-preset@0.6.0` für das npm-Paket, `github:ZhanRuiXin/dsh-research-team-preset#v0.6.0` um die Quelle zu pinnen, oder `link:/absolute/path/to/dsh-research-team-preset` für einen lokalen Checkout.
 4. **Starten Sie DSH neu.** Preset-Zeilen und die Client-Hälfte des Bundles werden beim Start geladen.
-5. **Prüfen Sie, dass das Bundle im selben Profil aktiviert ist**, öffnen Sie dann **eine neue Sitzung** und wählen Sie **Research Team Mode** in der Modusauswahl.
+5. **Prüfen Sie, dass das Bundle im selben Profil aktiviert ist**, öffnen Sie dann **eine neue Sitzung** und wählen Sie **Research Mode** oder **Research Team Mode** in der Modusauswahl.
 
 ### Installation über die Kommandozeile
 
 ```text
-dsh plugin add dsh-research-team-preset@0.5.0
+dsh plugin add dsh-research-team-preset@0.6.0
 ```
 
 Um stattdessen die Quelle zu pinnen statt den Registrierungsserver:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.5.0
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.0
 ```
 
 > Der Modus ist ein profilweites Bundle: Die Installation in einem Profil aktiviert ihn nicht in einem anderen. Wiederholen Sie Installation und Voraussetzungen für jedes Profil.
@@ -322,7 +324,7 @@ $DSH_HOME/research-team-settings.json
 
 | Einstellung | Ort | Hinweise |
 | --- | --- | --- |
-| Preset-ID | `cordis.patch.yml` | `research-team`; verwenden Sie sie, wenn eine Sitzung dieses Preset ausführen soll. Teammitglieder erben sie, daher ist sie das einzige Preset, das Sie wählen |
+| Preset-ID | `cordis.patch.yml` | `research-lite` oder `research-team`; verwenden Sie beim Erstellen einer Sitzung eines davon. Teammitglieder erben `research-team`; der Forschungsmodus nutzt vorübergehende Subagenten |
 | Prompt | `prompt/` | Englischer gemeinsamer Kern, von `plugin/prompt.js` als Preset-Persona gemountet, plus der Rollenabschnitt pro Agent aus `prompt/roles/`; `plugin/roles.js` liefert die Briefs außerdem als eingebaute Skills zum manuellen Nachladen |
 | `research-modeled-teammates.enabled` | `cordis.patch.yml` | Auf `false` setzen, um `spawn_teammate_with_model`, `research_team_member` und deren Service-Wrapper zu entfernen |
 | `freshProvider` / `forkProvider` | `cordis.patch.yml` | Subagent-Provider des modeled Spawn-Tools; Standard `spawn` / `fork` |
@@ -332,7 +334,7 @@ $DSH_HOME/research-team-settings.json
 
 ## Funktionsweise
 
-- **Preset**: `cordis.patch.yml` deklariert eine Preset-Zeile, `research-team`, mit der Prompt-Zeile, der Rollen-Brief-Zeile, den Tool-Zeilen, dem modeled-teammates-Submodul und der Einstellungszeile auf oberster Ebene. Die Prompt-Zeile mountet `prompt/core.md` für jedes Mitglied und hängt jedem Agenten den Brief seiner eigenen Rolle an; die Rollen-Brief-Zeile liefert `research-role-lead` und die acht Fach-Briefs weiterhin als integrierte Skills zum manuellen Nachladen. Das Preset bindet außerdem `@deepseek-ai/dsh-tool-subagent-control` und `@deepseek-ai/dsh-tool-agent-team` ein: Das Profil liefert die Subagent- und Agent-Team-Services, nicht die Tool-Pakete, deshalb existieren `list_agents`, `send_message`, `wait_agent`, `interrupt_agent` und `team_task_*` nur, wenn das Preset sie deklariert. Ein gestartetes Teammitglied erbt dieses Preset, statt ein zweites zu mounten, und das Spawn-Tool lehnt einen Teamkollegen als Aufrufer ab, sodass nur der Lead Teammitglieder anlegen kann.
+`cordis.patch.yml` deklariert zwei Presets, `research-team` und `research-lite`, samt Einstellungszeile auf oberster Ebene. `research-team` enthält die Prompt-Zeile, die Rollen-Brief-Zeile, die Tool-Zeilen und das modeled-teammates-Submodul. Die Prompt-Zeile mountet `prompt/core.md` für jedes Mitglied und hängt jedem Agenten den Brief seiner eigenen Rolle an; die Rollen-Brief-Zeile liefert `research-role-lead` und die acht Fach-Briefs weiterhin als integrierte Skills zum manuellen Nachladen. Das Preset bindet außerdem `@deepseek-ai/dsh-tool-subagent-control` und `@deepseek-ai/dsh-tool-agent-team` ein: Das Profil liefert die Subagent- und Agent-Team-Services, nicht die Tool-Pakete, deshalb existieren `list_agents`, `send_message`, `wait_agent`, `interrupt_agent` und `team_task_*` nur, wenn das Preset sie deklariert. Ein gestartetes Teammitglied erbt dieses Preset, statt ein zweites zu mounten, und das Spawn-Tool lehnt einen Teamkollegen als Aufrufer ab, sodass nur der Lead Teammitglieder anlegen kann.
 - **Koordinationsregister**: `plugin/index.js` registriert einen englischen Registerabschnitt (`plugin:dsh-research-team-worklog`) im Preset-Bereich und stellt `research_project` bereit, um die aktuelle Projektwurzel aufzulösen.
 - **Rollenbasiertes Routing und Mitglieder-Lebenszyklus**: `plugin/modeled-teammates.js` umschließt `subagents.startActivation` mit `AsyncLocalStorage` und injiziert `agentOptions` nur für einen modeled Spawn, einschließlich eines Ersatzes durch `research_team_member op=reset`. Es löst die Route aus `plugin/settings-file.js` auf (die Einstellungs-JSON, zur Spawn-Zeit gelesen) und fällt auf den In-Memory-Store zurück, sodass ein Preset-Submodul nie davon abhängt, dass die Einstellungszeile auf oberster Ebene den Store zuvor gefüllt hat. `research_team_member` archiviert über `workspaceRegistry.archiveSession(id, { stopActivity: true })`, stellt über `unarchiveSession` wieder her und hält jede Lebenszyklus-Änderung als fortlaufende Zeile in `.research/team/members.jsonl` fest; die Team-Liste im Panel überspringt die archivierten Zeilen. Das offizielle Agent-Teams-Paket bleibt unverändert. Cordis liefert Dienste als nachverfolgbaren Proxy; der Wrapper prüft daher seinen eigenen Property-Deskriptor statt der Methodenidentität.
 - **Einstellungen**: `settings/index.js` lädt und speichert die Profil-JSON-Datei und bedient `GET/POST /api/dsh-research-team-settings`; `client/index.js` registriert den Profil-Editor der Plugins-Seite über `plugins.row.config`.

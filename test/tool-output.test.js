@@ -125,6 +125,25 @@ test('research_state renders a step parent, the visible queue and finished exper
   assert.match(text, /Finished experiments \(newest first\):\n- run-a · completed · validation Dice 0.91/)
 })
 
+test('research_state lists canceled runs as finished history, not as an open queue row', () => {
+  const text = renderState({
+    worklog: { plan: {}, items: [], counts: {} },
+    runs: [
+      { name: 'run-canceled', state: 'canceled', reason: 'superseded protocol' },
+      { name: 'run-open', state: 'approved' }
+    ],
+    runsTotal: 2,
+    openRunsTotal: 1,
+    finishedRunsTotal: 1,
+    finishedRunsShown: 1,
+    designs: [],
+    architectures: []
+  })[0].text
+  assert.match(text, /Runs: 2 total — 1 open \(0 running, 1 approved not started, 0 awaiting approval, 0 planned\), 1 finished/)
+  assert.match(text, /Finished experiments \(newest first\):\n- run-canceled · canceled · superseded protocol/)
+  assert.doesNotMatch(text, /Open experiments[^\n]*\n- run-canceled/)
+})
+
 test('panel, architecture, experiment and literature payloads survive the host JSON rule', () => {
   const root = tempRoot()
   upsertItem(root, { id: 't-payload', title: 'Payload gate', kind: 'gated' })

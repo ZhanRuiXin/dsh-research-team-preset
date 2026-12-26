@@ -338,7 +338,7 @@ export function writePlan(root, patch = {}) {
   return plan
 }
 
-export function upsertItem(root, input = {}) {
+export function upsertItem(root, input = {}, options = {}) {
   const dirs = worklogDirs(root)
   const id = validItemId(input.id)
   if (id === undefined) return { error: 'id must match [A-Za-z0-9][A-Za-z0-9._-]{0,63}' }
@@ -403,7 +403,8 @@ export function upsertItem(root, input = {}) {
     }
   }
   const enteringBlocked = status === 'blocked' && (previous === undefined || previous.status !== 'blocked')
-  if (enteringBlocked && readWorklogSettings(root).blockedMode === 'advisor') {
+  const blockedMode = options?.blockedMode ?? readWorklogSettings(root).blockedMode
+  if (enteringBlocked && blockedMode === 'advisor') {
     return {
       error: `Research-only blocked decisions go to the advisor via the Lead. ${ADVISOR_GUIDANCE}`
     }
@@ -473,7 +474,7 @@ export function upsertItem(root, input = {}) {
   }
 }
 
-export function claimItem(root, input = {}) {
+export function claimItem(root, input = {}, options = {}) {
   const id = validItemId(input.id)
   if (id === undefined) return { error: 'id must match [A-Za-z0-9][A-Za-z0-9._-]{0,63}' }
   const owner = short(input.owner, 40)
@@ -487,10 +488,13 @@ export function claimItem(root, input = {}) {
   // never a specialist item: dispatch it to the owning role instead. Without
   // this check the old todo exception let the Lead pass owner=<role>, move the
   // item to in_progress, and do the work itself.
+  if (input.actor === 'solo' && owner !== 'self') {
+    return { error: `the main agent of Research Mode may claim only owner=self items; "${id}" belongs to ${owner}` }
+  }
   if (input.actor === 'lead' && owner !== 'lead') {
     return { error: `the Lead may only claim an item it owns (owner=lead); "${id}" belongs to ${owner} work — dispatch it to ${owner} instead` }
   }
-  const claimed = upsertItem(root, { ...previous, id, owner, status: 'in_progress' })
+  const claimed = upsertItem(root, { ...previous, id, owner, status: 'in_progress' }, options)
   if (claimed.error !== undefined || claimed.item === undefined) return claimed
   // A step can be the first part of a gated item to start.  If its parent is
   // still todo, a panel showing a running step under a not-started gate is a
@@ -499,7 +503,7 @@ export function claimItem(root, input = {}) {
   if (parentId !== '') {
     const parent = readItem(root, parentId)
     if (parent !== undefined && parent.status === 'todo') {
-      upsertItem(root, { ...parent, status: 'in_progress', by: owner })
+      upsertItem(root, { ...parent, status: 'in_progress', by: owner }, options)
     }
   }
   return claimed

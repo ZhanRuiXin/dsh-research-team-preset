@@ -4,7 +4,7 @@
 
 **一個把單一工作階段變成小型、協同研究團隊的 DSH agent preset。**
 
-**版本 0.6.0** · **更新 2026-12-26**
+**版本 0.6.1** · **更新 2026-12-26**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <strong>繁體中文</strong> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -18,7 +18,7 @@ Research Team Mode 是一個 DSH agent preset，用來以團隊而非單一聊�
 
 本 preset 為整個團隊共用一個核心。`prompt/core.md` 存放共用紀律，由 `plugin/prompt.js` 掛載；同一列會從 `prompt/roles/` 追加每個 agent 自身角色的簡報，因此 Lead 取得 Lead 簡報，隊友取得 `spawn_teammate_with_model` 記錄的簡報。這些簡報仍可透過 `plugin/roles.js` 以 `research-role-<role>` skill 的形式手動重新載入。每位成員執行相同的 preset，共用同一段可快取的前綴，只攜帶自己需要的規則。
 
-**科研模式（`research-lite`）。** 同一個外掛套件也宣告了可獨立進行端到端研究的預設。主 agent 保留「科研」分頁、worklog、證據、設計、架構卡、實驗准入與文獻工具，直接涵蓋文獻調研、資料取得、設計、實作、實驗、複核與論文產出，並可視需要為有界限的任務啟動臨時子代理。新建工作階段時選擇「科研模式」。
+**Research Mode（`research-lite`）。** 同一個外掛套件也宣告了可獨立進行端到端研究的預設。主 agent 保留「科研」分頁、worklog、證據、設計、架構卡、實驗准入與文獻工具，直接涵蓋文獻調研、資料取得、設計、實作、實驗、複核與論文產出，並可視需要為有界限的任務啟動臨時子代理。新建工作階段時選擇「Research Mode」。
 
 ## 一覽
 
@@ -63,7 +63,7 @@ Research Team Mode 是**profile 層級的 DSH bundle**。此 bundle 不會安裝
 | 能力 | 提供者 | 備註 |
 | --- | --- | --- |
 | DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | 以 `0.4.0-alpha.1` 為開發基準；其他版本可能可用但不保證 |
-| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | 在 subagent 樹內共用任務 DAG 與變更等待；隊友是可繼續的 subagent 子會話，本 preset 把工作記錄在自己的工作日誌裡。科研團隊模式的工作階段（包括較舊的工作區）會啟用團隊協作，因此不必手動設定「智能体团队协作」開關；科研模式不啟用它，也不需要此 bundle。 |
+| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | 在 subagent 樹內共用任務 DAG 與變更等待；隊友是可繼續的 subagent 子會話，本 preset 把工作記錄在自己的工作日誌裡。Research Team Mode的工作階段（包括較舊的工作區）會啟用團隊協作，因此不必手動設定「智能体团队协作」開關；Research Mode不啟用它，也不需要此 bundle。 |
 | PTC 執行環境 | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) 與 [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | 屬於 DSH 基礎的一部分；啟用 `run_code` |
 
 **可選聯動外掛。** 這些是他人開發的外掛；本 preset 不依賴它們，也不會安裝它們，安裝只為與團隊聯動：
@@ -81,20 +81,20 @@ Research Team Mode 是**profile 層級的 DSH bundle**。此 bundle 不會安裝
 
 1. **在目標 profile 中啟用必要的 bundle**：Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness)。上述可選整合可以現在或稍後加入。
 2. 開啟 **設定 → 外掛**，點擊 **新增**。
-3. 貼上安裝來源：npm 套件用 `dsh-research-team-preset@0.6.0`；固定原始碼用 `github:ZhanRuiXin/dsh-research-team-preset#v0.6.0`；本機 checkout 用 `link:/absolute/path/to/dsh-research-team-preset`。
+3. 貼上安裝來源：npm 套件用 `dsh-research-team-preset@0.6.1`；固定原始碼用 `github:ZhanRuiXin/dsh-research-team-preset#v0.6.1`；本機 checkout 用 `link:/absolute/path/to/dsh-research-team-preset`。
 4. **重新啟動 DSH。** preset 列與 bundle 的用戶端部分在啟動時載入。
 5. **確認 bundle 在同一個 profile 中已啟用**，然後**開啟新工作階段**，在模式選擇器中選擇 **Research Mode** 或 **Research Team Mode**。
 
 ### 從命令列安裝
 
 ```text
-dsh plugin add dsh-research-team-preset@0.6.0
+dsh plugin add dsh-research-team-preset@0.6.1
 ```
 
 若要固定原始碼而不是從 registry 安裝：
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.0
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.1
 ```
 
 > 此模式是 profile 層級的 bundle：在一個 profile 中安裝不會在另一個 profile 中啟用。每個 profile 都要重複安裝與前置步驟。
@@ -293,7 +293,7 @@ $DSH_HOME/research-team-settings.json
   "profiles": [
     {
       "id": "default",
-      "name": "默认配置",
+      "name": "Default profile",
       "roles": {
         "advisor": { "provider": "example-provider", "model": "example-model", "reasoningEffort": "high" },
         "designer": { "provider": "", "model": "", "reasoningEffort": "" },
@@ -302,7 +302,7 @@ $DSH_HOME/research-team-settings.json
     },
     {
       "id": "p-example",
-      "name": "快速实验",
+      "name": "快速實驗",
       "roles": {
         "advisor": { "provider": "", "model": "", "reasoningEffort": "" }
       }
@@ -312,7 +312,7 @@ $DSH_HOME/research-team-settings.json
 ```
 
 - `activeProfileId` 指定下一位隊友要使用的配置。該值缺少或未知時，伺服器會回退到第一個配置。
-- 舊檔案（`{ "roles": { ... } }` 或未包裝的角色映射）會在記憶體中遷移為單一具名 `默认配置` 的配置；檔案會在下一次儲存時改寫為配置結構。舊的 `POST { "roles": ... }` 只會更新作用中的配置，因此舊指令碼不會丟掉其他配置。
+- 舊檔案（`{ "roles": { ... } }` 或未包裝的角色映射）會在記憶體中遷移為單一具名 `Default profile` 的配置（中文介面顯示為「默认配置」）；檔案會在下一次儲存時改寫為配置結構。舊的 `POST { "roles": ... }` 只會更新作用中的配置，因此舊指令碼不會丟掉其他配置。
 - JSON 檔案是真實來源。主機外掛會在啟動時載入；`getSettings()` 與 `modelForRole()` 會從中重新整理，因此頁面與下一位隊友能看到最新值。
 - 檔案遺失或暫時無法讀取時，會保留上一次良好的記憶體快照，而不是清空。
 - 設定檔**不在**此儲存庫中。請另行備份。它隸屬於 `DSH_HOME`，而不是每個 profile。
@@ -324,7 +324,7 @@ $DSH_HOME/research-team-settings.json
 
 | 設定 | 位置 | 備註 |
 | --- | --- | --- |
-| Preset id | `cordis.patch.yml` | `research-lite` 或 `research-team`；新建工作階段時選擇一個。團隊模式的隊友繼承 `research-team`；科研模式使用臨時子代理 |
+| Preset id | `cordis.patch.yml` | `research-lite` 或 `research-team`；新建工作階段時選擇一個。團隊模式的隊友繼承 `research-team`；Research Mode使用臨時子代理 |
 | Prompt | `prompt/` | 英文共享核心，由 `plugin/prompt.js` 掛載為 preset persona；另由 `prompt/roles/` 注入每個 agent 的角色段落；`plugin/roles.js` 也以內建 skill 形式提供這些簡報，供手動重新載入 |
 | `research-modeled-teammates.enabled` | `cordis.patch.yml` | 設為 `false` 可移除 `spawn_teammate_with_model`、`research_team_member` 及其服務包裝 |
 | `freshProvider` / `forkProvider` | `cordis.patch.yml` | modeled spawn 工具使用的 subagent provider；預設為 `spawn` / `fork` |
@@ -347,7 +347,7 @@ $DSH_HOME/research-team-settings.json
 版本 0.1.0 修正了已知原因：舊載入器把整個 `{ roles: ... }` 物件傳給角色正規化器，產生全空的設定。請更新到 0.1.0 或更新版本、重新啟動 DSH，並檢查：
 
 - `$DSH_HOME/research-team-settings.json` 存在且包含已儲存的配置；
-- 舊的 `{ "roles": ... }` 檔案會顯示為單一 `默认配置` 配置，並在下一次儲存時改寫為配置結構；
+- 舊的 `{ "roles": ... }` 檔案會顯示為單一 `Default profile` 配置（中文介面顯示為「默认配置」），並在下一次儲存時改寫為配置結構；
 - `research-team-settings` 列的名稱完全是 `dsh-research-team-preset`；
 - 目前主機執行的是此 checkout，而不是過時的已安裝副本。
 

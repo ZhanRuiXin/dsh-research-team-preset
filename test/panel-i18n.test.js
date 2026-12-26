@@ -127,3 +127,56 @@ test('an unknown settings failure keeps a translated frame', () => {
   assert.match(source, /function settingsErrorText\(data, fallback, frame = '保存设置失败：\{message\}'\)/, 'the fallback frame is not the default argument')
   assert.match(source, /settingsErrorText\(data, data\.error \|\| `HTTP \$\{response\.status\}`, '保存设置失败：\{message\}'\)/, 'the save path still calls the formatter without a frame')
 })
+
+function loadSettingsHelpers() {
+  const source = fs
+    .readFileSync(new URL('../client/index.js', import.meta.url), 'utf8')
+    .replace(/\r\n/g, '\n')
+  const from = source.indexOf('const MESSAGES_EN = {')
+  const to = source.indexOf('function validateProfiles(profiles) {', from)
+  assert.ok(from > -1 && to > from, 'client/index.js carries the settings helpers')
+  const body = source.slice(from, to).replace(/^ {4}/gm, '')
+  return new Function(
+    `${body}\nreturn { setLocale, canonicalProfileName, localizeProfileName, nextProfileName, normalizeSettingsPayload }`
+  )()
+}
+
+const settings = loadSettingsHelpers()
+
+test('generated profile names have one canonical stored form and a localized display form', () => {
+  assert.equal(settings.canonicalProfileName('默认配置'), 'Default profile')
+  assert.equal(settings.canonicalProfileName('配置 3'), 'Profile 3')
+  assert.equal(settings.canonicalProfileName('Profile 3'), 'Profile 3')
+  assert.equal(settings.canonicalProfileName('My lab'), 'My lab')
+
+  settings.setLocale('zh-TW')
+  assert.equal(settings.localizeProfileName('Default profile'), '默认配置')
+  assert.equal(settings.localizeProfileName('Profile 3'), '配置 3')
+  assert.equal(settings.localizeProfileName('My lab'), 'My lab')
+
+  settings.setLocale('en')
+  assert.equal(settings.localizeProfileName('Default profile'), 'Default profile')
+  assert.equal(settings.localizeProfileName('Profile 3'), 'Profile 3')
+  assert.equal(settings.localizeProfileName('默认配置'), 'Default profile')
+  assert.equal(settings.localizeProfileName('配置 3'), 'Profile 3')
+})
+
+test('settings payloads normalize old generated names and avoid collisions for new ones', () => {
+  const payload = settings.normalizeSettingsPayload({
+    activeProfileId: 'p-two',
+    profiles: [
+      { id: 'default', name: '默认配置', roles: {} },
+      { id: 'p-two', name: '配置 2', roles: {} },
+      { id: 'p-three', name: '', roles: {} }
+    ]
+  })
+  assert.deepEqual(payload.profiles.map((profile) => profile.name), ['Default profile', 'Profile 2', 'Profile 3'])
+  assert.equal(payload.activeProfileId, 'p-two')
+
+  const empty = settings.normalizeSettingsPayload({ profiles: [] })
+  assert.equal(empty.profiles.length, 1)
+  assert.equal(empty.profiles[0].name, 'Default profile')
+
+  assert.equal(settings.nextProfileName([{ name: 'Default profile' }, { name: '配置 3' }]), 'Profile 4')
+  assert.equal(settings.nextProfileName([{ name: 'My lab' }]), 'Profile 2')
+})

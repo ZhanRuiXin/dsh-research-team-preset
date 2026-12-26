@@ -467,6 +467,43 @@ test('a legacy { roles } file still resolves routes', () => {
   assert.deepEqual(table.routes.advisor, { provider: 'openai-codex', model: 'gpt-6-astra', reasoningEffort: 'max' })
 })
 
+test('route results use canonical English profile names and fall back to Profile N for a missing name', () => {
+  writeSettingsFile({
+    version: 2,
+    activeProfileId: 'p-default',
+    profiles: [
+      { id: 'p-default', name: '默认配置', roles: { advisor: ROUTES.advisor } },
+      { id: 'p-two', name: '配置 2', roles: { advisor: ROUTES.designer } }
+    ]
+  })
+  let table = readRouteTable()
+  assert.equal(table.error, undefined)
+  assert.equal(table.profile, 'Default profile')
+  assert.deepEqual(table.routes.advisor, ROUTES.advisor)
+
+  writeSettingsFile({
+    version: 2,
+    activeProfileId: 'p-two',
+    profiles: [
+      { id: 'p-default', name: 'Default profile', roles: {} },
+      { id: 'p-two', name: '配置 2', roles: { advisor: ROUTES.designer } }
+    ]
+  })
+  table = readRouteTable()
+  assert.equal(table.profile, 'Profile 2')
+  assert.deepEqual(table.routes.advisor, ROUTES.designer)
+
+  writeSettingsFile({
+    version: 2,
+    activeProfileId: 'p-empty',
+    profiles: [{ id: 'p-empty', name: '', roles: { advisor: ROUTES.advisor } }]
+  })
+  table = readRouteTable()
+  assert.equal(table.error, undefined)
+  assert.equal(table.profile, 'Profile 1')
+  assert.deepEqual(table.routes.advisor, ROUTES.advisor)
+})
+
 test('a missing settings file is a reported gap, not a throw', () => {
   const file = path.join(home, SETTINGS_FILE_NAME)
   if (fs.existsSync(file)) fs.rmSync(file)

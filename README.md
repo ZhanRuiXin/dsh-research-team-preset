@@ -4,7 +4,7 @@
 
 **A DSH agent preset that turns one session into a small, coordinated research team.**
 
-**Version 0.6.0** · **Updated 2026-12-26**
+**Version 0.6.1** · **Updated 2026-12-26**
 
 <p align="center"><strong>English</strong> · <a href="docs/README.zh-CN.md">简体中文</a> · <a href="docs/README.zh-TW.md">繁體中文</a> · <a href="docs/README.ja.md">日本語</a> · <a href="docs/README.ko.md">한국어</a> · <a href="docs/README.de.md">Deutsch</a> · <a href="docs/README.fr.md">Français</a> · <a href="docs/README.es.md">Español</a> · <a href="docs/README.pt-BR.md">Português (Brasil)</a> · <a href="docs/README.ru.md">Русский</a> · <a href="docs/README.ar.md">العربية</a> · <a href="docs/README.hi.md">हिन्दी</a></p>
 
@@ -63,7 +63,7 @@ Research Team Mode is a **profile-level DSH bundle**. The bundle does not instal
 | Capability | Provider | Notes |
 | --- | --- | --- |
 | DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | Developed against `0.4.0-alpha.1`; other releases may work but are not guaranteed |
-| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | Shares the task DAG and change waits across a subagent tree; teammates are continuable subagent children, and the preset records work in its own worklog. Research-team sessions enable Team collaboration, including older workspaces, so the 智能体团队协作 toggle does not have to be set by hand; Research Mode leaves it off and does not require this bundle. |
+| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | Shares the task DAG and change waits across a subagent tree; teammates are continuable subagent children, and the preset records work in its own worklog. Research-team sessions enable Team collaboration, including older workspaces, so the `Agent teamwork` toggle does not have to be set by hand; Research Mode leaves it off and does not require this bundle. |
 | PTC runtime | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) and [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | Part of the DSH base; enables `run_code` |
 
 **Optional integrations.** These are plugins by other authors. The preset runs without them and installs nothing; add one only to link the team with it:
@@ -81,20 +81,20 @@ This preset ships as a DSH bundle and is published on npm as `dsh-research-team-
 
 1. **Enable the required bundles** in the target profile: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). The optional integrations above can be added now or later.
 2. Open **Settings → Plugins** and click **Add**.
-3. Paste the install spec: `dsh-research-team-preset@0.6.0` for the npm package, `github:ZhanRuiXin/dsh-research-team-preset#v0.6.0` to pin the source, or `link:/absolute/path/to/dsh-research-team-preset` for a local checkout.
+3. Paste the install spec: `dsh-research-team-preset@0.6.1` for the npm package, `github:ZhanRuiXin/dsh-research-team-preset#v0.6.1` to pin the source, or `link:/absolute/path/to/dsh-research-team-preset` for a local checkout.
 4. **Restart DSH.** Preset rows and the client half of the bundle load at startup.
 5. **Check the bundle is enabled** in the same profile, then **open a new session** and select **Research Mode** or **Research Team Mode** in the mode selector.
 
 ### Install from the CLI
 
 ```text
-dsh plugin add dsh-research-team-preset@0.6.0
+dsh plugin add dsh-research-team-preset@0.6.1
 ```
 
 To pin the source instead of the registry:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.0
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.1
 ```
 
 > The mode is a profile-level bundle: installing it in one profile does not enable it in another. Repeat the install and prerequisite steps per profile.
@@ -192,7 +192,7 @@ A run or long job that outlives the turn leaves its job or terminal handle, host
 
 *The Research sidebar with a neutral demo project: all nine roles, architecture cards grouped by category, work items including a completed one, three sample experiments and three synthetic reading-list entries.*
 
-The preset adds a Research panel tab to the right sidebar. It answers what the team is doing now, what is blocked, and what comes next: the objective from the plan, the active work items from the JSON store (finished ones sit behind a 已完成 toggle), the runs with their lifecycle and approval state (finished ones sit behind the same 已完成 toggle, and only a directory under `runs/` that carries a `manifest.json` counts as a run), the architecture cards in their project-defined groups (each group is a bordered card with its name in a fixed left cell and its chips wrapping to the right), and the live team. Click a work item or an experiment to expand the row: an item opens its full title, next action, blocked reason, evidence and checklist; a run opens its question, hypothesis, decision rule, reason and timing. Clicking it again collapses it. An internal step that names the gated item it serves in `parent` is nested inside that item and appears when the item is expanded; a gated item that is in progress is expanded by default. Nested steps behave like top-level rows — click to expand or collapse, several rows open at once — and they are ordered by likely execution order: in progress first, then todo, blocked, in review, and the finished ones last, with the oldest stamp first inside a bucket. The 工作项 header also carries a 阻塞项决策方式 select: 人工决策 keeps new blockers for you, 智能决策 sends them to the advisor, which records its answer with `research_decision` and the item moves to the agreed next step instead of blocked. A 文献 section renders the project reading list the team maintains with `research_literature`: agent-defined categories (related work, methods, models, data sets …), one card per Zotero item key showing the paper title, and an expanded markdown note with `\cite{key}`, insert-into-composer and open-in-Zotero actions. The architecture, work-item, experiment, literature and team sections collapse from their headings (a down chevron while open, a right chevron while closed), remember that state on this machine, and scroll inside their own taller card, where the wheel keeps scrolling the panel once a list reaches its first or last row. Each literature category folds on its own and starts folded, with the open set remembered on this machine, and work-item and experiment rows carry an @ button that inserts a short reference into the chat input.
+The preset adds a Research panel tab to the right sidebar. It answers what the team is doing now, what is blocked, and what comes next: the objective from the plan, the active work items from the JSON store (finished ones sit behind a `Completed: {count}` toggle), the runs with their lifecycle and approval state (finished ones sit behind the same `Completed: {count}` toggle, and only a directory under `runs/` that carries a `manifest.json` counts as a run), the architecture cards in their project-defined groups (each group is a bordered card with its name in a fixed left cell and its chips wrapping to the right), and the live team. Click a work item or an experiment to expand the row: an item opens its full title, next action, blocked reason, evidence and checklist; a run opens its question, hypothesis, decision rule, reason and timing. Clicking it again collapses it. An internal step that names the gated item it serves in `parent` is nested inside that item and appears when the item is expanded; a gated item that is in progress is expanded by default. Nested steps behave like top-level rows — click to expand or collapse, several rows open at once — and they are ordered by likely execution order: in progress first, then todo, blocked, in review, and the finished ones last, with the oldest stamp first inside a bucket. The `Work items` header also carries a `Blocker decisions` select: `Human` keeps new blockers for you, `Advisor` sends them to the advisor, which records its answer with `research_decision` and the item moves to the agreed next step instead of blocked. A `Literature` section renders the project reading list the team maintains with `research_literature`: agent-defined categories (related work, methods, models, data sets …), one card per Zotero item key showing the paper title, and an expanded markdown note with `\cite{key}`, insert-into-composer and open-in-Zotero actions. The architecture, work-item, experiment, literature and team sections collapse from their headings (a down chevron while open, a right chevron while closed), remember that state on this machine, and scroll inside their own taller card, where the wheel keeps scrolling the panel once a list reaches its first or last row. Each literature category folds on its own and starts folded, with the open set remembered on this machine, and work-item and experiment rows carry an @ button that inserts a short reference into the chat input.
 
 Architecture cards are node and edge diagrams stored as JSON under `.research/architecture/`, one file per card. The agent reads and updates them with the `research_architecture` tool, so the diagram stays in step with the design instead of drifting in a slide. The diagram is laid out for the agent: saving measures every label and places the boxes with dagre, preferring a left-to-right flow and falling back to top-to-bottom only when that is clearly more readable in the sidebar, so nothing is positioned by hand. Cards saved before this layout existed are laid out the same way when the panel reads them. Because the agent cannot see the rendered picture, `op=check` audits the result numerically — overlapping or too-close boxes, boxes outside the canvas, crossing edges, and edges that pass through a box — and `op=arrange` re-lays a card that editing cannot rescue. A card renders as an interactive React Flow canvas inside the panel: every node shows a colored kind badge above its title, then up to three lines of description; edges carry their labels; hovering a node shows its kind and id as two boxed badges above the summary; dragging or panning the canvas dismisses the hover card until the drag ends; dragging a box over nodes selects them, and the selection can be quoted into the conversation; anything worth keeping is stored on the card as a note the agent reads before it answers. A work item may name architecture cards in its `architectures` association list; the expanded item shows them as buttons, and clicking one expands the architecture section and opens that card. Card and node descriptions are summaries capped at 120 characters; the hover card shows the full summary and longer detail belongs in notes. The tab registers through `dsh-better-sidebar` when that plugin is installed and falls back to the native right sidebar otherwise.
 
@@ -201,13 +201,13 @@ The panel ships as its own module under `panel/`, separate from the settings for
 The team section lists every active member of the running team, with the Lead first: name, role, model and whether the member is running, idle, starting or failed, plus the work item it owns. It reads the live team from the Lead's subagent tree, so it is a running-state view rather than a log; when an older session created its teammates before subagents carried names, the panel recovers their names from the session's `team/member` records instead of showing session ids. It lists the preset's own teammates: standard-role names, children recorded when `spawn_teammate_with_model` started them, and legacy roster members. Archived members are hidden from this section; `research_team_member op=list` still reports them with their reason and recorded trigger. Subagents other plugins create under the same Lead are not shown.
 
 The designer owns the cards that describe the method and the builder owns the cards that describe the implementation, in whatever groups the project defines; the advisor reads them before reviewing a design or implementation decision, and the reviewer checks them at the results gate. Drag with the middle mouse button to pan the canvas, zoom from the toolbar, and drag a box over nodes to select them for an annotation.
-The experiment section lists every unfinished run first — running, approved not started in a visible launch queue, awaiting approval and planned — then all finished runs (expand the completed count to see the full history), and shows how long each run has been going or how long it took. Every run follows one explicit lifecycle (planned, awaiting approval, approved, running, completed, stopped, failed or rejected), and the agent drives it with the `research_experiment` tool: register writes the decision rule, seeds and budget; start refuses until the user approves or the project mode is automatic; finish records completed, stopped or failed with a reason. The section header carries an approval switch (requires approval / auto), a run waiting for approval shows approve and reject buttons that write into its manifest, and the list scrolls inside its own box once it grows.
+The experiment section lists every unfinished run first — running, approved not started in a visible launch queue, awaiting approval and planned — then all finished runs (expand the `Completed: {count}` toggle to see the full history), and shows how long each run has been going or how long it took. Every run follows one explicit lifecycle (planned, awaiting approval, approved, running, completed, stopped, failed or rejected), and the agent drives it with the `research_experiment` tool: register writes the decision rule, seeds and budget; start refuses until the user approves or the project mode is automatic; finish records completed, stopped or failed with a reason. The section header carries an approval switch (requires approval / auto), a run waiting for approval shows approve and reject buttons that write into its manifest, and the list scrolls inside its own box once it grows.
 
 ## Worklog and coordination
 
 The worklog is the record. Its state is JSON under `.research/worklog/`: `plan.json` and one `items/<id>.json` per work item. The tools write it — `research_worklog` (init, list, get, note, progress, update, claim, gate, plan), `research_decision`, `research_evidence`, `research_design`, and `research_state` for one read of the whole team state. `.research/worklog/PROGRESS.md` is the append-only English progress log written by `op=note`; the JSON is canonical and there is no PLAN/INDEX/card mirror to edit.
 
-A work item carries an owner, a status (`todo`, `in_progress`, `in_review`, `blocked`, `done`, `canceled`), a next action, optional evidence and checklist items, and a kind: internal steps and gated deliverables. Every internal step must name an existing gated item as its `parent`; a gated item is top-level and cannot take a parent, so the hierarchy is at most one level. An existing internal item without a valid gated parent is refused until it is repaired with one or converted to gated. Claiming is `op=claim`, and it refuses to take over an item another owner holds. Adding an open step to an item in `in_review` returns that item to `in_progress`, and a `done` or `canceled` item refuses new open steps, so a review always covers its steps. Status moves follow one table: `todo -> in_progress -> in_review -> done`, with `blocked` and `canceled` as side states; `blocked` requires a reason, a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. At a gate the owner records the checklist with evidence, the execution summary and the `base..head` range, and the item moves to `in_review`; the reviewer records PASS/FAIL; `done` stays the user's acceptance action: the sidebar shows 确认完成 / 退回 on every `in_review` item, and the model never writes it. A work item can carry deliverables: the panel shows one button per file, and a click opens it in the right sidebar. Register them with `research_worklog` op=update and `deliverables: [{ label, path }]`, where `path` is relative to the project root (or use `url` for an http(s) link). Text, source code, Markdown, HTML, CSV, images, PDF and Office files open in a sidebar preview tab; an archive, a media file or a binary run artifact, which that preview cannot render, is handed to the OS default application instead.
+A work item carries an owner, a status (`todo`, `in_progress`, `in_review`, `blocked`, `done`, `canceled`), a next action, optional evidence and checklist items, and a kind: internal steps and gated deliverables. Every internal step must name an existing gated item as its `parent`; a gated item is top-level and cannot take a parent, so the hierarchy is at most one level. An existing internal item without a valid gated parent is refused until it is repaired with one or converted to gated. Claiming is `op=claim`, and it refuses to take over an item another owner holds. Adding an open step to an item in `in_review` returns that item to `in_progress`, and a `done` or `canceled` item refuses new open steps, so a review always covers its steps. Status moves follow one table: `todo -> in_progress -> in_review -> done`, with `blocked` and `canceled` as side states; `blocked` requires a reason, a gate requires at least one evidence entry or a noted checklist item, and every move is kept in the item history. At a gate the owner records the checklist with evidence, the execution summary and the `base..head` range, and the item moves to `in_review`; the reviewer records PASS/FAIL; `done` stays the user's acceptance action: the sidebar shows `Confirm` / `Send back` on every `in_review` item, and the model never writes it. A work item can carry deliverables: the panel shows one button per file, and a click opens it in the right sidebar. Register them with `research_worklog` op=update and `deliverables: [{ label, path }]`, where `path` is relative to the project root (or use `url` for an http(s) link). Text, source code, Markdown, HTML, CSV, images, PDF and Office files open in a sidebar preview tab; an archive, a media file or a binary run artifact, which that preview cannot render, is handed to the OS default application instead.
 
 ```text
 research_worklog op=init                 # plan.json, no views
@@ -249,10 +249,10 @@ Plugins → dsh-research-team-preset → research-team-settings → Configure
 
 The profile bar at the top of the page:
 
-- **Switch** the profile (`团队配置` dropdown) that the next default teammate uses.
-- **新建配置** appends a profile with eight empty role rows.
-- **配置名称** renames the selected profile. Names are required, unique, and at most 60 characters.
-- **删除配置** deletes the selected profile after a second confirming click. The last remaining profile cannot be deleted.
+- **Switch** the profile (`Team profiles` dropdown) that the next default teammate uses.
+- **New profile** appends a profile with eight empty role rows.
+- **Profile name** renames the selected profile. Names are required, unique, and at most 60 characters.
+- **Delete profile** deletes the selected profile after a second confirming click. The last remaining profile cannot be deleted.
 
 Each profile has one row per default member:
 
@@ -293,7 +293,7 @@ $DSH_HOME/research-team-settings.json
   "profiles": [
     {
       "id": "default",
-      "name": "默认配置",
+      "name": "Default profile",
       "roles": {
         "advisor": { "provider": "example-provider", "model": "example-model", "reasoningEffort": "high" },
         "designer": { "provider": "", "model": "", "reasoningEffort": "" },
@@ -302,7 +302,7 @@ $DSH_HOME/research-team-settings.json
     },
     {
       "id": "p-example",
-      "name": "快速实验",
+      "name": "Quick experiment",
       "roles": {
         "advisor": { "provider": "", "model": "", "reasoningEffort": "" }
       }
@@ -312,7 +312,7 @@ $DSH_HOME/research-team-settings.json
 ```
 
 - `activeProfileId` names the profile used by the next teammate. The server falls back to the first profile when it is missing or unknown.
-- A legacy file (`{ "roles": { ... } }` or a bare role map) is migrated in memory to a single profile named `默认配置`; the file is rewritten in the profile shape on the next save. A legacy `POST { "roles": ... }` updates only the active profile, so older scripts cannot drop the other profiles.
+- A legacy file (`{ "roles": { ... } }` or a bare role map) is migrated in memory to a single profile named `Default profile`; the file is rewritten in the profile shape on the next save. A legacy `POST { "roles": ... }` updates only the active profile, so older scripts cannot drop the other profiles.
 - The JSON file is the source of truth. The host plugin loads it at startup; `getSettings()` and `modelForRole()` refresh from it, so the page and the next teammate see the latest values.
 - A missing or temporarily unreadable file keeps the last good in-memory snapshot instead of clearing it.
 - The settings file is **not** in this repository. Back it up separately. It is per `DSH_HOME`, not per profile.
@@ -347,7 +347,7 @@ $DSH_HOME/research-team-settings.json
 Version 0.1.0 fixes the known cause: the old loader passed the whole `{ roles: ... }` object to the role normalizer and produced all-empty settings. Update to 0.1.0 or later, restart DSH, and check that:
 
 - `$DSH_HOME/research-team-settings.json` exists and contains the saved profiles;
-- old `{ "roles": ... }` files are shown as a single `默认配置` profile and are rewritten in the profile shape on the next save;
+- old `{ "roles": ... }` files are shown as a single `Default profile` profile and are rewritten in the profile shape on the next save;
 - the `research-team-settings` row is named exactly `dsh-research-team-preset`;
 - the current host is running this checkout, not a stale installed copy.
 

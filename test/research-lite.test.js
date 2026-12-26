@@ -116,7 +116,7 @@ function workerExec(cwd, id = 'lite-child') {
   }
 }
 
-test('cordis.patch.yml declares Research Mode before the team, names it 科研模式, and drops the staffed rows', () => {
+test('cordis.patch.yml declares Research Mode before the team with English preset metadata and drops the staffed rows', () => {
   const patch = fs.readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
   const liteStart = patch.indexOf('- id: preset-research-lite')
   const teamStart = patch.indexOf('- id: preset-research-team')
@@ -128,16 +128,17 @@ test('cordis.patch.yml declares Research Mode before the team, names it 科研�
   const teamConfig = team.slice(0, team.indexOf('plugins:'))
   assert.match(lite, /@deepseek-ai\/dsh-agent-preset/)
   assert.match(lite, /id: research-lite\b/)
-  assert.match(liteConfig, /name: 科研模式\n/)
-  assert.match(teamConfig, /name: 科研团队模式\n/)
+  assert.match(liteConfig, /name: Research Mode\n/)
+  assert.match(teamConfig, /name: Research Team Mode\n/)
   const liteOrder = Number(liteConfig.match(/order: (\d+)/)?.[1])
   const teamOrder = Number(teamConfig.match(/order: (\d+)/)?.[1])
   assert.ok(Number.isInteger(liteOrder) && Number.isInteger(teamOrder) && liteOrder < teamOrder, `Research Mode order ${liteOrder} must precede team order ${teamOrder}`)
   const liteDescription = liteConfig.match(/description: (.+)/)?.[1] ?? ''
   const teamDescription = teamConfig.match(/description: (.+)/)?.[1] ?? ''
-  assert.equal(liteDescription, '面向端到端科研项目，覆盖文献调研、数据获取、方案与主张的评估、实现、实验、复核与论文产出，适合独立开展、证据可追溯、成果统一验收的研究工作。')
-  assert.match(teamDescription, /^面向端到端科研项目，覆盖文献调研、数据获取、方案与主张的顾问评估/)
-  assert.doesNotMatch(liteDescription, /团队|成员|顾问|协作|多人分工|Lead/)
+  assert.equal(liteDescription, 'End-to-end research projects covering literature review, data acquisition, evaluation of designs and claims, implementation, experiments, verification and paper output. Suited to independent work with traceable evidence and unified acceptance of results.')
+  assert.match(teamDescription, /^End-to-end research projects covering literature review, data acquisition, advisor evaluation of designs and claims/)
+  assert.doesNotMatch(liteDescription, /\b(?:team|member|advisor|collaboration|Lead)\b/i)
+  assert.doesNotMatch(`${liteDescription}\n${teamDescription}`, /[\u3400-\u9fff]/, 'preset metadata is published unlocalized by DSH, so it must not hard-code Chinese')
   assert.match(lite, /id: research-lite-prompt[\s\S]*?mode: lite/)
   assert.match(lite, /id: research-lite-project-tool[\s\S]*?mode: lite/)
   assert.match(lite, /id: research-lite-reminder[\s\S]*?mode: lite/)
@@ -155,12 +156,12 @@ test('cordis.patch.yml declares Research Mode before the team, names it 科研�
   assert.match(team, /tool-agent-team/)
 })
 
-test('panel locale descriptions list 科研模式 before 科研团队模式 and drop the old lightweight label', () => {
+test('panel locale descriptions name the published presets and drop the old lightweight label', () => {
   const zh = JSON.parse(fs.readFileSync(new URL('../panel/locale/zh.json', import.meta.url), 'utf8'))
   const en = JSON.parse(fs.readFileSync(new URL('../panel/locale/en.json', import.meta.url), 'utf8'))
-  assert.match(zh.meta.description, /同时服务「科研模式」与「科研团队模式」/)
+  assert.match(zh.meta.description, /同时服务「Research Mode」与「Research Team Mode」/)
   assert.match(en.meta.description, /for both the Research Mode and Research Team Mode presets/)
-  assert.doesNotMatch(`${zh.meta.description}\n${en.meta.description}`, /科研轻量|Research Lite|轻量模式/i)
+  assert.doesNotMatch(`${zh.meta.description}\n${en.meta.description}`, /科研模式|科研团队模式|科研轻量|Research Lite|轻量模式/i)
 })
 
 test('the lite manual is a compact single-researcher brief with a short worker brief', () => {

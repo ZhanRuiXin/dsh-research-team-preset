@@ -84,6 +84,23 @@ window.__ModuleLoader__.load({
 
     const localeListeners = new Set()
     let activeLocale = 'zh'
+    /* Stored profile names are data, not UI copy. The plugin generates these
+       two forms in English and localizes them only when rendering; older
+       releases stored the zh forms, so both spellings are accepted here. */
+    const DEFAULT_PROFILE_NAME = 'Default profile'
+    const LEGACY_DEFAULT_PROFILE_NAME = '默认配置'
+
+    function canonicalProfileName(name) {
+      if (name === LEGACY_DEFAULT_PROFILE_NAME) return DEFAULT_PROFILE_NAME
+      const legacy = /^配置 (\d+)$/.exec(name)
+      return legacy === null ? name : `Profile ${legacy[1]}`
+    }
+
+    function localizeProfileName(name) {
+      if (name === DEFAULT_PROFILE_NAME || name === LEGACY_DEFAULT_PROFILE_NAME) return t('默认配置')
+      const generated = /^(?:Profile|配置) (\d+)$/.exec(name)
+      return generated === null ? name : tf('配置 {index}', { index: generated[1] })
+    }
 
     function normalizeLocale(value) {
       const code = typeof value === 'string' ? value.trim().toLowerCase() : ''
@@ -237,12 +254,12 @@ window.__ModuleLoader__.load({
     }
 
     function nextProfileName(profiles) {
-      const names = new Set(profiles.map((profile) => profile.name))
+      const names = new Set(profiles.map((profile) => canonicalProfileName(profile.name)))
       let index = profiles.length + 1
-      let name = tf('配置 {index}', { index })
+      let name = `Profile ${index}`
       while (names.has(name)) {
         index += 1
-        name = tf('配置 {index}', { index })
+        name = `Profile ${index}`
       }
       return name
     }
@@ -253,10 +270,11 @@ window.__ModuleLoader__.load({
       const profiles = rawProfiles.map((item, index) => {
         const profile = item !== null && typeof item === 'object' ? item : {}
         const id = typeof profile.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(profile.id) ? profile.id : `profile-${index + 1}`
-        const name = typeof profile.name === 'string' && profile.name.trim() !== '' ? profile.name.trim() : tf('配置 {index}', { index: index + 1 })
+        const rawName = typeof profile.name === 'string' && profile.name.trim() !== '' ? profile.name.trim() : `Profile ${index + 1}`
+        const name = canonicalProfileName(rawName)
         return { id, name, roles: normalizeRoles(profile.roles) }
       })
-      if (profiles.length === 0) profiles.push(blankProfile('default', t('默认配置')))
+      if (profiles.length === 0) profiles.push(blankProfile('default', DEFAULT_PROFILE_NAME))
       if (rawProfiles.length === 0 && source.roles !== undefined) {
         profiles[0].roles = normalizeRoles(source.roles)
       }
@@ -527,7 +545,7 @@ window.__ModuleLoader__.load({
             value: active.id,
             style: { ...controlStyle, width: '220px' },
             onChange: (event) => selectProfile(event.target.value)
-          }, profiles.map((profile) => h('option', { key: profile.id, value: profile.id }, profile.name))),
+          }, profiles.map((profile) => h('option', { key: profile.id, value: profile.id }, localizeProfileName(profile.name)))),
           h('button', { key: 'add', type: 'button', onClick: addProfile, style: secondaryButtonStyle }, t('新建配置')),
           h('button', {
             key: 'remove',
@@ -553,13 +571,13 @@ window.__ModuleLoader__.load({
           h('input', {
             key: 'name',
             type: 'text',
-            value: active.name,
+            value: localizeProfileName(active.name),
             maxLength: MAX_NAME,
             spellCheck: false,
             style: { ...controlStyle, width: '260px' },
             onChange: (event) => renameProfile(event.target.value)
           }),
-          h('span', { key: 'count', style: { fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)' } }, tf('共 {count} 套配置；保存后使用「{name}」', { count: profiles.length, name: active.name.trim() === '' ? t('未命名') : active.name.trim() }))
+          h('span', { key: 'count', style: { fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)' } }, tf('共 {count} 套配置；保存后使用「{name}」', { count: profiles.length, name: active.name.trim() === '' ? t('未命名') : localizeProfileName(active.name.trim()) }))
         ])
       ])
 

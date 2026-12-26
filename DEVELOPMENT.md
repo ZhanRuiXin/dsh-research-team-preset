@@ -11,7 +11,7 @@ dsh-research-team-preset/
 ├── AGENTS.md                 # Branch and merge rules for coding agents
 ├── CHANGELOG.md
 ├── LICENSE
-├── cordis.patch.yml          # Preset declarations: research-lite (科研模式) and research-team (科研团队模式), tool rows, settings row
+├── cordis.patch.yml          # Preset declarations: research-lite (Research Mode) and research-team (Research Team Mode), tool rows, settings row
 ├── package.json
 ├── prompt/
 │   ├── core.md               # Shared persona every member loads
@@ -91,4 +91,4 @@ research_scope_check                     # envelope check on a card handoff
 
 ## Versioning
 
-Semantic versioning. The current release is **0.6.0**; see [CHANGELOG.md](CHANGELOG.md). Releases are tagged from `main` as `vX.Y.Z` and published to npm as `dsh-research-team-preset`.
+Semantic versioning. The current release is **0.6.1**; see [CHANGELOG.md](CHANGELOG.md). Releases are tagged from `main` as `vX.Y.Z` and published to npm as `dsh-research-team-preset`.

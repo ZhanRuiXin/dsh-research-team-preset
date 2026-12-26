@@ -21,6 +21,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { DEFAULT_PROFILE_NAME, canonicalProfileName, generatedProfileName } from './profile-names.js'
 import { ROLE_NAMES } from './settings-store.js'
 
 export const SETTINGS_FILE_NAME = 'research-team-settings.json'
@@ -56,24 +57,24 @@ function normalize(input) {
   if (Array.isArray(source.profiles) && source.profiles.length > 0) {
     rawProfiles = source.profiles
   } else if (source.roles !== undefined) {
-    rawProfiles = [{ id: 'default', name: '默认配置', roles: source.roles }]
+    rawProfiles = [{ id: 'default', name: DEFAULT_PROFILE_NAME, roles: source.roles }]
   } else if (Object.keys(source).length > 0) {
-    rawProfiles = [{ id: 'default', name: '默认配置', roles: source }]
+    rawProfiles = [{ id: 'default', name: DEFAULT_PROFILE_NAME, roles: source }]
   } else {
-    rawProfiles = [{ id: 'default', name: '默认配置', roles: {} }]
+    rawProfiles = [{ id: 'default', name: DEFAULT_PROFILE_NAME, roles: {} }]
   }
   const profiles = []
-  for (const item of rawProfiles) {
+  for (const [index, item] of rawProfiles.entries()) {
     const profile = object(item)
     if (profile === undefined) continue
     const roles = object(profile.roles) ?? object(profile) ?? {}
     profiles.push({
       id: text(profile.id) === '' ? `profile-${profiles.length + 1}` : text(profile.id),
-      name: text(profile.name),
+      name: canonicalProfileName(text(profile.name)) || generatedProfileName(index + 1),
       roles
     })
   }
-  if (profiles.length === 0) profiles.push({ id: 'default', name: '默认配置', roles: {} })
+  if (profiles.length === 0) profiles.push({ id: 'default', name: DEFAULT_PROFILE_NAME, roles: {} })
   const wanted = text(source.activeProfileId)
   const activeProfileId = profiles.some((profile) => profile.id === wanted) ? wanted : profiles[0].id
   return { version: 2, activeProfileId, profiles }

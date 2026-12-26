@@ -62,12 +62,13 @@ test('each locale carries a title and a description with the entry points', () =
   }
   const en = readJson('locale/en.json').meta
   const zh = readJson('locale/zh.json').meta
-  // An English reader sees the panel's own translated labels, so this file names
-  // "Research" and "Research team" rather than the Chinese strings behind them.
+  // DSH publishes a custom preset's name and description as unlocalized text,
+  // so both locales name the English preset labels the selector actually shows;
+  // the plugin's own tabs and buttons still follow the locale.
   for (const label of ['Research Team Mode', 'Research Mode', 'the Research tab', 'Plugins page']) {
     assert.ok(en.description.includes(label), `locale/en.json must name the exact UI label ${label}`)
   }
-  for (const label of ['科研团队模式', '科研模式', '科研', '插件']) {
+  for (const label of ['Research Team Mode', 'Research Mode', '科研', '插件']) {
     assert.ok(zh.description.includes(label), `locale/zh.json must name the exact UI label ${label}`)
   }
   for (const locale of [en, zh]) {

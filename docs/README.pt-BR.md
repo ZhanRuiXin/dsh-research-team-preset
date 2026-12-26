@@ -4,7 +4,7 @@
 
 **Um preset de agente do DSH que transforma uma sessão em uma pequena equipe de pesquisa coordenada.**
 
-**Versão 0.6.0** · **Atualizado 2026-12-26**
+**Versão 0.6.1** · **Atualizado 2026-12-26**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <strong>Português (Brasil)</strong> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -18,7 +18,7 @@ O modo é voltado a pesquisas que duram dias ou semanas, exigem evidências rast
 
 O preset tem um único núcleo compartilhado para toda a equipe. `prompt/core.md` contém a disciplina compartilhada e é montado por `plugin/prompt.js`; a mesma linha acrescenta o brief do papel de cada agente a partir de `prompt/roles/`, de modo que o Lead recebe o brief do Lead e um colega recebe o brief registrado por `spawn_teammate_with_model`. Os briefs continuam disponíveis como skills `research-role-<role>` por meio de `plugin/roles.js` para uma recarga manual. Todo membro executa o mesmo preset com o mesmo prefixo compartilhado cacheável, carregando apenas as regras de que precisa.
 
-**Modo de pesquisa (`research-lite`).** O mesmo pacote também declara uma predefinição para realizar pesquisa de ponta a ponta de forma independente. O agente principal mantém a aba Research, o worklog, as evidências, o design, os cartões de arquitetura, a admissão de experimentos e as ferramentas de literatura, cobre diretamente a revisão de literatura, a aquisição de dados, o design, a implementação, os experimentos, a verificação e a redação do artigo, e pode iniciar subagentes temporários para tarefas bem delimitadas. Selecione **Modo de pesquisa** ao criar uma sessão.
+**Research Mode (`research-lite`).** O mesmo pacote também declara uma predefinição para realizar pesquisa de ponta a ponta de forma independente. O agente principal mantém a aba Research, o worklog, as evidências, o design, os cartões de arquitetura, a admissão de experimentos e as ferramentas de literatura, cobre diretamente a revisão de literatura, a aquisição de dados, o design, a implementação, os experimentos, a verificação e a redação do artigo, e pode iniciar subagentes temporários para tarefas bem delimitadas. Selecione **Research Mode** ao criar uma sessão.
 
 ## Em resumo
 
@@ -63,7 +63,7 @@ O Research Team Mode é um **bundle DSH de nível de perfil**. O bundle não ins
 | Capacidade | Provedor | Observações |
 | --- | --- | --- |
 | DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | Desenvolvido com base em `0.4.0-alpha.1`; outras versões podem funcionar, mas não são garantidas |
-| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | Compartilha o DAG de tarefas e as esperas de mudança por toda uma árvore de subagentes; os colegas são sessões filhas de subagente continuáveis, e o preset registra o trabalho em seu próprio worklog. As sessões do modo equipe de pesquisa habilitam a colaboração de equipe, inclusive workspaces antigos, então o botão 智能体团队协作 não precisa ser definido à mão; o modo de pesquisa não a habilita nem precisa deste pacote. |
+| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | Compartilha o DAG de tarefas e as esperas de mudança por toda uma árvore de subagentes; os colegas são sessões filhas de subagente continuáveis, e o preset registra o trabalho em seu próprio worklog. As sessões do Research Team Mode habilitam a colaboração de equipe, inclusive workspaces antigos, então o botão `Colaboração entre agentes` não precisa ser definido à mão; o Research Mode não a habilita nem precisa deste pacote. |
 | Runtime PTC | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) e [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | Parte da base do DSH; habilita `run_code` |
 
 **Integrações opcionais.** Esses plugins são de outros autores. O preset funciona sem eles e não instala nenhum; adicione um apenas para ligar a equipe a ele:
@@ -81,20 +81,20 @@ Este preset é distribuído como bundle DSH e publicado no npm como `dsh-researc
 
 1. **Ative os bundles necessários** no perfil de destino: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). As integrações opcionais acima podem ser adicionadas agora ou depois.
 2. Abra **Configurações → Plugins** e clique em **Adicionar**.
-3. Cole a origem de instalação: `dsh-research-team-preset@0.6.0` para o pacote npm, `github:ZhanRuiXin/dsh-research-team-preset#v0.6.0` para fixar o código-fonte, ou `link:/absolute/path/to/dsh-research-team-preset` para um checkout local.
+3. Cole a origem de instalação: `dsh-research-team-preset@0.6.1` para o pacote npm, `github:ZhanRuiXin/dsh-research-team-preset#v0.6.1` para fixar o código-fonte, ou `link:/absolute/path/to/dsh-research-team-preset` para um checkout local.
 4. **Reinicie o DSH.** As linhas do preset e a metade cliente do bundle carregam na inicialização.
 5. **Verifique se o bundle está habilitado** no mesmo perfil, depois **abra uma nova sessão** e escolha **Research Mode** ou **Research Team Mode** no seletor de modo.
 
 ### Instalar pela linha de comando
 
 ```text
-dsh plugin add dsh-research-team-preset@0.6.0
+dsh plugin add dsh-research-team-preset@0.6.1
 ```
 
 Para fixar o código-fonte em vez do registro:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.0
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.1
 ```
 
 > O modo é um bundle no nível do perfil: instalá-lo em um perfil não o habilita em outro. Repita a instalação e os pré-requisitos em cada perfil.
@@ -192,7 +192,7 @@ Uma execução ou job longo que sobrevive ao turno deixa seu identificador de jo
 
 *A barra lateral de pesquisa com um projeto de demonstração neutro: todas as nove funções, cartões de arquitetura agrupados por categoria, itens de trabalho, incluindo um concluído, três experimentos de exemplo e três entradas sintéticas de lista de leitura.*
 
-O preset acrescenta uma aba Research à barra lateral direita. Ela responde o que a equipe está fazendo agora, o que está travado e o que vem a seguir: o objetivo do plano, os itens de trabalho ativos do armazenamento JSON (os finalizados ficam atrás de um botão 已完成), as execuções com seu ciclo de vida e estado de aprovação (as finalizadas ficam atrás do mesmo botão 已完成, e só um diretório em `runs/` que traga um `manifest.json` conta como execução), os cartões de arquitetura em seus grupos definidos pelo projeto (cada grupo é um cartão com borda, com seu nome em uma célula fixa à esquerda e seus chips quebrando linha à direita) e a equipe ativa. Clique em um item de trabalho ou em um experimento para expandir a linha: um item abre seu título completo, próxima ação, motivo do bloqueio, evidências e checklist; uma execução abre sua pergunta, hipótese, regra de decisão, motivo e tempos. Clicar de novo recolhe. Um passo interno que nomeia em `parent` o item com portão que ele serve fica aninhado dentro desse item e aparece quando o item é expandido; um item com portão em andamento é expandido por padrão. Os passos aninhados se comportam como linhas de topo — clique para expandir ou recolher, várias linhas abertas ao mesmo tempo — e são ordenados pela provável ordem de execução: em andamento primeiro, depois todo, blocked, in review, e os finalizados por último, com o carimbo mais antigo primeiro dentro de cada faixa. O cabeçalho 工作项 também traz um seletor 阻塞项决策方式: 人工决策 guarda novos bloqueios para você, 智能决策 os envia ao advisor, que registra sua resposta com `research_decision` e o item segue para o próximo passo acordado em vez de blocked. Uma seção 文献 renderiza a lista de leitura do projeto que a equipe mantém com `research_literature`: categorias definidas pelo agente (trabalho relacionado, métodos, modelos, conjuntos de dados …), um cartão por chave de item do Zotero mostrando o título do artigo, e uma nota markdown expandida com `\cite{key}`, ações de inserir no compositor e de abrir no Zotero. As seções de arquitetura, itens de trabalho, experimentos, literatura e equipe recolhem a partir de seus títulos (uma seta para baixo quando abertas, uma seta para a direita quando fechadas), lembram esse estado nesta máquina e rolam dentro do próprio cartão, mais alto, onde a roda continua rolando o painel quando uma lista chega à primeira ou à última linha. Cada categoria de literatura recolhe por conta própria e começa recolhida, com o conjunto aberto lembrado nesta máquina, e as linhas de item de trabalho e de experimento trazem um botão @ que insere uma referência curta no campo de entrada do chat.
+O preset acrescenta uma aba Research à barra lateral direita. Ela responde o que a equipe está fazendo agora, o que está travado e o que vem a seguir: o objetivo do plano, os itens de trabalho ativos do armazenamento JSON (os finalizados ficam atrás de um botão `Completed: {count}`), as execuções com seu ciclo de vida e estado de aprovação (as finalizadas ficam atrás do mesmo botão `Completed: {count}`, e só um diretório em `runs/` que traga um `manifest.json` conta como execução), os cartões de arquitetura em seus grupos definidos pelo projeto (cada grupo é um cartão com borda, com seu nome em uma célula fixa à esquerda e seus chips quebrando linha à direita) e a equipe ativa. Clique em um item de trabalho ou em um experimento para expandir a linha: um item abre seu título completo, próxima ação, motivo do bloqueio, evidências e checklist; uma execução abre sua pergunta, hipótese, regra de decisão, motivo e tempos. Clicar de novo recolhe. Um passo interno que nomeia em `parent` o item com portão que ele serve fica aninhado dentro desse item e aparece quando o item é expandido; um item com portão em andamento é expandido por padrão. Os passos aninhados se comportam como linhas de topo — clique para expandir ou recolher, várias linhas abertas ao mesmo tempo — e são ordenados pela provável ordem de execução: em andamento primeiro, depois todo, blocked, in review, e os finalizados por último, com o carimbo mais antigo primeiro dentro de cada faixa. O cabeçalho `Work items` também traz um seletor `Blocker decisions`: `Human` guarda novos bloqueios para você, `Advisor` os envia ao advisor, que registra sua resposta com `research_decision` e o item segue para o próximo passo acordado em vez de blocked. Uma seção `Literature` renderiza a lista de leitura do projeto que a equipe mantém com `research_literature`: categorias definidas pelo agente (trabalho relacionado, métodos, modelos, conjuntos de dados …), um cartão por chave de item do Zotero mostrando o título do artigo, e uma nota markdown expandida com `\cite{key}`, ações de inserir no compositor e de abrir no Zotero. As seções de arquitetura, itens de trabalho, experimentos, literatura e equipe recolhem a partir de seus títulos (uma seta para baixo quando abertas, uma seta para a direita quando fechadas), lembram esse estado nesta máquina e rolam dentro do próprio cartão, mais alto, onde a roda continua rolando o painel quando uma lista chega à primeira ou à última linha. Cada categoria de literatura recolhe por conta própria e começa recolhida, com o conjunto aberto lembrado nesta máquina, e as linhas de item de trabalho e de experimento trazem um botão @ que insere uma referência curta no campo de entrada do chat.
 
 Os cartões de arquitetura são diagramas de nós e arestas armazenados como JSON em `.research/architecture/`, um arquivo por cartão. O agente os lê e atualiza com a ferramenta `research_architecture`, para que o diagrama acompanhe o design em vez de se desatualizar em um slide. O diagrama é disposto para o agente: salvar mede cada rótulo e posiciona as caixas com dagre, preferindo um fluxo da esquerda para a direita e recorrendo de cima para baixo só quando isso é claramente mais legível na barra lateral, então nada é posicionado à mão. Cartões salvos antes dessa disposição existir recebem a mesma disposição quando o painel os lê. Como o agente não vê a imagem renderizada, `op=check` audita o resultado numericamente — caixas sobrepostas ou muito próximas, caixas fora da tela, arestas que se cruzam e arestas que passam por dentro de uma caixa — e `op=arrange` recompõe um cartão que a edição não consegue salvar. Um cartão é renderizado como uma tela React Flow interativa dentro do painel: cada nó mostra um selo colorido de tipo acima do título e depois até três linhas de descrição; as arestas trazem seus rótulos; passar o mouse sobre um nó mostra seu tipo e id como dois selos em caixa acima do resumo; arrastar ou deslocar a tela dispensa o cartão de foco até o arrasto terminar; arrastar uma caixa sobre os nós os seleciona, e a seleção pode ser citada na conversa; o que vale guardar é armazenado no cartão como uma nota que o agente lê antes de responder. Um item de trabalho pode nomear cartões de arquitetura em sua lista de associação `architectures`; o item expandido os mostra como botões, e clicar em um deles expande a seção de arquitetura e abre aquele cartão. Descrições de cartão e de nó são resumos limitados a 120 caracteres; o cartão de foco mostra o resumo completo e detalhes mais longos pertencem às notas. A aba se registra por `dsh-better-sidebar` quando esse plugin está instalado e, caso contrário, recorre à barra lateral direita nativa.
 
@@ -201,13 +201,13 @@ O painel é distribuído como um módulo próprio em `panel/`, separado do formu
 A seção da equipe lista cada membro ativo da equipe em execução, com o Lead primeiro: nome, função, modelo e se o membro está em execução, ocioso, iniciando ou com falha, além do item de trabalho que ele possui. Ela lê a equipe ativa da árvore de subagentes do Lead, então é uma visão do estado em execução, não um log; quando uma sessão mais antiga criou seus colegas antes de os subagentes terem nomes, o painel recupera os nomes dos registros `team/member` da sessão em vez de mostrar ids de sessão. Ela lista os colegas do próprio preset: nomes de funções padrão, filhos registrados quando `spawn_teammate_with_model` os iniciou e membros de elencos antigos. Membros arquivados ficam ocultos nesta seção; `research_team_member op=list` ainda os reporta com seu motivo e o gatilho registrado. Subagentes que outros plugins criam sob o mesmo Lead não são mostrados.
 
 O designer é dono dos cartões que descrevem o método e o builder dos cartões que descrevem a implementação, nos grupos que o projeto definir; o advisor os lê antes de revisar uma decisão de design ou implementação, e o reviewer os confere no portão de resultados. Arraste com o botão do meio do mouse para deslocar a tela, amplie pela barra de ferramentas e arraste uma caixa sobre os nós para selecioná-los e fazer uma anotação.
-A seção de experimentos lista primeiro todas as execuções inacabadas — em andamento, aprovadas mas não iniciadas numa fila de lançamento visível, aguardando aprovação e planejadas —, depois o histórico completo de execuções concluídas (atrás do botão 已完成, com o total exibido), e mostra há quanto tempo cada uma está rodando ou quanto tempo levou. Cada execução segue um ciclo de vida explícito (planejada, aguardando aprovação, aprovada, em andamento, concluída, interrompida, com falha ou rejeitada), e o agente a conduz com a ferramenta `research_experiment`: register grava a regra de decisão, as seeds e o orçamento; start se recusa até o usuário aprovar ou até o modo do projeto ser automático; finish registra concluída, interrompida ou com falha, com um motivo. O cabeçalho da seção traz um interruptor de aprovação (exige aprovação / automática), uma execução aguardando aprovação mostra botões de aprovar e rejeitar que escrevem no seu manifest, e a lista rola dentro da própria caixa quando cresce.
+A seção de experimentos lista primeiro todas as execuções inacabadas — em andamento, aprovadas mas não iniciadas numa fila de lançamento visível, aguardando aprovação e planejadas —, depois o histórico completo de execuções concluídas (atrás do botão `Completed: {count}`, com o total exibido), e mostra há quanto tempo cada uma está rodando ou quanto tempo levou. Cada execução segue um ciclo de vida explícito (planejada, aguardando aprovação, aprovada, em andamento, concluída, interrompida, com falha ou rejeitada), e o agente a conduz com a ferramenta `research_experiment`: register grava a regra de decisão, as seeds e o orçamento; start se recusa até o usuário aprovar ou até o modo do projeto ser automático; finish registra concluída, interrompida ou com falha, com um motivo. O cabeçalho da seção traz um interruptor de aprovação (exige aprovação / automática), uma execução aguardando aprovação mostra botões de aprovar e rejeitar que escrevem no seu manifest, e a lista rola dentro da própria caixa quando cresce.
 
 ## Worklog e coordenação
 
 O worklog é o registro. Seu estado é JSON em `.research/worklog/`: `plan.json` e um `items/<id>.json` por item de trabalho. As ferramentas o escrevem — `research_worklog` (init, list, get, note, progress, update, claim, gate, plan), `research_decision`, `research_evidence`, `research_design` e `research_state` para uma leitura de todo o estado da equipe. `.research/worklog/PROGRESS.md` é o log de progresso em inglês, somente de acréscimo, escrito por `op=note`; o JSON é canônico e não há espelho PLAN/INDEX/cartão para editar.
 
-Um item de trabalho carrega um responsável, um status (`todo`, `in_progress`, `in_review`, `blocked`, `done`, `canceled`), uma próxima ação, evidências e itens de checklist opcionais e um tipo: passos internos e entregáveis com portão. Todo passo interno precisa nomear um item com portão existente como seu `parent`; um item com portão é de nível superior e não pode ter parent, então a hierarquia tem no máximo um nível. Um item interno existente sem um parent com portão válido é recusado até ser reparado com um ou convertido em item com portão. Assumir é `op=claim`, e ele recusa assumir um item que outro responsável detém. Acrescentar um passo aberto a um item em `in_review` devolve esse item a `in_progress`, e um item `done` ou `canceled` recusa novos passos abertos, então uma revisão sempre cobre seus passos. As mudanças de status seguem uma única tabela: `todo -> in_progress -> in_review -> done`, com `blocked` e `canceled` como estados laterais; `blocked` exige um motivo, um portão exige ao menos uma entrada de evidência ou um item de checklist anotado, e cada mudança fica no histórico do item. No portão, o responsável registra o checklist com evidências, o resumo de execução e o intervalo `base..head`, e o item passa para `in_review`; um item de trabalho pode carregar entregáveis: o painel mostra um botão por arquivo, e um clique o abre na barra lateral direita. Registre-os com `research_worklog` op=update e `deliverables: [{ label, path }]`, com `path` relativo à raiz do projeto (ou use `url` para um link http(s)). Texto, código-fonte, Markdown, HTML, CSV, imagens, PDF e arquivos do Office abrem em uma aba de visualização na barra lateral; um arquivo compactado, um arquivo de mídia ou um artefato de execução binário, que essa visualização não consegue renderizar, vai para o aplicativo padrão do sistema. O reviewer registra PASS/FAIL; `done` continua sendo a ação de aceite do usuário: a barra lateral mostra 确认完成 / 退回 em todo item `in_review`, e o modelo nunca a escreve.
+Um item de trabalho carrega um responsável, um status (`todo`, `in_progress`, `in_review`, `blocked`, `done`, `canceled`), uma próxima ação, evidências e itens de checklist opcionais e um tipo: passos internos e entregáveis com portão. Todo passo interno precisa nomear um item com portão existente como seu `parent`; um item com portão é de nível superior e não pode ter parent, então a hierarquia tem no máximo um nível. Um item interno existente sem um parent com portão válido é recusado até ser reparado com um ou convertido em item com portão. Assumir é `op=claim`, e ele recusa assumir um item que outro responsável detém. Acrescentar um passo aberto a um item em `in_review` devolve esse item a `in_progress`, e um item `done` ou `canceled` recusa novos passos abertos, então uma revisão sempre cobre seus passos. As mudanças de status seguem uma única tabela: `todo -> in_progress -> in_review -> done`, com `blocked` e `canceled` como estados laterais; `blocked` exige um motivo, um portão exige ao menos uma entrada de evidência ou um item de checklist anotado, e cada mudança fica no histórico do item. No portão, o responsável registra o checklist com evidências, o resumo de execução e o intervalo `base..head`, e o item passa para `in_review`; um item de trabalho pode carregar entregáveis: o painel mostra um botão por arquivo, e um clique o abre na barra lateral direita. Registre-os com `research_worklog` op=update e `deliverables: [{ label, path }]`, com `path` relativo à raiz do projeto (ou use `url` para um link http(s)). Texto, código-fonte, Markdown, HTML, CSV, imagens, PDF e arquivos do Office abrem em uma aba de visualização na barra lateral; um arquivo compactado, um arquivo de mídia ou um artefato de execução binário, que essa visualização não consegue renderizar, vai para o aplicativo padrão do sistema. O reviewer registra PASS/FAIL; `done` continua sendo a ação de aceite do usuário: a barra lateral mostra `Confirm` / `Send back` em todo item `in_review`, e o modelo nunca a escreve.
 
 ```text
 research_worklog op=init                 # plan.json, no views
@@ -249,10 +249,10 @@ Plugins → dsh-research-team-preset → research-team-settings → Configure
 
 A barra de perfis no topo da página:
 
-- **Alternar** o perfil (menu suspenso `团队配置`) que o próximo membro padrão da equipe usará.
-- **新建配置** acrescenta um perfil com oito linhas de função vazias.
-- **配置名称** renomeia o perfil selecionado. Os nomes são obrigatórios, exclusivos e têm no máximo 60 caracteres.
-- **删除配置** exclui o perfil selecionado após um segundo clique de confirmação. O último perfil restante não pode ser excluído.
+- **Alternar** o perfil (menu suspenso `Team profiles`) que o próximo membro padrão da equipe usará.
+- **New profile** acrescenta um perfil com oito linhas de função vazias.
+- **Profile name** renomeia o perfil selecionado. Os nomes são obrigatórios, exclusivos e têm no máximo 60 caracteres.
+- **Delete profile** exclui o perfil selecionado após um segundo clique de confirmação. O último perfil restante não pode ser excluído.
 
 Cada perfil tem uma linha por membro padrão:
 
@@ -293,7 +293,7 @@ $DSH_HOME/research-team-settings.json
   "profiles": [
     {
       "id": "default",
-      "name": "默认配置",
+      "name": "Default profile",
       "roles": {
         "advisor": { "provider": "example-provider", "model": "example-model", "reasoningEffort": "high" },
         "designer": { "provider": "", "model": "", "reasoningEffort": "" },
@@ -302,7 +302,7 @@ $DSH_HOME/research-team-settings.json
     },
     {
       "id": "p-example",
-      "name": "快速实验",
+      "name": "Experimento rápido",
       "roles": {
         "advisor": { "provider": "", "model": "", "reasoningEffort": "" }
       }
@@ -312,7 +312,7 @@ $DSH_HOME/research-team-settings.json
 ```
 
 - `activeProfileId` indica o perfil usado pelo próximo membro da equipe. O servidor recorre ao primeiro perfil quando ele está ausente ou é desconhecido.
-- Um arquivo legado (`{ "roles": { ... } }` ou um mapa de funções sem wrapper) é migrado em memória para um único perfil chamado `默认配置`; o arquivo é reescrito no formato de perfis no próximo salvamento. Um `POST { "roles": ... }` legado atualiza apenas o perfil ativo, então scripts antigos não podem remover os outros perfis.
+- Um arquivo legado (`{ "roles": { ... } }` ou um mapa de funções sem wrapper) é migrado em memória para um único perfil chamado `Default profile`; o arquivo é reescrito no formato de perfis no próximo salvamento. Um `POST { "roles": ... }` legado atualiza apenas o perfil ativo, então scripts antigos não podem remover os outros perfis.
 - O arquivo JSON é a fonte da verdade. O plugin host o carrega na inicialização; `getSettings()` e `modelForRole()` se atualizam a partir dele, de modo que a página e o próximo membro da equipe veem os valores mais recentes.
 - Um arquivo ausente ou temporariamente ilegível mantém o último snapshot em memória válido em vez de apagá-lo.
 - O arquivo de configurações **não** está neste repositório. Faça backup separadamente. Ele é por `DSH_HOME`, e não por perfil.
@@ -324,7 +324,7 @@ $DSH_HOME/research-team-settings.json
 
 | Configuração | Local | Observações |
 | --- | --- | --- |
-| Id do preset | `cordis.patch.yml` | `research-lite` ou `research-team`; escolha um ao criar uma sessão. Os colegas de equipe herdam `research-team`; o modo de pesquisa usa subagentes temporários |
+| Id do preset | `cordis.patch.yml` | `research-lite` ou `research-team`; escolha um ao criar uma sessão. Os colegas de equipe herdam `research-team`; o Research Mode usa subagentes temporários |
 | Prompt | `prompt/` | Núcleo compartilhado em inglês montado como persona do preset por `plugin/prompt.js`, mais a seção de papel de cada agente injetada a partir de `prompt/roles/`; `plugin/roles.js` também serve os briefs como skills integrados para uma recarga manual |
 | `research-modeled-teammates.enabled` | `cordis.patch.yml` | Defina como `false` para remover `spawn_teammate_with_model`, `research_team_member` e o wrapper de serviço deles |
 | `freshProvider` / `forkProvider` | `cordis.patch.yml` | Provedores de subagente usados pela ferramenta de spawn modelada; padrões `spawn` / `fork` |
@@ -347,7 +347,7 @@ $DSH_HOME/research-team-settings.json
 A versão 0.1.0 corrige a causa conhecida: o loader antigo passava o objeto `{ roles: ... }` inteiro para o normalizador de funções e produzia configurações totalmente vazias. Atualize para 0.1.0 ou mais recente, reinicie o DSH e verifique se:
 
 - `$DSH_HOME/research-team-settings.json` existe e contém os perfis salvos;
-- arquivos antigos `{ "roles": ... }` são mostrados como um único perfil `默认配置` e são reescritos no formato de perfis no próximo salvamento;
+- arquivos antigos `{ "roles": ... }` são mostrados como um único perfil `Default profile` e são reescritos no formato de perfis no próximo salvamento;
 - a linha `research-team-settings` tem exatamente o nome `dsh-research-team-preset`;
 - o host atual está executando este checkout, e não uma cópia instalada desatualizada.
 

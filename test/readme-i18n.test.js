@@ -108,3 +108,115 @@ for (const { lang, file } of DOCS) {
     assert.deepEqual(off, [], `${path.basename(file)} is out of step: ${off.join(', ')}`)
   })
 }
+
+/* The language switcher always lists each language in its own script, so those
+   three names are the only CJK allowed in the non-Chinese READMEs. */
+function withoutLanguageSwitcher(text) {
+  return text
+    .split('\n')
+    .filter((line) => !(line.includes('README.zh-CN.md') && line.includes('README.ja.md')))
+    .join('\n')
+}
+
+const CHINESE_UI_LABELS = [
+  '智能体团队协作', '已完成', '工作项', '阻塞项决策方式', '人工决策', '智能决策',
+  '确认完成', '退回', '团队配置', '新建配置', '配置名称', '删除配置', '默认配置', '快速实验'
+]
+
+for (const { lang, file } of ALL) {
+  if (lang === 'zh-CN' || lang === 'zh-TW') continue
+  test(`${lang}: does not leave Chinese UI labels or sample data in the prose`, () => {
+    const body = withoutLanguageSwitcher(fs.readFileSync(file, 'utf8'))
+    if (lang === 'ja') {
+      /* Japanese shares the characters 文献 and 作業項目, so check the specific
+         Simplified Chinese labels rather than forbidding every CJK character. */
+      const left = CHINESE_UI_LABELS.filter((label) => body.includes(label))
+      assert.deepEqual(left, [], `${path.basename(file)} still carries Chinese labels: ${left.join(', ')}`)
+      return
+    }
+    const cjk = body.split('\n').filter((line) => /[\u3400-\u9fff]/.test(line))
+    assert.deepEqual(cjk, [], `${path.basename(file)} still carries CJK text: ${cjk.slice(0, 3).join(' | ').slice(0, 400)}`)
+  })
+}
+
+for (const { lang, file } of [{ lang: 'zh-CN', file: DOCS.find((item) => item.lang === 'zh-CN').file }, { lang: 'zh-TW', file: DOCS.find((item) => item.lang === 'zh-TW').file }]) {
+  test(`${lang}: keeps the Simplified Chinese labels the plugin actually shows`, () => {
+    const text = fs.readFileSync(file, 'utf8')
+    for (const label of ['智能体团队协作', '已完成', '团队配置', '新建配置', '配置名称', '删除配置']) {
+      assert.ok(text.includes(label), `${path.basename(file)} should keep the real UI label ${label}`)
+    }
+  })
+}
+
+/* DSH publishes a custom preset's name and description as plain text, so the
+   preset's selector labels are English in every locale. The READMEs must name
+   those labels, not translations that do not exist in the UI. */
+const TRANSLATED_PRESET_NAMES = [
+  '科研模式', '科研团队模式', '科研團隊模式', 'Forschungsmodus', 'Forschungs-Teammodus',
+  'Mode recherche', 'mode recherche', 'mode équipe de recherche', 'Modo de investigación',
+  'modo de investigación', 'modo de equipo de investigación', 'Modo de pesquisa', 'modo de pesquisa',
+  'modo equipe de pesquisa', 'Режим исследован', 'режим исследован', 'режиме исследовательской команды',
+  '리서치 팀 모드', '리서치 모드', 'リサーチモード', 'リサーチチームモード',
+  'وضع فريق البحث', 'وضع البحث', 'रिसर्च टीम मोड', 'रिसर्च मोड'
+]
+
+for (const { lang, file } of ALL) {
+  test(`${lang}: names the presets as the selector shows them`, () => {
+    const text = fs.readFileSync(file, 'utf8')
+    assert.ok(text.includes('Research Mode'), `${path.basename(file)} must name Research Mode`)
+    assert.ok(text.includes('Research Team Mode'), `${path.basename(file)} must name Research Team Mode`)
+    const old = TRANSLATED_PRESET_NAMES.filter((name) => text.includes(name))
+    assert.deepEqual(old, [], `${path.basename(file)} still uses translated preset labels: ${old.join(', ')}`)
+  })
+}
+
+const SAMPLE_PROFILE_NAMES = {
+  en: 'Quick experiment',
+  ar: 'تجربة سريعة',
+  de: 'Schnelles Experiment',
+  es: 'Experimento rápido',
+  fr: 'Expérience rapide',
+  hi: 'त्वरित प्रयोग',
+  ja: 'クイック実験',
+  ko: '빠른 실험',
+  'pt-BR': 'Experimento rápido',
+  ru: 'Быстрый эксперимент',
+  'zh-CN': '快速实验',
+  'zh-TW': '快速實驗'
+}
+
+for (const { lang, file } of ALL) {
+  test(`${lang}: example settings use the canonical default name and a localized sample profile`, () => {
+    const text = fs.readFileSync(file, 'utf8')
+    assert.ok(text.includes('"name": "Default profile"'), `${path.basename(file)} should use the stored canonical default name`)
+    assert.ok(!text.includes('"name": "默认配置"'), `${path.basename(file)} still stores the legacy default name`)
+    assert.ok(text.includes(`"name": "${SAMPLE_PROFILE_NAMES[lang]}"`), `${path.basename(file)} should localize the sample profile name`)
+    assert.ok(!text.includes('"name": "快速实验"') || lang === 'zh-CN', `${path.basename(file)} still carries the Chinese sample name`)
+  })
+}
+
+const ENGLISH_IMAGE_ALTS = {
+  'lead-flow-en.png': 'How the Lead routes work through the team',
+  'panel-en.png': 'Research panel with illustrative project data'
+}
+
+for (const { lang, file } of DOCS) {
+  test(`${lang}: translates both figure alt texts`, () => {
+    const text = fs.readFileSync(file, 'utf8')
+    const found = []
+    for (const match of text.matchAll(/!\[([^\]]*)\]\((?:docs\/)?images\/([^)]+)\)/g)) {
+      found.push({ alt: match[1], src: match[2] })
+    }
+    for (const match of text.matchAll(/<img\s+src="(?:docs\/)?images\/([^"]+)"\s+alt="([^"]+)"/g)) {
+      found.push({ alt: match[2], src: match[1] })
+    }
+    assert.equal(found.length, 2, `${path.basename(file)} should show the flow diagram and the panel screenshot`)
+    for (const { alt, src } of found) {
+      assert.ok(alt.trim() !== '', `${path.basename(file)} has an empty alt for ${src}`)
+      const english = ENGLISH_IMAGE_ALTS[src]
+      if (english !== undefined) {
+        assert.notEqual(alt, english, `${path.basename(file)} left the English alt for ${src}`)
+      }
+    }
+  })
+}

@@ -14,12 +14,12 @@
  *     "version": 2,
  *     "activeProfileId": "default",
  *     "profiles": [
- *       { "id": "default", "name": "默认配置", "roles": { "advisor": { ... } } }
+ *       { "id": "default", "name": "Default profile", "roles": { "advisor": { ... } } }
  *     ]
  *   }
  *
  * A legacy file (`{ roles: { ... } }` or a bare role map) is migrated in
- * memory to a single profile named 默认配置; the file itself is only written
+ * memory to a single profile named Default profile; the file itself is only written
  * on the next save.
  *
  * The page is registered at
@@ -29,6 +29,11 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import {
+  DEFAULT_PROFILE_NAME,
+  canonicalProfileName,
+  generatedProfileName
+} from '../plugin/profile-names.js'
 import { ROLE_NAMES, getSettings, setSettings, setSettingsLoader } from '../plugin/settings-store.js'
 
 export const name = 'research-team-settings'
@@ -41,7 +46,6 @@ const MAX_PROFILES = 50
 const MAX_NAME = 60
 const PROFILE_ID = /^[A-Za-z0-9_-]{1,64}$/
 const LEGACY_PROFILE_ID = 'default'
-const LEGACY_PROFILE_NAME = '默认配置'
 
 function settingsPath() {
   const home = typeof process.env.DSH_HOME === 'string' && process.env.DSH_HOME !== ''
@@ -107,7 +111,7 @@ function parseProfiles(value) {
   return value.map((item, index) => {
     const source = object(item)
     if (source === undefined) throw invalid('settings.profile.not-object', `第 ${index + 1} 套团队配置格式不正确`, { index: index + 1 })
-    const name = text(source.name)
+    const name = canonicalProfileName(text(source.name))
     if (name === '') throw invalid('settings.profile.no-name', `第 ${index + 1} 套团队配置缺少名称`, { index: index + 1 })
     if (name.length > MAX_NAME) throw invalid('settings.profile.name-too-long', `团队配置名称「${name.slice(0, 16)}…」超过 ${MAX_NAME} 个字符`, { name: `${name.slice(0, 16)}…`, max: MAX_NAME })
     if (names.has(name)) throw invalid('settings.profile.name-duplicate', `团队配置名称「${name}」重复，请改成唯一名称`, { name })
@@ -132,7 +136,8 @@ function normalizeProfile(source, index, usedIds, usedNames) {
   if (!PROFILE_ID.test(id) || usedIds.has(id)) id = freshId(usedIds)
   usedIds.add(id)
   let name = text(raw.name).slice(0, MAX_NAME)
-  if (name === '') name = `配置 ${index + 1}`
+  if (name === '') name = generatedProfileName(index + 1)
+  name = canonicalProfileName(name)
   if (usedNames.has(name)) {
     let suffix = 2
     while (usedNames.has(`${name} (${suffix})`)) suffix += 1
@@ -153,13 +158,13 @@ export function normalizeSettings(input) {
   if (Array.isArray(source.profiles)) {
     rawProfiles = source.profiles
   } else if (source.roles !== undefined) {
-    rawProfiles = [{ id: LEGACY_PROFILE_ID, name: LEGACY_PROFILE_NAME, roles: source.roles }]
+    rawProfiles = [{ id: LEGACY_PROFILE_ID, name: DEFAULT_PROFILE_NAME, roles: source.roles }]
   } else if (Object.keys(source).length > 0) {
-    rawProfiles = [{ id: LEGACY_PROFILE_ID, name: LEGACY_PROFILE_NAME, roles: source }]
+    rawProfiles = [{ id: LEGACY_PROFILE_ID, name: DEFAULT_PROFILE_NAME, roles: source }]
   } else {
-    rawProfiles = [{ id: LEGACY_PROFILE_ID, name: LEGACY_PROFILE_NAME, roles: {} }]
+    rawProfiles = [{ id: LEGACY_PROFILE_ID, name: DEFAULT_PROFILE_NAME, roles: {} }]
   }
-  if (rawProfiles.length === 0) rawProfiles = [{ id: LEGACY_PROFILE_ID, name: LEGACY_PROFILE_NAME, roles: {} }]
+  if (rawProfiles.length === 0) rawProfiles = [{ id: LEGACY_PROFILE_ID, name: DEFAULT_PROFILE_NAME, roles: {} }]
   const usedIds = new Set()
   const usedNames = new Set()
   const profiles = rawProfiles.slice(0, MAX_PROFILES).map((item, index) => normalizeProfile(item, index, usedIds, usedNames))

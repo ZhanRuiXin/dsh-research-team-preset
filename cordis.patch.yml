@@ -1,8 +1,8 @@
 # Research agent presets: PTC tool registry + a worklog-first research
 # workflow. Two `@deepseek-ai/dsh-agent-preset` declarations are inserted over
-# the web profile. `research-lite` (科研模式) is an independent research preset
+# the web profile. `research-lite` (Research Mode) is an independent research preset
 # with the full local tool set, the same project record and temporary
-# subagents. `research-team` (科研团队模式) adds Agent Teams and a staffed
+# subagents. `research-team` (Research Team Mode) adds Agent Teams and a staffed
 # roster. The profile supplies the subagent registry, and each preset mounts
 # the tool packages it uses.
 #
@@ -15,8 +15,8 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: research-lite
-        name: 科研模式
-        description: 面向端到端科研项目，覆盖文献调研、数据获取、方案与主张的评估、实现、实验、复核与论文产出，适合独立开展、证据可追溯、成果统一验收的研究工作。
+        name: Research Mode
+        description: End-to-end research projects covering literature review, data acquisition, evaluation of designs and claims, implementation, experiments, verification and paper output. Suited to independent work with traceable evidence and unified acceptance of results.
         order: 5
         plugins:
           # The independent-researcher manual (`prompt/lite.md`); temporary
@@ -159,8 +159,8 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: research-team
-        name: 科研团队模式
-        description: 面向端到端科研项目，覆盖文献调研、数据获取、方案与主张的顾问评估、实现、实验、复核与论文产出，适合多人分工、证据可追溯、成果统一验收的研究工作。
+        name: Research Team Mode
+        description: End-to-end research projects covering literature review, data acquisition, advisor evaluation of designs and claims, implementation, experiments, verification and paper output. Suited to work split across roles, with traceable evidence and unified acceptance of results.
         order: 6
         plugins:
           # Preset persona: the shared core (`prompt/core.md`). This row also

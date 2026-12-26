@@ -1,6 +1,10 @@
 # Changelog
 
-All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.6.0.
+All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.6.1.
+
+## 0.6.1 — 2026-12-26
+
+- README localization now matches what each UI actually renders, and generated profile names no longer leak Chinese into the English UI. The English README and the ten non-Chinese translations use the English panel labels, the DSH host toggle label for their locale, and translated sample profile names; the two Chinese READMEs keep the plugin's Simplified labels. Mode names use the published `Research Mode` and `Research Team Mode`, the two untranslated Japanese figure alts are localized, and example settings store `Default profile`. Newly generated profiles are stored as `Default profile` / `Profile N` (the Chinese UI still displays 默认配置 / 配置 N); legacy Chinese generated names are canonicalized on read and save, and route results use the canonical names. Both presets now carry English names and descriptions because DSH publishes custom preset metadata verbatim, so `locale/zh.json` and the tests name those real selector labels. The plugin UI remains zh/en.
 
 ## 0.6.0 — 2026-12-26
 

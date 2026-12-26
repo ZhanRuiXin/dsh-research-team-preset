@@ -1,11 +1,156 @@
-# Research-team agent preset: PTC tool registry + Agent Teams + a
-# worklog-first research workflow. One `@deepseek-ai/dsh-agent-preset`
-# declaration inserted over the web profile; the profile supplies the subagent
-# and agent-team services, while this preset mounts the tool packages that
-# carry spawn/send/wait/team, and the worklog under the project root is the
-# team's only record.
+# Research agent presets: PTC tool registry + a worklog-first research
+# workflow. Two `@deepseek-ai/dsh-agent-preset` declarations are inserted over
+# the web profile. `research-lite` (科研模式) is an independent research preset
+# with the full local tool set, the same project record and temporary
+# subagents. `research-team` (科研团队模式) adds Agent Teams and a staffed
+# roster. The profile supplies the subagent registry, and each preset mounts
+# the tool packages it uses.
 #
-# One preset: `research-team`. The Lead and every teammate it spawns run
+# Research Mode (preset id `research-lite`): independent end-to-end research
+# with the same ledger, panel and research tools. The main agent keeps every
+# file, command and subagent tool and may start temporary subagents for bounded
+# tasks.
+- insert:
+    - id: preset-research-lite
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: research-lite
+        name: 科研模式
+        description: 面向端到端科研项目，覆盖文献调研、数据获取、方案与主张的评估、实现、实验、复核与论文产出，适合独立开展、证据可追溯、成果统一验收的研究工作。
+        order: 5
+        plugins:
+          # The independent-researcher manual (`prompt/lite.md`); temporary
+          # subagents receive the short worker brief instead.
+          - id: research-lite-prompt
+            name: 'dsh-research-team-preset/prompt'
+            config:
+              mode: lite
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: command-goal
+            name: '@deepseek-ai/dsh-command-goal'
+          - id: tool-goal
+            name: '@deepseek-ai/dsh-tool-goal'
+          - id: planning
+            name: cordis:group
+            group: true
+            isolate:
+              planMode: true
+            config:
+              - id: plan-mode
+                name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |
+                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+
+                    Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
+
+                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. The plan itself belongs in exit_plan_mode, and implementation begins only after approval.
+
+                    Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
+
+                    Make the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.
+
+                    When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+          # Temporary subagents: generic spawn/fork and control tools only.
+          # There is no tool-agent-team row and no modeled teammates here.
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  modelSelection: true
+              - id: tool-subagent-fork
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: fork
+                  toolName: subagent_fork
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: tool-registry-ptc
+            name: '@deepseek-ai/dsh-tool-registry-ptc'
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-plugin-manager
+            name: '@deepseek-ai/dsh-plugin-manager/tools'
+            disabled: true
+          - id: tool-plugin-market
+            name: '@deepseek-ai/dsh-plugin-market/tools'
+            disabled: true
+          # Same research ledger and panel, with the main agent as sole owner
+          # (`owner: self`) and decision mode fixed to human.
+          - id: research-lite-project-tool
+            name: 'dsh-research-team-preset/tool'
+            config:
+              mode: lite
+          - id: research-lite-library
+            name: 'dsh-research-team-preset/library'
+          - id: research-lite-literature
+            name: 'dsh-research-team-preset/literature'
+          - id: research-lite-reminder
+            name: 'dsh-research-team-preset/reminder'
+            config:
+              mode: lite
+
+# Preset `research-team`: the Lead and every teammate it spawns run
 # the same preset and the shared prompt core (`prompt/core.md`); `plugin/prompt.js`
 # appends the brief for the agent's own role as a separate section, so the
 # shared prefix stays identical across the team and the cache is reused.
@@ -16,7 +161,7 @@
         id: research-team
         name: 科研团队模式
         description: 面向端到端科研项目，覆盖文献调研、数据获取、方案与主张的顾问评估、实现、实验、复核与论文产出，适合多人分工、证据可追溯、成果统一验收的研究工作。
-        order: 5
+        order: 6
         plugins:
           # Preset persona: the shared core (`prompt/core.md`). This row also
           # appends the role brief recorded for the current agent, so the Lead

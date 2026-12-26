@@ -109,6 +109,21 @@ test('the list sections scroll inside their own taller boxes', () => {
   assert.match(source, /className: 'rtp-lit'/, 'the literature list is not wrapped in the scroller')
 })
 
+test('work items and experiments share a fixed-height row only on a wide sidebar', () => {
+  assert.match(source, /container-name:rtp;container-type:inline-size/, 'the panel is not a query container')
+  assert.match(source, /\.rtp-duo\{[^}]*display:grid[^}]*grid-template-columns:minmax\(0,1fr\)/, 'the pair does not stack by default')
+  assert.match(source, /\.rtp-duo>\.rtp-section\{[^}]*margin:0/, 'the stacked pair kept the old double margin')
+  assert.match(source, /@container rtp \(min-width:720px\)\{[\s\S]*?\.rtp-duo\.is-pair\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, 'a wide pane does not split into two columns')
+  assert.match(source, /\.rtp-duo\.is-pair>\.rtp-section\{[^}]*max-height:520px/, 'the paired cards lost their fixed height cap')
+  assert.match(source, /\.rtp-duo\.is-pair \.rtp-secbody\{[^}]*flex:1 1 auto[^}]*min-height:0/, 'the paired card body cannot fill or shrink inside its cap')
+  assert.match(source, /\.rtp-duo\.is-pair \.rtp-secbody>\.rtp-items,\.rtp-duo\.is-pair \.rtp-secbody>\.rtp-exp\{[^}]*max-height:none/, 'the paired list kept its old shorter cap instead of filling the card')
+  assert.match(source, /className: 'rtp-secbody'/, 'the section body has no class for the paired layout')
+  assert.match(source, /const duoOpen = folded\.cards !== true && folded\.runs !== true/, 'a folded card can still enter the pair')
+  assert.match(source, /className: duoOpen \? 'rtp-duo is-pair' : 'rtp-duo'/, 'the pair class ignores the folded state')
+  assert.match(source, /\[cardsSection, runsSection\]/, 'work items and experiments are not inside the pair wrapper')
+  assert.match(source, /\[teamSection, archSection, cardsAndRuns, literatureSection\]/, 'the pair wrapper is not between architecture and literature')
+})
+
 test('expanded work items scroll their children without shrinking rows or limiting their count', () => {
   assert.match(source, /\.rtp-subitems\{[^}]*max-height:min\(320px,40vh\)[^}]*overflow-y:auto/)
   assert.match(source, /\.rtp-subrow\{[^}]*flex:0 0 auto/)
@@ -197,6 +212,22 @@ test('dragging the architecture canvas hides the node hover card', () => {
   assert.match(chunk, /onMoveEnd: allowHover/, 'the hover guard is not released after panning')
   assert.match(chunk, /suppressHoverRef/, 'hover can reappear while the canvas is moving')
   assert.match(source, /onNodeHoverEnd: closeTip/, 'the canvas has no close callback')
+})
+
+test('an expanded experiment spans the full card width below its status buttons', () => {
+  /* The status, withdraw and @ buttons used to reserve a right-hand column for
+   * the whole open row, so the blocker and the other details wrapped only on
+   * the left and left the space under those buttons empty. */
+  assert.match(source, /\.rtp-row\.open>\.rtp-rowextra\{[^}]*flex:0 0 100%[^}]*padding-left:15px/, 'the expanded experiment detail does not take the full card width')
+  assert.match(source, /\.rtp-row\.open>\.rtp-rowextra\{[^}]*width:100%[^}]*min-width:0/, 'the detail row can still be squeezed by its siblings')
+  assert.match(source, /className: 'rtp-itemextra rtp-rowextra'/, 'the experiment details are not marked as a full-width row')
+  const runStart = source.indexOf("key: entry.name,")
+  assert.notEqual(runStart, -1, 'the experiment row is missing')
+  const runEnd = source.indexOf('showFinishedRuns && finishedRuns.length < finishedRunsTotal', runStart)
+  assert.notEqual(runEnd, -1, 'cannot find where the experiment row ends')
+  const runRow = source.slice(runStart, runEnd)
+  assert.ok(runRow.indexOf('rtp-rowextra') > runRow.indexOf("className: 'rtp-rowend'"), 'the detail row is still nested inside the main column beside the buttons')
+  assert.doesNotMatch(runRow.slice(runRow.indexOf("className: 'rtp-rowmain'"), runRow.indexOf("className: 'rtp-rowend'")), /key: 'x'/, 'the experiment detail still sits inside the row main column')
 })
 
 test('work items and experiments carry an @ reference button', () => {

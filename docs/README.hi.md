@@ -4,7 +4,7 @@
 
 **एक DSH एजेंट प्रीसेट जो एक सत्र को एक छोटी, समन्वित शोध टीम में बदलता है।**
 
-**संस्करण 0.5.0** · **अद्यतन 2026-12-20**
+**संस्करण 0.6.0** · **अद्यतन 2026-12-26**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <strong>हिन्दी</strong></p>
 
@@ -17,6 +17,8 @@ Research Team Mode एक DSH एजेंट प्रीसेट है ज�
 यह मोड ऐसे शोध के लिए बना है जो कई दिनों या हफ़्तों तक चलता है, जिसमें साक्ष्य को ट्रेस किया जा सके और स्पष्ट भूमिका-सीमाओं का लाभ मिलता है। यह एक-बार के प्रश्नोत्तर वाला मोड नहीं है: Lead केवल वही भूमिकाएँ बनाता है जिनकी किसी काम को वास्तव में ज़रूरत होती है।
 
 प्रीसेट में पूरी टीम के लिए एक साझा कोर है। `prompt/core.md` साझा अनुशासन रखता है और इसे `plugin/prompt.js` माउंट करता है; वही पंक्ति `prompt/roles/` से हर एजेंट की अपनी भूमिका का ब्रीफ़ जोड़ती है, इसलिए Lead को Lead ब्रीफ़ मिलता है और साथी को वह ब्रीफ़ मिलता है जो `spawn_teammate_with_model` ने दर्ज किया था। ब्रीफ़ `plugin/roles.js` के ज़रिए `research-role-<role>` skills के रूप में मैन्युअल पुनः लोड के लिए उपलब्ध रहते हैं। हर सदस्य वही प्रीसेट उसी कैश-योग्य साझा उपसर्ग के साथ चलाता है और केवल वे नियम ले जाता है जिनकी उसे ज़रूरत है।
+
+**रिसर्च मोड (`research-lite`).** यही बंडल स्वतंत्र रूप से शुरू से अंत तक शोध करने के लिए भी एक प्रीसेट घोषित करता है। मुख्य agent Research टैब, worklog, साक्ष्य, डिज़ाइन, आर्किटेक्चर कार्ड, प्रयोग स्वीकृति और साहित्य उपकरण रखता है, साहित्य समीक्षा, डेटा प्राप्ति, डिज़ाइन, कार्यान्वयन, प्रयोग, सत्यापन और पेपर लेखन सीधे संभालता है, और सीमित कार्यों के लिए अस्थायी subagent शुरू कर सकता है। नया सत्र बनाते समय **रिसर्च मोड** चुनें।
 
 ## एक नज़र में
 
@@ -61,7 +63,7 @@ Research Team Mode एक **प्रोफ़ाइल-स्तरीय DSH �
 | क्षमता | प्रदाता | नोट्स |
 | --- | --- | --- |
 | DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | `0.4.0-alpha.1` के विरुद्ध विकसित; अन्य रिलीज़ काम कर सकते हैं, परंतु गारंटी नहीं है |
-| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | subagent वृक्ष में कार्य DAG और परिवर्तन-प्रतीक्षाएँ साझा करता है; साथी ऐसे subagent चाइल्ड हैं जिन्हें जारी रखा जा सकता है, और प्रीसेट अपना काम अपने वर्कलॉग में दर्ज करता है। प्रोफ़ाइल में खुलने वाला हर सत्र Team सहयोग के साथ खुलता है, पुराने कार्यक्षेत्र भी, इसलिए 智能体团队协作 टॉगल हाथ से सेट करना नहीं पड़ता। |
+| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | subagent वृक्ष में कार्य DAG और परिवर्तन-प्रतीक्षाएँ साझा करता है; साथी ऐसे subagent चाइल्ड हैं जिन्हें जारी रखा जा सकता है, और प्रीसेट अपना काम अपने वर्कलॉग में दर्ज करता है। रिसर्च टीम मोड के सत्र Team सहयोग के साथ खुलते हैं, पुराने कार्यक्षेत्र भी, इसलिए 智能体团队协作 टॉगल हाथ से सेट करना नहीं पड़ता। रिसर्च मोड इसे सक्षम नहीं करता और उसे यह बंडल नहीं चाहिए। |
 | PTC runtime | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) और [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | DSH बेस का हिस्सा; `run_code` सक्षम करता है |
 
 **वैकल्पिक एकीकरण।** ये अन्य लेखकों के प्लगइन हैं। प्रीसेट इनके बिना चलता है और इन्हें इंस्टॉल नहीं करता; केवल टीम को इनसे जोड़ने के लिए इनमें से एक जोड़ें:
@@ -79,20 +81,20 @@ Research Team Mode एक **प्रोफ़ाइल-स्तरीय DSH �
 
 1. **आवश्यक बंडल सक्षम करें** लक्ष्य प्रोफ़ाइल में: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness)। ऊपर दिए वैकल्पिक एकीकरण अब या बाद में जोड़े जा सकते हैं।
 2. **सेटिंग्स → प्लगइन** खोलें और **जोड़ें** पर क्लिक करें।
-3. इंस्टॉल स्रोत चिपकाएँ: npm पैकेज के लिए `dsh-research-team-preset@0.5.0`, स्रोत पिन करने के लिए `github:ZhanRuiXin/dsh-research-team-preset#v0.5.0`, या स्थानीय चेकआउट के लिए `link:/absolute/path/to/dsh-research-team-preset`।
+3. इंस्टॉल स्रोत चिपकाएँ: npm पैकेज के लिए `dsh-research-team-preset@0.6.0`, स्रोत पिन करने के लिए `github:ZhanRuiXin/dsh-research-team-preset#v0.6.0`, या स्थानीय चेकआउट के लिए `link:/absolute/path/to/dsh-research-team-preset`।
 4. **DSH को पुनः आरंभ करें।** प्रीसेट पंक्तियाँ और बंडल का क्लाइंट भाग स्टार्टअप पर लोड होते हैं।
-5. **उसी प्रोफ़ाइल में बंडल सक्षम होने की पुष्टि करें**, फिर **नया सत्र खोलें** और मोड चयनकर्ता में **Research Team Mode** चुनें।
+5. **उसी प्रोफ़ाइल में बंडल सक्षम होने की पुष्टि करें**, फिर **नया सत्र खोलें** और मोड चयनकर्ता में **Research Mode** या **Research Team Mode** चुनें।
 
 ### कमांड लाइन से इंस्टॉल करें
 
 ```text
-dsh plugin add dsh-research-team-preset@0.5.0
+dsh plugin add dsh-research-team-preset@0.6.0
 ```
 
 रजिस्ट्री के बजाय स्रोत पिन करने के लिए:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.5.0
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.0
 ```
 
 > यह मोड प्रोफ़ाइल-स्तरीय बंडल है: एक प्रोफ़ाइल में इंस्टॉल करने से वह दूसरे में सक्षम नहीं होता। प्रत्येक प्रोफ़ाइल के लिए इंस्टॉल और पूर्वापेक्षाएँ दोहराएँ।
@@ -322,7 +324,7 @@ $DSH_HOME/research-team-settings.json
 
 | सेटिंग | स्थान | नोट्स |
 | --- | --- | --- |
-| Preset id | `cordis.patch.yml` | `research-team`; जब किसी सत्र को यह प्रीसेट चलाना हो तो इसका उपयोग करें। साथी इसे इनहेरिट करते हैं, इसलिए यही एकमात्र प्रीसेट है जिसे आप चुनते हैं |
+| Preset id | `cordis.patch.yml` | `research-lite` या `research-team`; नया सत्र बनाते समय एक चुनें। टीम सदस्य `research-team` इनहेरिट करते हैं; रिसर्च मोड अस्थायी subagent का उपयोग करता है |
 | Prompt | `prompt/` | अंग्रेज़ी साझा कोर जिसे `plugin/prompt.js` प्रीसेट persona के रूप में माउंट करता है, साथ में `prompt/roles/` से इंजेक्ट किया गया प्रति-एजेंट भूमिका अनुभाग; `plugin/roles.js` ब्रीफ़ को मैन्युअल पुनः लोड के लिए अंतर्निहित skills के रूप में भी देता है |
 | `research-modeled-teammates.enabled` | `cordis.patch.yml` | `spawn_teammate_with_model`, `research_team_member` और उनके सेवा रैपर को हटाने के लिए `false` सेट करें |
 | `freshProvider` / `forkProvider` | `cordis.patch.yml` | modeled spawn टूल द्वारा उपयोग किए जाने वाले subagent प्रदाता; डिफ़ॉल्ट `spawn` / `fork` |
@@ -332,7 +334,7 @@ $DSH_HOME/research-team-settings.json
 
 ## यह कैसे काम करता है
 
-- **प्रीसेट**: `cordis.patch.yml` एक प्रीसेट पंक्ति, `research-team`, घोषित करता है, जिसमें prompt पंक्ति, भूमिका-ब्रीफ़ पंक्ति, tool पंक्तियाँ, modeled-teammates सबमॉड्यूल और शीर्ष-स्तरीय सेटिंग्स पंक्ति हैं। prompt पंक्ति हर सदस्य के लिए `prompt/core.md` माउंट करती है और हर एजेंट की अपनी भूमिका का ब्रीफ़ जोड़ती है; भूमिका-ब्रीफ़ पंक्ति मैन्युअल पुनः लोड के लिए `research-role-lead` और आठ विशेषज्ञ ब्रीफ़ अंतर्निहित skills के रूप में फिर भी देती है। प्रीसेट `@deepseek-ai/dsh-tool-subagent-control` और `@deepseek-ai/dsh-tool-agent-team` भी माउंट करता है: प्रोफ़ाइल subagent और agent-team सेवाएँ देती है, tool पैकेज नहीं, इसलिए `list_agents`, `send_message`, `wait_agent`, `interrupt_agent` और `team_task_*` तभी मौजूद रहते हैं जब प्रीसेट उन्हें घोषित करे। शुरू किया गया साथी दूसरा प्रीसेट माउंट करने के बजाय यही प्रीसेट इनहेरिट करता है, और spawn टूल किसी साथी कॉलर को अस्वीकार करता है ताकि केवल Lead साथी बना सके।
+`cordis.patch.yml` दो प्रीसेट, `research-team` और `research-lite`, तथा शीर्ष-स्तरीय सेटिंग्स पंक्ति घोषित करता है। `research-team` में prompt पंक्ति, भूमिका-ब्रीफ़ पंक्ति, tool पंक्तियाँ और modeled-teammates सबमॉड्यूल शामिल हैं। prompt पंक्ति हर सदस्य के लिए `prompt/core.md` माउंट करती है और हर एजेंट की अपनी भूमिका का ब्रीफ़ जोड़ती है; भूमिका-ब्रीफ़ पंक्ति मैन्युअल पुनः लोड के लिए `research-role-lead` और आठ विशेषज्ञ ब्रीफ़ अंतर्निहित skills के रूप में फिर भी देती है। प्रीसेट `@deepseek-ai/dsh-tool-subagent-control` और `@deepseek-ai/dsh-tool-agent-team` भी माउंट करता है: प्रोफ़ाइल subagent और agent-team सेवाएँ देती है, tool पैकेज नहीं, इसलिए `list_agents`, `send_message`, `wait_agent`, `interrupt_agent` और `team_task_*` तभी मौजूद रहते हैं जब प्रीसेट उन्हें घोषित करे। शुरू किया गया साथी दूसरा प्रीसेट माउंट करने के बजाय यही प्रीसेट इनहेरिट करता है, और spawn टूल किसी साथी कॉलर को अस्वीकार करता है ताकि केवल Lead साथी बना सके।
 - **समन्वय बहीखाता**: `plugin/index.js` प्रीसेट दायरे पर एक अंग्रेज़ी बहीखाता अनुभाग (`plugin:dsh-research-team-worklog`) पंजीकृत करता है और वर्तमान परियोजना रूट हल करने के लिए `research_project` देता है।
 - **प्रति-भूमिका रूटिंग और सदस्य जीवनचक्र**: `plugin/modeled-teammates.js` `subagents.startActivation` को `AsyncLocalStorage` के साथ लपेटता है और `agentOptions` केवल modeled spawn के लिए इंजेक्ट करता है, जिसमें `research_team_member op=reset` वाला प्रतिस्थापन भी शामिल है। यह रूट `plugin/settings-file.js` (सेटिंग्स JSON, spawn के समय पढ़ा गया) से हल करता है और इन-प्रोसेस स्टोर पर लौटता है, इसलिए कोई प्रीसेट सबमॉड्यूल कभी इस पर निर्भर नहीं होता कि शीर्ष-स्तरीय सेटिंग्स पंक्ति ने पहले वह स्टोर भर दिया हो। `research_team_member` `workspaceRegistry.archiveSession(id, { stopActivity: true })` से संग्रहीत करता है, `unarchiveSession` से बहाल करता है, और हर लाइफसाइकल परिवर्तन को `.research/team/members.jsonl` में केवल जोड़ने वाली पंक्ति के रूप में दर्ज करता है; पैनल रोस्टर संग्रहीत पंक्तियाँ छोड़ देता है। आधिकारिक Agent Teams पैकेज अछूता रहता है। Cordis सेवाओं के लिए ट्रेस करने योग्य प्रॉक्सी लौटाता है, इसलिए रैपर विधि की पहचान के बजाय अपने स्वयं के प्रॉपर्टी डिस्क्रिप्टर की जाँच करता है।
 - **सेटिंग्स**: `settings/index.js` प्रोफ़ाइल JSON फ़ाइल लोड/सेव करता है और `GET/POST /api/dsh-research-team-settings` सर्व करता है; `client/index.js` `plugins.row.config` के माध्यम से Plugins-पृष्ठ का प्रोफ़ाइल एडिटर पंजीकृत करता है।

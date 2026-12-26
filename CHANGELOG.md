@@ -1,9 +1,12 @@
 # Changelog
 
-All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.5.0.
+All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.6.0.
 
-## Unreleased
+## 0.6.0 — 2026-12-26
 
+- Work items and experiments share one row when the Research sidebar is wide enough: below a 720 px container they stack as before, and at or above it both open cards sit left and right with one fixed 520 px maximum height and their own inner scroll. Folding either card returns the other to the full-width stacked layout, so a single open card never leaves an empty column.
+- An expanded experiment now puts its details on their own full-width line underneath the title and the status, withdraw and `@` controls, instead of wrapping the blocker and other details only to the left of those buttons. The detail text still aligns with the title and stays selectable.
+- Research Mode (`research-lite`) is the independent, end-to-end research preset in the same bundle, listed before Research Team Mode. It covers literature review, data acquisition, design, implementation, experiments, verification and paper output directly, keeps the worklog, evidence, design, architecture cards, experiment admission, literature tools and Research tab, and can start temporary subagents for bounded tasks. Work items are owned by `self`, and gated items still close only when the user accepts them; Research Team Mode behavior is unchanged.
 - Compatible with DSH 0.4.0-alpha.1: the preset uses the PTC tool registry, asks for the model catalog namespace by its scoped service name, resolves each session's workspace through its environment and owning workspace id, and declares the host range `^0.4.0-alpha.1`.
 
 ## 0.5.0 — 2026-12-20

@@ -51,7 +51,9 @@ test('approved and planned runs expose a withdraw button; finished rows stay rea
   }
   assert.match(render({ runtimeInfo, runs: [{ name: 'queued', state: 'approved' }] }, 'en'), /queued.*\(?Approved, not started\)?.*Withdraw/)
   const finished = render({ runtimeInfo, runs: [{ name: 'old', state: 'canceled', canceledAt: '2026-12-20T06:00:00.000Z', reason: 'obsolete' }] }, 'en', 'old', true)
-  assert.match(finished, /old.*Reason: obsolete.*Withdrawn 2026-12-20 06:00.*Canceled/)
+  /* The detail line now follows the title and its status/@ controls in the
+     DOM, matching the order the reader sees and letting it span the row. */
+  assert.match(finished, /old.*Canceled.*@.*Reason: obsolete.*Withdrawn 2026-12-20 06:00/)
   assert.doesNotMatch(finished, /Withdraw(?!n)/)
 })
 const resource = { resource: 'gpu-a', running: 0, approved: 3, ready: 1, target: 4, gap: 3, next: 'first', dispatch: 'first', busyMs: 7200000, idleMs: 180000,

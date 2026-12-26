@@ -64,11 +64,14 @@ test('each locale carries a title and a description with the entry points', () =
   const zh = readJson('locale/zh.json').meta
   // An English reader sees the panel's own translated labels, so this file names
   // "Research" and "Research team" rather than the Chinese strings behind them.
-  for (const label of ['Research team preset', 'the Research tab', 'Plugins page']) {
+  for (const label of ['Research Team Mode', 'Research Mode', 'the Research tab', 'Plugins page']) {
     assert.ok(en.description.includes(label), `locale/en.json must name the exact UI label ${label}`)
   }
-  for (const label of ['科研团队模式', '科研', '插件']) {
+  for (const label of ['科研团队模式', '科研模式', '科研', '插件']) {
     assert.ok(zh.description.includes(label), `locale/zh.json must name the exact UI label ${label}`)
+  }
+  for (const locale of [en, zh]) {
+    assert.doesNotMatch(locale.description, /Research Lite|科研轻量模式|轻量模式/)
   }
   // Limitations are part of the description: extra model turns, local writes,
   // and what turning the bundle off does.

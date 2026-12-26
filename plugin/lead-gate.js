@@ -32,6 +32,9 @@
 /** Preset id whose root session is the research Lead. */
 export const RESEARCH_PRESET_ID = 'research-team'
 
+/** Preset id whose root session is the single main researcher. */
+export const RESEARCH_LITE_PRESET_ID = 'research-lite'
+
 /**
  * Tools a root agent may never call directly: they produce files, commands or
  * jobs, or they bypass the named team with a temporary subagent.
@@ -175,6 +178,26 @@ export function isLeadRoot(agent) {
   const override = LEAD_ROOT_GATE.get(agent)
   if (override !== undefined) return override
   return agent?.session?.header?.agentPreset === RESEARCH_PRESET_ID
+}
+
+/**
+ * True when the agent is a root session running the research-lite preset.
+ * It uses the same live-preset authority as `isLeadRoot`, so a session that
+ * switched presets does not keep the gate or the mode of its creation header.
+ * @param {unknown} agent
+ */
+export function isLiteRoot(agent) {
+  if (isTrackableAgent(agent) === false || isWorkerAgent(agent)) return false
+  if (leadPresetReader !== undefined) {
+    let current
+    try {
+      current = leadPresetReader(agent)
+    } catch {
+      current = undefined
+    }
+    if (typeof current === 'string') return current === RESEARCH_LITE_PRESET_ID
+  }
+  return agent?.session?.header?.agentPreset === RESEARCH_LITE_PRESET_ID
 }
 
 /** True when the execution belongs to the root Lead. */

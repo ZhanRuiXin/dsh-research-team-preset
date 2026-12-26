@@ -801,7 +801,7 @@ function statusLabel(status) {
     }
 
     const PANEL_CSS = `
-.rtp-root{position:relative;display:flex;flex-direction:column;height:100%;min-height:0;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:inherit;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.rtp-root{position:relative;display:flex;flex-direction:column;height:100%;min-height:0;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:inherit;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;container-name:rtp;container-type:inline-size}
 .rtp-root *{box-sizing:border-box}
 .rtp-root ::-webkit-scrollbar{width:8px;height:8px}
 .rtp-root ::-webkit-scrollbar-thumb{background:var(--dsw-alias-border-l3);border-radius:8px}
@@ -810,6 +810,19 @@ function statusLabel(status) {
 .rtp-live{width:5px;height:5px;border-radius:50%;background:var(--dsw-alias-state-success-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-state-success-primary) 18%,transparent)}
 .rtp-title{margin-top:0;font-size:18px;font-weight:600;line-height:1.4;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rtp-section{margin:0 8px 10px;padding:8px 4px 7px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-base)}
+.rtp-duo{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0 8px 10px}
+.rtp-duo>.rtp-section{margin:0;min-width:0;min-height:0}
+/* Work items and experiments share a row only when both cards are open and
+   the pane is wide enough for two readable columns. In that layout both cards
+   stop at one fixed maximum height while each keeps its own inner scroll. */
+@container rtp (min-width:720px){
+.rtp-duo.is-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rtp-duo.is-pair>.rtp-section{display:flex;flex-direction:column;max-height:520px}
+.rtp-duo.is-pair .rtp-secbody{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+.rtp-duo.is-pair .rtp-secbody>.rtp-items,.rtp-duo.is-pair .rtp-secbody>.rtp-exp{flex:1 1 auto;min-height:0;max-height:none}
+.rtp-duo.is-pair .rtp-secbody>.rtp-hint{flex:0 0 auto}
+.rtp-duo.is-pair .rtp-secbody>.rtp-empty{flex:1 1 auto;display:flex;align-items:center;justify-content:center}
+}
 .rtp-sechead{display:flex;align-items:center;gap:8px;margin-bottom:9px}
 .rtp-sechead.is-foldable{cursor:pointer;margin:-3px -4px 9px;padding:3px 4px;border-radius:6px}
 .rtp-sechead.is-foldable:hover{background:var(--dsw-alias-interactive-bg-hover)}
@@ -858,6 +871,7 @@ function statusLabel(status) {
 .rtp-subrow .rtp-rowtitle{font-size:15px;line-height:1.4}
 .rtp-subrow .rtp-rowmeta{font-size:13px;margin-top:2px}
 .rtp-itemextra{margin-top:5px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);white-space:normal;overflow-wrap:anywhere}
+.rtp-row.open>.rtp-rowextra{flex:0 0 100%;width:100%;min-width:0;margin-top:-3px;padding-left:15px}
 .rtp-pipeline{margin-bottom:8px;padding:0 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-1);font-size:13.5px;line-height:1.55;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:text}
 .rtp-pipeline summary{cursor:pointer;padding:6px 0;color:var(--dsw-alias-label-primary)}
 .rtp-pipeline summary:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary)}
@@ -904,7 +918,7 @@ function statusLabel(status) {
 .rtp-archarchive:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .rtp-archarchive:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:-1px}
 .rtp-root{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.rtp-root textarea,.rtp-root input,.rtp-id,.rtp-rowtitle,.rtp-rowmeta,.rtp-rowmain,.rtp-annot,.rtp-empty{-webkit-user-select:text;user-select:text}
+.rtp-root textarea,.rtp-root input,.rtp-id,.rtp-rowtitle,.rtp-rowmeta,.rtp-rowmain,.rtp-rowextra,.rtp-annot,.rtp-empty{-webkit-user-select:text;user-select:text}
 .rtp-mem:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l2)}
 .rtp-mem.is-lead{background:linear-gradient(180deg,var(--dsw-alias-bg-layer-2),var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 34%,transparent)}
 .rtp-mem.is-lead .rtp-avatar{color:var(--dsw-alias-brand-primary);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 40%,transparent)}
@@ -1106,7 +1120,7 @@ function statusLabel(status) {
                 onKeyDown: (event) => event.stopPropagation()
               }, [props.action])
         ]),
-        collapsed ? null : h('div', { key: 'body' }, props.children)
+        collapsed ? null : h('div', { key: 'body', className: 'rtp-secbody' }, props.children)
       ])
     }
 
@@ -1600,9 +1614,10 @@ function statusLabel(status) {
       const finishedRuns = runs.filter((entry) => /^(completed|stopped|failed|canceled|rejected)$/.test(runState(entry)))
       const finishedRunsTotal = Number.isInteger(state?.finishedRunsTotal) ? state.finishedRunsTotal : finishedRuns.length
       const visibleRuns = showFinishedRuns ? runs : runs.filter((entry) => /^(completed|stopped|failed|canceled|rejected)$/.test(runState(entry)) === false)
-      const team = (state && state.team) || []
+      const liteMode = state !== null && state !== undefined && state.mode === 'lite'
+      const team = liteMode ? [] : ((state && state.team) || [])
       const experimentSettings = (state && state.experimentSettings) || { approval: 'required' }
-      const decisionMode = state && state.decisionMode === 'advisor' ? 'advisor' : 'human'
+      const decisionMode = liteMode ? 'human' : (state && state.decisionMode === 'advisor' ? 'advisor' : 'human')
 
       const toggleNode = React.useCallback((id) => {
         setSelectedNodes((current) => (current.indexOf(id) >= 0 ? current.filter((item) => item !== id) : [...current, id]))
@@ -2325,7 +2340,7 @@ function statusLabel(status) {
             className: 'rtp-toggle',
             onClick: () => setShowFinished(!showFinished)
           }, showFinished ? t('隐藏已完成') : tf('已完成 {count}', { count: finishedCount })),
-          h('select', {
+          liteMode ? null : h('select', {
             key: 'decision',
             className: 'rtp-sel',
             value: decisionMode,
@@ -2414,27 +2429,7 @@ function statusLabel(status) {
                 ]),
                 meta ? h('div', { key: 'm', className: 'rtp-rowmeta' }, meta) : null,
                 entry.stopWarning ? h('strong', { key: 'stop' }, t('异常停止')) : null,
-                entry.launchWarning ? h('strong', { key: 'launch' }, t('启动顺序冲突')) : null,
-                open ? h('div', { key: 'x', className: 'rtp-itemextra' }, [
-                  Number.isFinite(entry.priority) ? h('div', { key: 'priority' }, tf('优先级 {priority}', entry)) : null,
-                  entry.owner || entry.eta ? h('div', { key: 'contact' }, runContact(entry)) : null,
-                  entry.blocker ? h('div', { key: 'blocker' }, tf('阻塞：{text}', { text: entry.blocker })) : null,
-                  entry.seeds ? h('div', { key: 'seeds' }, tf('种子：{seeds}', entry)) : null,
-                  entry.budget ? h('div', { key: 'budget' }, tf('预算 {budget}', entry)) : null,
-                  entry.budgetSource ? h('div', { key: 'source' }, tf('预算来源：{source}', { source: budgetSourceLabel(entry.budgetSource) })) : null,
-                  entry.stopWarning ? h('div', { key: 'warning' }, String(entry.stopWarning)) : null,
-                  entry.launchWarning ? h('div', { key: 'launch-warning' }, String(entry.launchWarning)) : null,
-                  entry.question ? h('div', { key: 'q' }, tf('问题：{text}', { text: entry.question })) : null,
-                  entry.hypothesis ? h('div', { key: 'h' }, tf('假设：{text}', { text: entry.hypothesis })) : null,
-                  entry.decisionRule ? h('div', { key: 'd' }, tf('判定：{text}', { text: entry.decisionRule })) : null,
-                  entry.reason ? h('div', { key: 'r' }, tf('原因：{text}', { text: entry.reason })) : null,
-                  entry.evidence ? h('div', { key: 'e' }, tf('证据：{text}', { text: entry.evidence })) : null,
-                  h('div', { key: 'a' }, [
-                    entry.startedAt ? tf('开始 {time}', { time: entry.startedAt.slice(0, 16).replace('T', ' ') }) : '',
-                    entry.finishedAt ? tf(' · 结束 {time}', { time: entry.finishedAt.slice(0, 16).replace('T', ' ') }) : '',
-                    entry.canceledAt ? tf('撤销 {time}', { time: entry.canceledAt.slice(0, 16).replace('T', ' ') }) : ''
-                  ].join(''))
-                ]) : null
+                entry.launchWarning ? h('strong', { key: 'launch' }, t('启动顺序冲突')) : null
               ]),
               h('div', { key: 'act', className: 'rtp-rowend' }, [
                 pending
@@ -2458,7 +2453,27 @@ function statusLabel(status) {
                         : null
                     ]),
                 atButton('ref', referenceOfRun(entry))
-              ])
+              ]),
+              open ? h('div', { key: 'x', className: 'rtp-itemextra rtp-rowextra' }, [
+                Number.isFinite(entry.priority) ? h('div', { key: 'priority' }, tf('优先级 {priority}', entry)) : null,
+                entry.owner || entry.eta ? h('div', { key: 'contact' }, runContact(entry)) : null,
+                entry.blocker ? h('div', { key: 'blocker' }, tf('阻塞：{text}', { text: entry.blocker })) : null,
+                entry.seeds ? h('div', { key: 'seeds' }, tf('种子：{seeds}', entry)) : null,
+                entry.budget ? h('div', { key: 'budget' }, tf('预算 {budget}', entry)) : null,
+                entry.budgetSource ? h('div', { key: 'source' }, tf('预算来源：{source}', { source: budgetSourceLabel(entry.budgetSource) })) : null,
+                entry.stopWarning ? h('div', { key: 'warning' }, String(entry.stopWarning)) : null,
+                entry.launchWarning ? h('div', { key: 'launch-warning' }, String(entry.launchWarning)) : null,
+                entry.question ? h('div', { key: 'q' }, tf('问题：{text}', { text: entry.question })) : null,
+                entry.hypothesis ? h('div', { key: 'h' }, tf('假设：{text}', { text: entry.hypothesis })) : null,
+                entry.decisionRule ? h('div', { key: 'd' }, tf('判定：{text}', { text: entry.decisionRule })) : null,
+                entry.reason ? h('div', { key: 'r' }, tf('原因：{text}', { text: entry.reason })) : null,
+                entry.evidence ? h('div', { key: 'e' }, tf('证据：{text}', { text: entry.evidence })) : null,
+                h('div', { key: 'a' }, [
+                  entry.startedAt ? tf('开始 {time}', { time: entry.startedAt.slice(0, 16).replace('T', ' ') }) : '',
+                  entry.finishedAt ? tf(' · 结束 {time}', { time: entry.finishedAt.slice(0, 16).replace('T', ' ') }) : '',
+                  entry.canceledAt ? tf('撤销 {time}', { time: entry.canceledAt.slice(0, 16).replace('T', ' ') }) : ''
+                ].join(''))
+              ]) : null
             ])
           }),
             showFinishedRuns && finishedRuns.length < finishedRunsTotal
@@ -2557,13 +2572,19 @@ function statusLabel(status) {
                   ])
                 })))
 
+      const duoOpen = folded.cards !== true && folded.runs !== true
+      const cardsAndRuns = h('div', {
+        key: 'duo',
+        className: duoOpen ? 'rtp-duo is-pair' : 'rtp-duo'
+      }, [cardsSection, runsSection])
+
       const body = state === null && error === ''
         ? h('div', { key: 'skel', className: 'rtp-section' }, [
             h('div', { key: 'a', className: 'rtp-skel', style: { width: '46%', height: '8px' } }),
             h('div', { key: 'b', className: 'rtp-skel', style: { width: '86%', height: '13px', marginTop: '12px' } }),
             h('div', { key: 'c', className: 'rtp-skel', style: { width: '64%', height: '10px', marginTop: '10px' } })
           ])
-        : [teamSection, archSection, cardsSection, runsSection, literatureSection]
+        : (liteMode ? [archSection, cardsAndRuns, literatureSection] : [teamSection, archSection, cardsAndRuns, literatureSection])
 
       return h('div', { className: 'rtp-root', ref: rootRef }, [
         header,

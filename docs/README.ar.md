@@ -4,7 +4,7 @@
 
 **إعداد وكيل في DSH يحوّل جلسة واحدة إلى فريق بحث صغير ومنسّق.**
 
-**الإصدار 0.5.0** · **آخر تحديث 2026-12-20**
+**الإصدار 0.6.0** · **آخر تحديث 2026-12-26**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <strong>العربية</strong> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -17,6 +17,8 @@
 صُمم هذا الوضع للبحوث الممتدة على أيام أو أسابيع، والتي تحتاج إلى أدلة قابلة للتتبع وتستفيد من حدود واضحة بين الأدوار. وهو ليس وضع سؤال وجواب لمرة واحدة: فالـ Lead لا يُنشئ إلا الأدوار التي تحتاجها المهمة فعلًا.
 
 يتشارك الإعداد المسبق نواة واحدة بين الفريق كله. يحمل `prompt/core.md` الانضباط المشترك ويثبّته `plugin/prompt.js`؛ ويضيف الصف نفسه موجز كل وكيل عن دوره من `prompt/roles/`، فيحصل الـ Lead على موجز الـ Lead، ويحصل زميل الفريق على الموجز المسجَّل بواسطة `spawn_teammate_with_model`. وتبقى الموجزات متاحة كمهارات `research-role-<role>` عبر `plugin/roles.js` لإعادة تحميل يدوية. ويشغّل كل عضو الإعداد نفسه بالبادئة المشتركة القابلة للتخزين المؤقت نفسها، ولا يحمل إلا القواعد التي يحتاجها.
+
+**وضع البحث (`research-lite`).** تُعلن الحزمة نفسها أيضًا إعدادًا مسبقًا لإجراء بحث شامل من أوله إلى آخره بشكل مستقل. يحتفظ الوكيل الرئيسي بعلامة تبويب Research وسجل العمل والأدلة والتصميم وبطاقات البنية المعمارية وقبول التجارب وأدوات الأدبيات، ويتولّى مباشرة مراجعة الأدبيات والحصول على البيانات والتصميم والتنفيذ والتجارب والتحقق وكتابة الورقة، ويمكنه تشغيل وكلاء فرعيين مؤقتين لمهام محددة الحدود. اختر **وضع البحث** عند إنشاء جلسة.
 
 ## لمحة سريعة
 
@@ -61,7 +63,7 @@
 | القدرة | المزوّد | ملاحظات |
 | --- | --- | --- |
 | DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | طُوِّر على `0.4.0-alpha.1`؛ قد تعمل إصدارات أخرى، لكن ذلك غير مضمون |
-| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | تتيح مشاركة DAG المهام وانتظارات التغيير عبر شجرة subagent؛ والزملاء أبناء subagent قابلون للاستمرار، ويسجّل الإعداد المسبق العمل في سجل العمل الخاص به. وتُفتح كل جلسة في ملف التعريف بتعاون الفريق مفعّلًا، بما في ذلك مساحات العمل الأقدم، فلا يلزم ضبط مفتاح 智能体团队协作 يدويًا. |
+| Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | تتيح مشاركة DAG المهام وانتظارات التغيير عبر شجرة subagent؛ والزملاء أبناء subagent قابلون للاستمرار، ويسجّل الإعداد المسبق العمل في سجل العمل الخاص به. تُفتح جلسات وضع فريق البحث بتعاون الفريق مفعّلًا، بما في ذلك مساحات العمل الأقدم، فلا يلزم ضبط مفتاح 智能体团队协作 يدويًا؛ أما وضع البحث فلا يفعّله ولا يحتاج هذه الحزمة. |
 | بيئة PTC | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) و[`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | جزء من أساس DSH؛ يتيح `run_code` |
 
 **تكاملات اختيارية.** هذه إضافات من مؤلفين آخرين. يعمل الإعداد المسبق بدونها ولا يثبّتها؛ أضف واحدة فقط لربط الفريق بها:
@@ -79,20 +81,20 @@
 
 1. **فعّل الحزم المطلوبة** في ملف التعريف الهدف: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). ويمكن إضافة التكاملات الاختيارية أعلاه الآن أو لاحقًا.
 2. افتح **الإعدادات ← الإضافات** واضغط **إضافة**.
-3. الصق مواصفة التثبيت: `dsh-research-team-preset@0.5.0` لحزمة npm، أو `github:ZhanRuiXin/dsh-research-team-preset#v0.5.0` لتثبيت المصدر، أو `link:/absolute/path/to/dsh-research-team-preset` لنسخة محلية.
+3. الصق مواصفة التثبيت: `dsh-research-team-preset@0.6.0` لحزمة npm، أو `github:ZhanRuiXin/dsh-research-team-preset#v0.6.0` لتثبيت المصدر، أو `link:/absolute/path/to/dsh-research-team-preset` لنسخة محلية.
 4. **أعد تشغيل DSH.** تُحمَّل صفوف الإعداد المسبق والجزء العميل من الحزمة عند بدء التشغيل.
-5. **تحقق من تفعيل الحزمة** في ملف التعريف نفسه، ثم **افتح جلسة جديدة** واختر **Research Team Mode** في محدِّد الوضع.
+5. **تحقق من تفعيل الحزمة** في ملف التعريف نفسه، ثم **افتح جلسة جديدة** واختر **Research Mode** أو **Research Team Mode** في محدِّد الوضع.
 
 ### التثبيت من سطر الأوامر
 
 ```text
-dsh plugin add dsh-research-team-preset@0.5.0
+dsh plugin add dsh-research-team-preset@0.6.0
 ```
 
 لتثبيت المصدر بدلًا من السجل:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.5.0
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.0
 ```
 
 > الوضع هو حزمة على مستوى profile: تثبيته في ملف تعريف لا يفعّله في ملف آخر. أعد خطوات التثبيت والمتطلبات المسبقة لكل ملف تعريف.
@@ -321,7 +323,7 @@ $DSH_HOME/research-team-settings.json
 
 | الإعداد | الموقع | ملاحظات |
 | --- | --- | --- |
-| Preset id | `cordis.patch.yml` | `research-team`؛ استخدمه عندما ينبغي أن تشغّل الجلسة هذا الإعداد المسبق. ويرثه الزملاء، فهو الإعداد الوحيد الذي تختاره |
+| Preset id | `cordis.patch.yml` | `research-lite` أو `research-team`؛ اختر أحدهما عند إنشاء جلسة. يرث زملاء الفريق `research-team`، ويستخدم وضع البحث وكلاء فرعيين مؤقتين |
 | Prompt | `prompt/` | نواة إنجليزية مشتركة يثبّتها `plugin/prompt.js` كشخصية الإعداد المسبق، مع قسم دور كل وكيل المحقون من `prompt/roles/`؛ ويقدّم `plugin/roles.js` الموجزات أيضًا كمهارات مدمجة لإعادة تحميل يدوية |
 | `research-modeled-teammates.enabled` | `cordis.patch.yml` | اضبطه على `false` لإزالة `spawn_teammate_with_model` و`research_team_member` وغلاف خدمتهما |
 | `freshProvider` / `forkProvider` | `cordis.patch.yml` | مزوّدو subagent الذين تستخدمهم أداة الإنشاء النموذجية؛ القيم الافتراضية `spawn` / `fork` |
@@ -331,7 +333,7 @@ $DSH_HOME/research-team-settings.json
 
 ## كيف يعمل
 
-- **Preset**: يعلن `cordis.patch.yml` صفّ إعداد واحدًا هو `research-team`، يضم صفّ الموجّه وصفّ موجزات الأدوار وصفوف الأدوات ووحدة modeled-teammates الفرعية وصفّ الإعدادات من المستوى الأعلى. ويثبّت صفّ الموجّه `prompt/core.md` لكل عضو ويضيف لكل وكيل موجز دوره؛ ويظل صفّ موجزات الأدوار يقدّم `research-role-lead` والموجزات التخصصية الثمانية كمهارات مدمجة لإعادة تحميل يدوية. ويثبّت الإعداد المسبق أيضًا `@deepseek-ai/dsh-tool-subagent-control` و`@deepseek-ai/dsh-tool-agent-team`: فملف التعريف يوفّر خدمتي subagent وagent-team، لا حزم الأدوات، لذا لا توجد `list_agents` و`send_message` و`wait_agent` و`interrupt_agent` و`team_task_*` إلا عندما يعلنها الإعداد المسبق. ويرث الزميل الذي يبدأ هذا الإعداد المسبق بدل تركيب إعداد ثانٍ، وترفض أداة الإنشاء أن يستدعيها زميل، فلا ينشئ الزملاء إلا الـ Lead.
+يعلن `cordis.patch.yml` إعدادين مسبقين، `research-team` و`research-lite`، مع صفّ الإعدادات من المستوى الأعلى. يتضمّن `research-team` صفّ الموجّه وصفّ موجزات الأدوار وصفوف الأدوات ووحدة modeled-teammates الفرعية. ويثبّت صفّ الموجّه `prompt/core.md` لكل عضو ويضيف لكل وكيل موجز دوره؛ ويظل صفّ موجزات الأدوار يقدّم `research-role-lead` والموجزات التخصصية الثمانية كمهارات مدمجة لإعادة تحميل يدوية. ويثبّت الإعداد المسبق أيضًا `@deepseek-ai/dsh-tool-subagent-control` و`@deepseek-ai/dsh-tool-agent-team`: فملف التعريف يوفّر خدمتي subagent وagent-team، لا حزم الأدوات، لذا لا توجد `list_agents` و`send_message` و`wait_agent` و`interrupt_agent` و`team_task_*` إلا عندما يعلنها الإعداد المسبق. ويرث الزميل الذي يبدأ هذا الإعداد المسبق بدل تركيب إعداد ثانٍ، وترفض أداة الإنشاء أن يستدعيها زميل، فلا ينشئ الزملاء إلا الـ Lead.
 - **سجل التنسيق**: يسجّل `plugin/index.js` قسم سجل باللغة الإنجليزية (`plugin:dsh-research-team-worklog`) على نطاق الإعداد المسبق ويوفّر `research_project` لحل جذر المشروع الحالي.
 - **التوجيه لكل دور ودورة حياة العضو**: يغلّف `plugin/modeled-teammates.js` الدالة `subagents.startActivation` بـ `AsyncLocalStorage` ويحقن `agentOptions` عند الإنشاء النموذجي فقط، بما في ذلك بديل `research_team_member op=reset`. ويحل المسار من `plugin/settings-file.js` (ملف JSON للإعدادات، يُقرأ لحظة الإنشاء) ويرجع إلى المخزن داخل العملية، فلا تعتمد وحدة الإعداد الفرعية على أن صف الإعدادات الأعلى قد ملأ المخزن أولًا. ويؤرشف `research_team_member` عبر `workspaceRegistry.archiveSession(id, { stopActivity: true })`، ويستعيد عبر `unarchiveSession`، ويسجّل كل تغيير في دورة الحياة كصف للإضافة فقط في `.research/team/members.jsonl`؛ وتتخطى قائمة اللوحة الصفوف المؤرشفة. وحزمة Agent Teams الرسمية لم تُمسّ. ويعيد Cordis وكيلًا قابلًا للتتبع للخدمات، لذا يتحقق الغلاف من واصف خاصيته بدل هوية الدالة.
 - **الإعدادات**: يحمّل `settings/index.js` ملف JSON لملفات التعريف ويحفظه ويقدّم `GET/POST /api/dsh-research-team-settings`؛ ويسجّل `client/index.js` محرّر ملفات التعريف في صفحة Plugins عبر `plugins.row.config`.

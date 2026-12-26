@@ -1,9 +1,9 @@
 {
   "name": "dsh-research-team-preset",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "license": "MIT",
   "type": "module",
-  "description": "A DSH agent preset that turns one session into a small, coordinated research team; 科研团队模式，覆盖文献、数据、设计、实现、实验、复核与论文产出的端到端科研协作。",
+  "description": "Two DSH agent presets for traceable research: Research Mode for independent end-to-end research with temporary subagents, and Research Team Mode for work coordinated across eight roles. 两套科研预设：科研模式支持独立开展端到端研究并按需使用临时子代理，科研团队模式提供八个角色的协作分工；两者都保留工作项、证据、架构卡、实验准入与文献工具。",
   "exports": {
     ".": "./settings/index.js",
     "./tool": "./plugin/index.js",

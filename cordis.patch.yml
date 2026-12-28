@@ -25,6 +25,8 @@
             name: 'dsh-research-team-preset/prompt'
             config:
               mode: lite
+          - id: progress-updates
+            name: '@deepseek-ai/dsh-progress-updates'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -168,6 +170,8 @@
           # and each teammate receive their own brief without loading a skill.
           - id: research-team-prompt
             name: 'dsh-research-team-preset/prompt'
+          - id: progress-updates
+            name: '@deepseek-ai/dsh-progress-updates'
           # Role briefs also as built-in skills, for a manual reload. The
           # prompt row above injects them automatically for each agent.
           - id: research-team-roles

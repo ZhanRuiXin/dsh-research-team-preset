@@ -685,3 +685,52 @@ export function worklogSummary(root) {
     designs: listDesigns(root)
   }
 }
+
+/* Recent activity is a read-only merge of the four append-only trails the
+ * worklog already keeps. Newest first; history entries are never rewritten. */
+export function listActivity(root, limit = 30) {
+  const events = []
+  for (const line of readProgress(root, 40)) {
+    const match = line.match(/^-\s+(\S+)\s+·\s+([^·]+?)(?:\s+·\s+([^·]+?))?\s+·\s+(.+)$/)
+    if (!match) continue
+    events.push({
+      type: 'progress',
+      at: match[1],
+      ref: match[2].trim(),
+      by: match[3] ? match[3].trim() : '',
+      summary: match[4].trim()
+    })
+  }
+  for (const decision of listDecisions(root, 20)) {
+    events.push({
+      type: 'decision',
+      at: decision.at || '',
+      ref: decision.commit || 'decision',
+      by: decision.by || '',
+      summary: String(decision.decision || '') + (decision.reason ? ` — ${decision.reason}` : '')
+    })
+  }
+  for (const evidence of listEvidence(root, 20)) {
+    events.push({
+      type: 'evidence',
+      at: evidence.at || '',
+      ref: evidence.source || 'evidence',
+      by: evidence.by || '',
+      summary: evidence.claim || ''
+    })
+  }
+  for (const item of listItems(root)) {
+    for (const change of Array.isArray(item.history) ? item.history : []) {
+      events.push({
+        type: 'status',
+        at: change.at || '',
+        ref: item.id,
+        by: change.by || '',
+        summary: `${change.from || 'new'} -> ${change.to}`
+      })
+    }
+  }
+  events.sort((a, b) => String(b.at).localeCompare(String(a.at)))
+  const cap = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 30
+  return events.slice(0, cap)
+}

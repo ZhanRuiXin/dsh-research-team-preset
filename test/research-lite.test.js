@@ -154,6 +154,9 @@ test('cordis.patch.yml declares Research Mode before the team with English prese
   assert.match(team, /research-team-roles/)
   assert.match(team, /research-modeled-teammates/)
   assert.match(team, /tool-agent-team/)
+  for (const [label, preset] of [['Research Mode', lite], ['Research Team Mode', team]]) {
+    assert.match(preset, /- id: progress-updates\s*\n\s+name: '@deepseek-ai\/dsh-progress-updates'/, `${label} mounts the official progress-updates prompt`)
+  }
 })
 
 test('panel locale descriptions name the published presets and drop the old lightweight label', () => {

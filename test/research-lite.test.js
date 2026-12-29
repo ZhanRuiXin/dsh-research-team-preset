@@ -156,6 +156,13 @@ test('cordis.patch.yml declares Research Mode before the team with English prese
   assert.match(team, /tool-agent-team/)
   for (const [label, preset] of [['Research Mode', lite], ['Research Team Mode', team]]) {
     assert.match(preset, /- id: progress-updates\s*\n\s+name: '@deepseek-ai\/dsh-progress-updates'/, `${label} mounts the official progress-updates prompt`)
+    assert.match(preset, /- id: tool-cua\s*\n\s+name: '@deepseek-ai\/dsh-tool-cua'\s*\n\s+config:\s*\n\s+exposedTool: cua/, `${label} exposes native Computer Use as tools.cua in PTC`)
+    assert.doesNotMatch(preset, /exposedTool:\s*cua_run_code/, `${label} does not use the legacy cua_run_code binding`)
+    assert.match(preset, /- id: tool-cordis\s*\n\s+name: '@deepseek-ai\/dsh-tool-cordis'/, `${label} mounts runtime inspection like Agent Mode`)
+    assert.match(preset, /- id: tool-document\s*\n\s+name: '@deepseek-ai\/dsh-tool-document'/, `${label} mounts Office document tools like Agent Mode`)
+    assert.match(preset, /- id: tool-subagent\b[\s\S]*?provider: spawn[\s\S]*?modelSelection: true\s*\n\s+modelDiscovery: true/, `${label} enables subagent model discovery`)
+    assert.match(preset, /- id: skill-filesystem\b[\s\S]*?customSkillDirs:[\s\S]*?@deepseek-ai\/dsh-agent-preset\/package\.json/, `${label} adds the built-in DSH skills directory`)
+    assert.match(preset, /- id: tool-plugin-manager\s*\n\s+name: '@deepseek-ai\/dsh-plugin-manager\/tools'\s*\n\s+disabled: true/, `${label} keeps plugin-management tools off`)
   }
 })
 

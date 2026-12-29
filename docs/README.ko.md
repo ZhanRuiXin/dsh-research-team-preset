@@ -4,7 +4,7 @@
 
 **하나의 세션을 작고 긴밀하게 협력하는 연구 팀으로 바꾸는 DSH 에이전트 프리셋입니다.**
 
-**버전 0.6.2** · **업데이트 2026-12-29**
+**버전 0.6.3** · **업데이트 2026-12-30**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <strong>한국어</strong> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -62,9 +62,10 @@ Research Team Mode는 **프로필 수준 DSH 번들**입니다. 이 번들은 �
 
 | 기능 | 제공자 | 비고 |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | `0.4.0-alpha.1` 기준으로 개발되었습니다. 다른 릴리스에서도 동작할 수 있지만 보장되지는 않습니다 |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | `0.4.1-alpha.1` 기준으로 개발되었습니다. 다른 릴리스에서도 동작할 수 있지만 보장되지는 않습니다 |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | 하위 에이전트 트리 전체에서 작업 DAG와 변경 대기를 공유합니다. 팀원은 이어서 쓸 수 있는 하위 에이전트 자식이며, 프리셋은 작업을 자체 작업 로그에 기록합니다. Research Team Mode 세션은 오래된 워크스페이스를 포함해 팀 협업이 활성화된 상태로 열리므로 `Agent teamwork` 토글을 직접 설정할 필요가 없습니다. Research Mode에서는 활성화하지 않으며 이 번들도 필요 없습니다. |
 | PTC 런타임 | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) 및 [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | DSH 기본 구성의 일부이며 `run_code`를 활성화합니다 |
+| Agent Mode 대응 | [`@deepseek-ai/dsh-tool-cua`](https://github.com/deepseek-ai/deepseek-harness), [`@deepseek-ai/dsh-tool-cordis`](https://github.com/deepseek-ai/deepseek-harness), [`@deepseek-ai/dsh-tool-document`](https://github.com/deepseek-ai/deepseek-harness) | Research Mode와 Research Team Mode 모두 Agent Mode의 공식 도구를 마운트합니다: `cua`(PTC에서는 `tools.cua`), `cordis_inspect`, Office 도구 `document_render`, `document_convert`, `document_recalculate`, `skill-filesystem`을 통한 DSH 내장 스킬 디렉터리, subagent의 모델 탐색입니다. CUA는 호스트의 네이티브 Computer Use 기능이 필요하며, 없으면 공식 행이 도구와 해당 스킬을 회수합니다. DSH 0.4.1은 Agent Mode를 유일하게 보이는 네이티브 모드로 유지하며, Research Mode와 Research Team Mode는 별도의 번들 프리셋으로 남습니다. |
 
 **선택적 연동 플러그인.** 다른 제작자가 만든 플러그인입니다. 이 프리셋은 이들 없이도 동작하며 아무것도 설치하지 않습니다. 팀과 연동하려는 경우에만 추가하십시오:
 
@@ -81,20 +82,20 @@ Research Team Mode는 **프로필 수준 DSH 번들**입니다. 이 번들은 �
 
 1. 대상 프로필에서 필요한 번들을 **활성화**합니다. Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). 위의 선택적 연동은 지금 추가해도 되고 나중에 추가해도 됩니다.
 2. **설정 → 플러그인**을 열고 **추가**를 클릭합니다.
-3. 설치 소스를 붙여넣습니다: npm 패키지는 `dsh-research-team-preset@0.6.2`, 소스를 고정하려면 `github:ZhanRuiXin/dsh-research-team-preset#v0.6.2`, 로컬 체크아웃은 `link:/absolute/path/to/dsh-research-team-preset`.
+3. 설치 소스를 붙여넣습니다: npm 패키지는 `dsh-research-team-preset@0.6.3`, 소스를 고정하려면 `github:ZhanRuiXin/dsh-research-team-preset#v0.6.3`, 로컬 체크아웃은 `link:/absolute/path/to/dsh-research-team-preset`.
 4. **DSH를 재시작합니다.** 프리셋 행과 번들의 클라이언트 부분은 시작 시 로드됩니다.
 5. **같은 프로필에서 번들이 활성화되어 있는지 확인**한 뒤, **새 세션을 열고** 모드 선택기에서 **Research Mode** 또는 **Research Team Mode**를 선택합니다.
 
 ### 명령줄에서 설치
 
 ```text
-dsh plugin add dsh-research-team-preset@0.6.2
+dsh plugin add dsh-research-team-preset@0.6.3
 ```
 
 레지스트리 대신 소스를 고정하려면:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.2
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.3
 ```
 
 > 이 모드는 프로필 수준 번들입니다. 한 프로필에 설치해도 다른 프로필에서는 활성화되지 않습니다. 프로필마다 설치와 사전 요구사항을 반복하세요.

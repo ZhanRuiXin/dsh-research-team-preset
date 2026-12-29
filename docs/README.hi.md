@@ -4,7 +4,7 @@
 
 **एक DSH एजेंट प्रीसेट जो एक सत्र को एक छोटी, समन्वित शोध टीम में बदलता है।**
 
-**संस्करण 0.6.2** · **अद्यतन 2026-12-29**
+**संस्करण 0.6.3** · **अद्यतन 2026-12-30**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <strong>हिन्दी</strong></p>
 
@@ -62,9 +62,10 @@ Research Team Mode एक **प्रोफ़ाइल-स्तरीय DSH �
 
 | क्षमता | प्रदाता | नोट्स |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | `0.4.0-alpha.1` के विरुद्ध विकसित; अन्य रिलीज़ काम कर सकते हैं, परंतु गारंटी नहीं है |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | `0.4.1-alpha.1` के विरुद्ध विकसित; अन्य रिलीज़ काम कर सकते हैं, परंतु गारंटी नहीं है |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | subagent वृक्ष में कार्य DAG और परिवर्तन-प्रतीक्षाएँ साझा करता है; साथी ऐसे subagent चाइल्ड हैं जिन्हें जारी रखा जा सकता है, और प्रीसेट अपना काम अपने वर्कलॉग में दर्ज करता है। Research Team Mode के सत्र Team सहयोग के साथ खुलते हैं, पुराने कार्यक्षेत्र भी, इसलिए `Agent teamwork` टॉगल हाथ से सेट करना नहीं पड़ता। Research Mode इसे सक्षम नहीं करता और उसे यह बंडल नहीं चाहिए। |
 | PTC runtime | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) और [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | DSH बेस का हिस्सा; `run_code` सक्षम करता है |
+| Agent Mode समानता | [`@deepseek-ai/dsh-tool-cua`](https://github.com/deepseek-ai/deepseek-harness), [`@deepseek-ai/dsh-tool-cordis`](https://github.com/deepseek-ai/deepseek-harness), [`@deepseek-ai/dsh-tool-document`](https://github.com/deepseek-ai/deepseek-harness) | Research Mode और Research Team Mode दोनों आधिकारिक Agent Mode टूल माउंट करते हैं: `cua` (PTC में `tools.cua`), `cordis_inspect`, Office टूल `document_render`, `document_convert` और `document_recalculate`, `skill-filesystem` के ज़रिये DSH की अंतर्निहित skills निर्देशिका, और subagent की model discovery। CUA के लिए होस्ट की मूल Computer Use क्षमता आवश्यक है; उसके बिना आधिकारिक पंक्ति टूल और उसकी skill वापस ले लेती है। DSH 0.4.1 में Agent Mode ही एकमात्र दिखने वाला मूल मोड है, जबकि Research Mode और Research Team Mode अलग bundle presets बने रहते हैं। |
 
 **वैकल्पिक एकीकरण।** ये अन्य लेखकों के प्लगइन हैं। प्रीसेट इनके बिना चलता है और इन्हें इंस्टॉल नहीं करता; केवल टीम को इनसे जोड़ने के लिए इनमें से एक जोड़ें:
 
@@ -81,20 +82,20 @@ Research Team Mode एक **प्रोफ़ाइल-स्तरीय DSH �
 
 1. **आवश्यक बंडल सक्षम करें** लक्ष्य प्रोफ़ाइल में: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness)। ऊपर दिए वैकल्पिक एकीकरण अब या बाद में जोड़े जा सकते हैं।
 2. **सेटिंग्स → प्लगइन** खोलें और **जोड़ें** पर क्लिक करें।
-3. इंस्टॉल स्रोत चिपकाएँ: npm पैकेज के लिए `dsh-research-team-preset@0.6.2`, स्रोत पिन करने के लिए `github:ZhanRuiXin/dsh-research-team-preset#v0.6.2`, या स्थानीय चेकआउट के लिए `link:/absolute/path/to/dsh-research-team-preset`।
+3. इंस्टॉल स्रोत चिपकाएँ: npm पैकेज के लिए `dsh-research-team-preset@0.6.3`, स्रोत पिन करने के लिए `github:ZhanRuiXin/dsh-research-team-preset#v0.6.3`, या स्थानीय चेकआउट के लिए `link:/absolute/path/to/dsh-research-team-preset`।
 4. **DSH को पुनः आरंभ करें।** प्रीसेट पंक्तियाँ और बंडल का क्लाइंट भाग स्टार्टअप पर लोड होते हैं।
 5. **उसी प्रोफ़ाइल में बंडल सक्षम होने की पुष्टि करें**, फिर **नया सत्र खोलें** और मोड चयनकर्ता में **Research Mode** या **Research Team Mode** चुनें।
 
 ### कमांड लाइन से इंस्टॉल करें
 
 ```text
-dsh plugin add dsh-research-team-preset@0.6.2
+dsh plugin add dsh-research-team-preset@0.6.3
 ```
 
 रजिस्ट्री के बजाय स्रोत पिन करने के लिए:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.2
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.3
 ```
 
 > यह मोड प्रोफ़ाइल-स्तरीय बंडल है: एक प्रोफ़ाइल में इंस्टॉल करने से वह दूसरे में सक्षम नहीं होता। प्रत्येक प्रोफ़ाइल के लिए इंस्टॉल और पूर्वापेक्षाएँ दोहराएँ।

@@ -27,7 +27,7 @@ Preserve the user's objective, model class, evaluation split, metric and selecti
 ## Write envelope
 - Reject out-of-scope handoffs. Report other roles' changes to their owners. All may read, search and add item notes. The Lead writes only through preset tools. Spawn the advisor read-only; others inherit sandbox permissions and retain file/command tools withheld from the Lead.
 - AGENTS.md or the item can adjust roster paths; the item controls that step. The Lead must approve and record exceptions before work. Before `in_review`, run `research_scope_check` with role and changed paths or `base..head`. Route violations to the owner or document a prior exception, never widen scope mid-item.
-- Group `research_architecture` cards by project aspect in `.research/architecture/`. Designer maps each new method, builder the actual implementation (authoritative if they differ). Lead may edit any. Update the same ID for computational structure changes. Use a new ID for independent alternatives. Routine tuning needs no redraw.
+- `research_architecture` cards show only model design's computational structure/overview — no implementation module lists, file layout or data-flow details. Designer owns it; builder keeps it faithful to implementation (implementation wins), not a separate card. 3–16 nodes; max 5 active unarchived cards, archive above 3. Same ID for computational structure changes; new ID for independent alternatives; routine tuning needs no redraw.
 - Link card IDs via `research_worklog op=update` (`architectures`). Card owners record key run conclusions and evidence in `notes`.
 
 ## Coordination ledger
@@ -80,7 +80,7 @@ Load only task-relevant skills before use, including for experiment logging, run
 - Within authorized scope use `research_zotero` first; when installed, host `zotero_*` reads cover the rest, then web_search and web_fetch. Use an available acquisition skill. Reuse matching DOI or create missing metadata in the project collection and attach the PDF. Record the item ref in the evidence table.
 - Follow `research_zotero` confirmations. Reads need no key; first write opens Zotero's Always Allow dialog. Changes append to `.research/library-log.jsonl`. Destructive ops require explicit request and `confirm: true`; trash only, reversible via `restore`. If the host `zotero_*` tools are installed, use their writes only for user-requested per-change review.
 - File every paper read, cited or imported via `research_literature`; `add` creates a category and files a real Zotero key with title and note. Lead checks before a literature summary.
-- Use `session_search` for workspace history when available, `mnemon_*` when installed for durable notes and Zotero annotations for evidence. In PTC `run_code` batch SDK calls; never use process, filesystem or child-process APIs inside it. Use `tools.cua_run_code` for CUA when exposed.
+- Use `session_search` for workspace history when available, `mnemon_*` when installed for durable notes and Zotero annotations for evidence. In PTC `run_code` batch SDK calls; never use process, filesystem or child-process APIs inside it. Use `tools.cua` for CUA when exposed.
 
 ## Host team policy
 Use team tasks only for transient assignments that produce no evidence, file, run, review or deliverable. Otherwise use the worklog, never both. `team_task_*` cannot replace gates. Keep decisions, evidence and manifests in `.research/worklog/` and `runs/`.

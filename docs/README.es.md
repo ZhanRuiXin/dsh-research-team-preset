@@ -4,7 +4,7 @@
 
 **Un preset de agente de DSH que convierte una sesión en un pequeño equipo de investigación coordinado.**
 
-**Versión 0.6.2** · **Actualizado 2026-12-29**
+**Versión 0.6.3** · **Actualizado 2026-12-30**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <strong>Español</strong> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -61,9 +61,10 @@ Research Team Mode es un **bundle DSH a nivel de perfil**. El bundle no instala 
 
 | Capacidad | Proveedor | Notas |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | Desarrollado contra `0.4.0-alpha.1`; otras versiones pueden funcionar, pero no están garantizadas |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | Desarrollado contra `0.4.1-alpha.1`; otras versiones pueden funcionar, pero no están garantizadas |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | Comparte el DAG de tareas y las esperas de cambios entre un árbol de subagentes; los compañeros de equipo son hijos de subagente continuables, y el preset registra el trabajo en su propio worklog. Las sesiones del Research Team Mode habilitan la colaboración de equipo, incluidas las áreas de trabajo antiguas, así que el conmutador `Colaboración entre agentes` no hay que activarlo a mano; el Research Mode no la habilita ni necesita este paquete. |
 | Runtime PTC | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) y [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | Forma parte de la base de DSH; habilita `run_code` |
+| Paridad con Agent Mode | [`@deepseek-ai/dsh-tool-cua`](https://github.com/deepseek-ai/deepseek-harness), [`@deepseek-ai/dsh-tool-cordis`](https://github.com/deepseek-ai/deepseek-harness), [`@deepseek-ai/dsh-tool-document`](https://github.com/deepseek-ai/deepseek-harness) | Tanto Research Mode como Research Team Mode montan las herramientas oficiales de Agent Mode: `cua` (`tools.cua` en PTC), `cordis_inspect`, las herramientas de Office `document_render`, `document_convert` y `document_recalculate`, el directorio integrado de skills de DSH mediante `skill-filesystem` y el descubrimiento de modelos del subagente. CUA requiere la capacidad nativa de Computer Use del host; sin ella, la fila oficial retira la herramienta y su skill. DSH 0.4.1 mantiene Agent Mode como único modo nativo visible, mientras que Research Mode y Research Team Mode siguen siendo presets de bundle separados. |
 
 **Integraciones opcionales.** Estos plugins son de otros autores. El preset funciona sin ellos y no instala ninguno; añade uno solo para enlazar el equipo con él:
 
@@ -80,20 +81,20 @@ Este preset se distribuye como bundle DSH y se publica en npm como `dsh-research
 
 1. **Habilita los bundles necesarios** en el perfil de destino: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). Las integraciones opcionales de arriba se pueden añadir ahora o más tarde.
 2. Abre **Ajustes → Plugins** y haz clic en **Añadir**.
-3. Pega el origen de instalación: `dsh-research-team-preset@0.6.2` para el paquete npm, `github:ZhanRuiXin/dsh-research-team-preset#v0.6.2` para fijar el código fuente, o `link:/absolute/path/to/dsh-research-team-preset` para un checkout local.
+3. Pega el origen de instalación: `dsh-research-team-preset@0.6.3` para el paquete npm, `github:ZhanRuiXin/dsh-research-team-preset#v0.6.3` para fijar el código fuente, o `link:/absolute/path/to/dsh-research-team-preset` para un checkout local.
 4. **Reinicia DSH.** Las filas del preset y la mitad cliente del bundle se cargan al iniciar.
 5. **Comprueba que el bundle está habilitado** en el mismo perfil, luego **abre una sesión nueva** y elige **Research Mode** o **Research Team Mode** en el selector de modo.
 
 ### Instalar desde la línea de comandos
 
 ```text
-dsh plugin add dsh-research-team-preset@0.6.2
+dsh plugin add dsh-research-team-preset@0.6.3
 ```
 
 Para fijar el código fuente en lugar del registro:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.2
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.3
 ```
 
 > El modo es un bundle a nivel de perfil: instalarlo en un perfil no lo habilita en otro. Repite la instalación y los prerrequisitos en cada perfil.

@@ -4,7 +4,7 @@
 
 **1 つのセッションを、小規模で連携の取れた研究チームに変える DSH エージェントプリセット。**
 
-**バージョン 0.6.2** · **更新 2026-12-29**
+**バージョン 0.6.3** · **更新 2026-12-30**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <strong>日本語</strong> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -62,9 +62,10 @@ Research Team Mode は**プロファイル単位の DSH バンドル**です。�
 
 | 機能 | Provider | 備考 |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | `0.4.0-alpha.1` を基準に開発。他のリリースでも動作する可能性はありますが保証はありません |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | `0.4.1-alpha.1` を基準に開発。他のリリースでも動作する可能性はありますが保証はありません |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | サブエージェントツリーをまたいでタスク DAG と変更待ちを共有します。チームメイトは継続可能なサブエージェントの子セッションで、プリセットは作業を独自のワークログに記録します。Research Team Modeのセッション（既存のワークスペースを含む）ではチーム協働が有効になるため、「エージェント連携」トグルを手動で設定する必要はありません。Research Modeでは有効にせず、このバンドルも必要としません |
 | PTC ランタイム | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) と [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | DSH ベースの一部。`run_code` を有効化 |
+| Agent Mode との同等性 | [`@deepseek-ai/dsh-tool-cua`](https://github.com/deepseek-ai/deepseek-harness), [`@deepseek-ai/dsh-tool-cordis`](https://github.com/deepseek-ai/deepseek-harness), [`@deepseek-ai/dsh-tool-document`](https://github.com/deepseek-ai/deepseek-harness) | Research Mode と Research Team Mode はどちらも Agent Mode の公式ツールをマウントします: `cua`（PTC では `tools.cua`）、`cordis_inspect`、Office ツール `document_render`・`document_convert`・`document_recalculate`、`skill-filesystem` を通じた DSH 組み込みスキルディレクトリ、サブエージェントのモデル検出。CUA にはホストのネイティブ Computer Use 機能が必要で、ない場合、公式行はツールとそのスキルを撤回します。DSH 0.4.1 では Agent Mode が唯一表示されるネイティブモードであり、Research Mode と Research Team Mode は別個のバンドルプリセットのままです。 |
 
 **任意の連携プラグイン。** これらは他者が開発したプラグインです。本プリセットはこれらに依存せず、インストールもしません。チームと連携させたい場合にのみ追加します:
 
@@ -81,20 +82,20 @@ Research Team Mode は**プロファイル単位の DSH バンドル**です。�
 
 1. 対象のプロファイルで**必要なバンドルを有効化**します: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness)。上記の任意の連携プラグインは今追加しても、後で追加してもかまいません。
 2. **設定 → プラグイン** を開き、**追加** をクリックします。
-3. インストール元を貼り付けます: npm パッケージは `dsh-research-team-preset@0.6.2`、ソースを固定する場合は `github:ZhanRuiXin/dsh-research-team-preset#v0.6.2`、ローカルチェックアウトは `link:/absolute/path/to/dsh-research-team-preset`。
+3. インストール元を貼り付けます: npm パッケージは `dsh-research-team-preset@0.6.3`、ソースを固定する場合は `github:ZhanRuiXin/dsh-research-team-preset#v0.6.3`、ローカルチェックアウトは `link:/absolute/path/to/dsh-research-team-preset`。
 4. **DSH を再起動します。** プリセット行とバンドルのクライアント側は起動時に読み込まれます。
 5. **同じプロファイルでバンドルが有効になっていることを確認**し、**新しいセッションを開いて** モード選択で **Research Mode** または **Research Team Mode** を選びます。
 
 ### コマンドラインからインストール
 
 ```text
-dsh plugin add dsh-research-team-preset@0.6.2
+dsh plugin add dsh-research-team-preset@0.6.3
 ```
 
 レジストリではなくソースを固定する場合:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.2
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.3
 ```
 
 > このモードはプロファイル単位のバンドルです。あるプロファイルにインストールしても別のプロファイルでは有効になりません。プロファイルごとにインストールと前提条件を繰り返してください。

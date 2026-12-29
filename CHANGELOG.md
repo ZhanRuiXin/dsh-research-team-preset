@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.6.1.
+All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.6.2.
 
-## Unreleased
+## 0.6.2 — 2026-12-29
 
 - Experiment rows now begin their expanded details with the four readiness chips (Code, Config, Launcher, Review): a recorded check shows a green check, a missing one a muted circle, and both sit above the priority, question and other details.
 - The four main Research cards — Work items, Experiments, Literature and Recent activity — now keep a fixed 520 px height whenever they are expanded, at every panel width. Their contents scroll inside the card instead of resizing it, while folding a card still leaves only its header. Two-column pairing remains limited to a 720 px container and above.

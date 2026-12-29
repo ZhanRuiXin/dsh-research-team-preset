@@ -191,6 +191,18 @@ window.__ModuleLoader__.load({
         '还没有文献分类': '还没有文献分类',
         '暂无条目': '暂无条目',
         '未署名': '未署名',
+        '代码': '代码',
+        '配置': '配置',
+        '启动': '启动',
+        '复核': '复核',
+        '最近动态': '最近动态',
+        '还没有动态': '还没有动态',
+        '进展': '进展',
+        '决策': '决策',
+        '证据': '证据',
+        '状态': '状态',
+        '动态': '动态',
+        '新登记': '新登记',
         '复制 {citation}': '复制 {citation}',
         '已复制 {citation} 引用': '已复制 {citation} 引用',
         '插入引用到会话输入框': '插入引用到会话输入框',
@@ -392,6 +404,18 @@ window.__ModuleLoader__.load({
         '还没有文献分类': 'No literature categories yet',
         '暂无条目': 'No entries',
         '未署名': 'No author',
+        '代码': 'Code',
+        '配置': 'Config',
+        '启动': 'Launcher',
+        '复核': 'Review',
+        '最近动态': 'Recent activity',
+        '还没有动态': 'No recent activity yet',
+        '进展': 'Progress',
+        '决策': 'Decision',
+        '证据': 'Evidence',
+        '状态': 'Status',
+        '动态': 'Activity',
+        '新登记': 'New',
         '复制 {citation}': 'Copy {citation}',
         '已复制 {citation} 引用': 'Copied {citation}',
         '插入引用到会话输入框': 'Insert the citation into the chat input',
@@ -680,6 +704,35 @@ function statusLabel(status) {
       return t(STATUS_LABELS[value] || String(status || ''))
     }
 
+    const ACTIVITY_LABELS = { progress: '进展', decision: '决策', evidence: '证据', status: '状态' }
+
+    function activitySummary(row) {
+      const raw = String(row?.summary ?? '').trim()
+      if (row?.type === 'status') {
+        const parts = raw.split(/\s*->\s*/)
+        if (parts.length === 2) {
+          return `${parts[0] === 'new' ? t('新登记') : statusLabel(parts[0])} → ${statusLabel(parts[1])}`
+        }
+      }
+      return raw
+    }
+
+    function activityTypeLabel(type) {
+      return t(ACTIVITY_LABELS[type] || '动态')
+    }
+
+    function activityTone(type) {
+      if (type === 'decision') return 'var(--dsw-alias-state-business-primary)'
+      if (type === 'evidence') return 'var(--dsw-alias-state-success-primary)'
+      if (type === 'status') return 'var(--dsw-alias-state-warn-primary)'
+      return 'var(--dsw-alias-brand-primary)'
+    }
+
+    function activityTime(at) {
+      const stamp = String(at ?? '')
+      return stamp.length >= 16 ? stamp.slice(5, 16).replace('T', ' ') : stamp
+    }
+
     const MEMBER_LABELS = {
       running: '运行中',
       inactive: '空闲',
@@ -755,6 +808,19 @@ function statusLabel(status) {
       return String(source)
     }
 
+    function readinessChips(entry) {
+      const items = [
+        ['代码', entry.codeReady === true],
+        ['配置', entry.configReady === true],
+        ['启动', entry.launcherReady === true],
+        ['复核', entry.reviewReady === true]
+      ]
+      return h('div', { key: 'ready', className: 'rtp-ready-row' }, items.map(([label, ok]) => h('span', {
+        key: label,
+        className: ok ? 'rtp-ready is-ok' : 'rtp-ready'
+      }, `${ok ? '✓' : '○'} ${t(label)}`)))
+    }
+
     function queueBlocker(entry) {
       const reason = String(entry.reason || '')
       const detail = reason === 'not prepared' ? t('未准备')
@@ -812,16 +878,16 @@ function statusLabel(status) {
 .rtp-section{margin:0 8px 10px;padding:8px 4px 7px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-base)}
 .rtp-duo{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0 8px 10px}
 .rtp-duo>.rtp-section{margin:0;min-width:0;min-height:0}
-/* Work items and experiments share a row only when both cards are open and
-   the pane is wide enough for two readable columns. In that layout both cards
-   stop at one fixed maximum height while each keeps its own inner scroll. */
+/* The four main cards keep one fixed height whenever they are open; only
+   their bodies scroll. Pairing into two columns is limited to a wide pane,
+   not to the height rule. */
+.rtp-section.rtp-fixed{display:flex;flex-direction:column;height:520px}
+.rtp-section.rtp-fixed .rtp-secbody{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+.rtp-section.rtp-fixed .rtp-secbody>.rtp-items,.rtp-section.rtp-fixed .rtp-secbody>.rtp-exp,.rtp-section.rtp-fixed .rtp-secbody>.rtp-lit{flex:1 1 auto;min-height:0;max-height:none}
+.rtp-section.rtp-fixed .rtp-secbody>.rtp-hint{flex:0 0 auto}
+.rtp-section.rtp-fixed .rtp-secbody>.rtp-empty{flex:1 1 auto;display:flex;align-items:center;justify-content:center}
 @container rtp (min-width:720px){
 .rtp-duo.is-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
-.rtp-duo.is-pair>.rtp-section{display:flex;flex-direction:column;max-height:520px}
-.rtp-duo.is-pair .rtp-secbody{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
-.rtp-duo.is-pair .rtp-secbody>.rtp-items,.rtp-duo.is-pair .rtp-secbody>.rtp-exp{flex:1 1 auto;min-height:0;max-height:none}
-.rtp-duo.is-pair .rtp-secbody>.rtp-hint{flex:0 0 auto}
-.rtp-duo.is-pair .rtp-secbody>.rtp-empty{flex:1 1 auto;display:flex;align-items:center;justify-content:center}
 }
 .rtp-sechead{display:flex;align-items:center;gap:8px;margin-bottom:9px}
 .rtp-sechead.is-foldable{cursor:pointer;margin:-3px -4px 9px;padding:3px 4px;border-radius:6px}
@@ -871,6 +937,9 @@ function statusLabel(status) {
 .rtp-subrow .rtp-rowtitle{font-size:15px;line-height:1.4}
 .rtp-subrow .rtp-rowmeta{font-size:13px;margin-top:2px}
 .rtp-itemextra{margin-top:5px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);white-space:normal;overflow-wrap:anywhere}
+.rtp-ready-row{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 3px}
+.rtp-ready{display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:6px;border:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-tertiary);font-size:12.5px;line-height:1;white-space:nowrap}
+.rtp-ready.is-ok{color:var(--dsw-alias-state-success-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 28%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 9%,transparent)}
 .rtp-row.open>.rtp-rowextra{flex:0 0 100%;width:100%;min-width:0;margin-top:-3px;padding-left:15px}
 .rtp-pipeline{margin-bottom:8px;padding:0 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-1);font-size:13.5px;line-height:1.55;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:text}
 .rtp-pipeline summary{cursor:pointer;padding:6px 0;color:var(--dsw-alias-label-primary)}
@@ -1009,6 +1078,12 @@ function statusLabel(status) {
 .rtp-litact{display:flex;gap:4px;flex:none}
 .rtp-litact .rtp-ghost{height:24px;padding:0 6px;font-size:12.5px}
 .rtp-litnote{margin-top:6px;font-size:13.5px;line-height:1.6;color:var(--dsw-alias-label-secondary);white-space:pre-wrap;overflow-wrap:anywhere}
+.rtp-actrow{display:flex;align-items:flex-start;gap:8px;padding:7px 2px;border-bottom:.5px solid var(--dsw-alias-border-l1)}
+.rtp-actrow:last-child{border-bottom:0}
+.rtp-actdot{flex:0 0 auto;width:6px;height:6px;margin-top:6px;border-radius:50%}
+.rtp-actmain{flex:1 1 auto;min-width:0}
+.rtp-acttext{font-size:13.5px;line-height:1.45;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.rtp-actmeta{margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
 .rtp-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:60;padding:7px 12px;border-radius:8px;font-size:14px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);border:.5px solid var(--dsw-alias-border-l2);box-shadow:var(--dsw-shadow-lv2)}
 .rtp-skel{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--dsw-alias-bg-layer-2) 25%,var(--dsw-alias-bg-layer-3) 37%,var(--dsw-alias-bg-layer-2) 63%);background-size:400% 100%;animation:rtp-shine 1.2s ease-in-out infinite}
 @keyframes rtp-shine{0%{background-position:100% 0}100%{background-position:0 0}}
@@ -1084,7 +1159,8 @@ function statusLabel(status) {
           props.onToggle()
         }
       }
-      return h('section', { className: 'rtp-section', id: props.id }, [
+      const fixed = props.fixedHeight === true && !collapsed
+      return h('section', { className: fixed ? 'rtp-section rtp-fixed' : 'rtp-section', id: props.id }, [
         h('div', head, [
           collapsible
             ? h('svg', {
@@ -1260,7 +1336,7 @@ function statusLabel(status) {
     /* Folded sections are a local display preference: they survive a reload and
      * never travel through the project store. */
     const FOLDED_KEY = 'dsh-research-team-panel:folded-v1'
-    const FOLDED_SECTIONS = ['team', 'arch', 'cards', 'runs', 'literature']
+    const FOLDED_SECTIONS = ['team', 'arch', 'cards', 'runs', 'literature', 'activity']
     /* Literature categories fold independently; only the open ids are stored. */
     const LIT_OPEN_KEY = 'dsh-research-team-panel:lit-open-v1'
     const CATEGORY_ID_LIMIT = 60
@@ -2330,6 +2406,7 @@ function statusLabel(status) {
       }
       const cardsSection = h(Section, {
         key: 'cards',
+        fixedHeight: true,
         title: t('工作项'),
         collapsed: folded.cards === true,
         onToggle: () => toggleSection('cards'),
@@ -2384,6 +2461,7 @@ function statusLabel(status) {
       }, [reloadKey, ignoredReload])
       const runsSection = h(Section, {
         key: 'runs',
+        fixedHeight: true,
         title: t('实验'),
         collapsed: folded.runs === true,
         onToggle: () => toggleSection('runs'),
@@ -2455,6 +2533,7 @@ function statusLabel(status) {
                 atButton('ref', referenceOfRun(entry))
               ]),
               open ? h('div', { key: 'x', className: 'rtp-itemextra rtp-rowextra' }, [
+                readinessChips(entry),
                 Number.isFinite(entry.priority) ? h('div', { key: 'priority' }, tf('优先级 {priority}', entry)) : null,
                 entry.owner || entry.eta ? h('div', { key: 'contact' }, runContact(entry)) : null,
                 entry.blocker ? h('div', { key: 'blocker' }, tf('阻塞：{text}', { text: entry.blocker })) : null,
@@ -2484,6 +2563,7 @@ function statusLabel(status) {
 
       const literatureSection = h(Section, {
         key: 'literature',
+        fixedHeight: true,
         title: t('文献'),
         collapsed: folded.literature === true,
         onToggle: () => toggleSection('literature')
@@ -2572,11 +2652,47 @@ function statusLabel(status) {
                   ])
                 })))
 
+      const activityRows = (Array.isArray(state?.activity) ? state.activity : []).slice(0, 15)
+      const activitySection = h(Section, {
+        key: 'activity',
+        fixedHeight: true,
+        title: t('最近动态'),
+        collapsed: folded.activity === true,
+        onToggle: () => toggleSection('activity')
+      },
+        activityRows.length === 0
+          ? [h('div', { key: 'empty', className: 'rtp-empty' }, t('还没有动态'))]
+          : h('div', { key: 'list', className: 'rtp-actlist rtp-items' }, activityRows.map((row, index) => {
+              const type = ['progress', 'decision', 'evidence', 'status'].includes(row?.type) ? row.type : 'progress'
+              const ref = String(row?.ref ?? '').trim()
+              const summary = activitySummary(row)
+              const text = ref === '' ? summary : `${ref}: ${summary}`
+              const meta = [activityTime(row?.at), activityTypeLabel(type), String(row?.by ?? '').trim()].filter(Boolean).join(' · ')
+              return h('div', { key: `${type}:${row?.at || ''}:${ref}:${index}`, className: 'rtp-actrow' }, [
+                h('span', {
+                  key: 'dot',
+                  className: 'rtp-actdot',
+                  style: { background: activityTone(type) },
+                  'aria-hidden': 'true'
+                }),
+                h('div', { key: 'main', className: 'rtp-actmain' }, [
+                  h('div', { key: 'text', className: 'rtp-acttext' }, text),
+                  meta === '' ? null : h('div', { key: 'meta', className: 'rtp-actmeta' }, meta)
+                ])
+              ])
+            })))
+
       const duoOpen = folded.cards !== true && folded.runs !== true
       const cardsAndRuns = h('div', {
         key: 'duo',
         className: duoOpen ? 'rtp-duo is-pair' : 'rtp-duo'
       }, [cardsSection, runsSection])
+
+      const bottomOpen = folded.literature !== true && folded.activity !== true
+      const bottomPair = h('div', {
+        key: 'bottom',
+        className: bottomOpen ? 'rtp-duo is-pair' : 'rtp-duo'
+      }, [literatureSection, activitySection])
 
       const body = state === null && error === ''
         ? h('div', { key: 'skel', className: 'rtp-section' }, [
@@ -2584,7 +2700,7 @@ function statusLabel(status) {
             h('div', { key: 'b', className: 'rtp-skel', style: { width: '86%', height: '13px', marginTop: '12px' } }),
             h('div', { key: 'c', className: 'rtp-skel', style: { width: '64%', height: '10px', marginTop: '10px' } })
           ])
-        : (liteMode ? [archSection, cardsAndRuns, literatureSection] : [teamSection, archSection, cardsAndRuns, literatureSection])
+        : (liteMode ? [archSection, cardsAndRuns, bottomPair] : [teamSection, archSection, cardsAndRuns, bottomPair])
 
       return h('div', { className: 'rtp-root', ref: rootRef }, [
         header,

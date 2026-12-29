@@ -74,6 +74,17 @@ test('a section without a toggle keeps its plain head and body', () => {
   assert.equal(plain.children[1].children[0], body)
 })
 
+test('a fixed-height section carries its fixed class only while open', () => {
+  const Section = sectionFactory()
+  const body = { type: 'div', props: {}, children: [] }
+  const open = Section({ title: '工作项', fixedHeight: true, onToggle: () => {}, children: body })
+  assert.equal(open.props.className, 'rtp-section rtp-fixed')
+  const closed = Section({ title: '工作项', fixedHeight: true, onToggle: () => {}, collapsed: true, children: body })
+  assert.equal(closed.props.className, 'rtp-section')
+  const ordinary = Section({ title: '团队', children: body })
+  assert.equal(ordinary.props.className, 'rtp-section')
+})
+
 test('the head keeps its action controls out of the toggle', () => {
   const Section = sectionFactory()
   let toggled = 0
@@ -88,8 +99,8 @@ test('the head keeps its action controls out of the toggle', () => {
   assert.equal(toggled, 0)
 })
 
-test('the team, architecture, work items, experiments and literature are the collapsible sections', () => {
-  for (const [title, name] of [['团队', 'team'], ['架构', 'arch'], ['工作项', 'cards'], ['实验', 'runs'], ['文献', 'literature']]) {
+test('team, architecture, work items, experiments, literature and recent activity are the collapsible sections', () => {
+  for (const [title, name] of [['团队', 'team'], ['架构', 'arch'], ['工作项', 'cards'], ['实验', 'runs'], ['文献', 'literature'], ['最近动态', 'activity']]) {
     const pattern = new RegExp(
       `title: t\\('${title}'\\),[\\s\\S]{0,140}?collapsed: folded\\.${name} === true,[\\s\\S]{0,90}?onToggle: \\(\\) => toggleSection\\('${name}'\\)`
     )
@@ -109,25 +120,60 @@ test('the list sections scroll inside their own taller boxes', () => {
   assert.match(source, /className: 'rtp-lit'/, 'the literature list is not wrapped in the scroller')
 })
 
-test('work items and experiments share a fixed-height row only on a wide sidebar', () => {
+test('work items and experiments split into two columns only on a wide sidebar', () => {
   assert.match(source, /container-name:rtp;container-type:inline-size/, 'the panel is not a query container')
   assert.match(source, /\.rtp-duo\{[^}]*display:grid[^}]*grid-template-columns:minmax\(0,1fr\)/, 'the pair does not stack by default')
   assert.match(source, /\.rtp-duo>\.rtp-section\{[^}]*margin:0/, 'the stacked pair kept the old double margin')
   assert.match(source, /@container rtp \(min-width:720px\)\{[\s\S]*?\.rtp-duo\.is-pair\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, 'a wide pane does not split into two columns')
-  assert.match(source, /\.rtp-duo\.is-pair>\.rtp-section\{[^}]*max-height:520px/, 'the paired cards lost their fixed height cap')
-  assert.match(source, /\.rtp-duo\.is-pair \.rtp-secbody\{[^}]*flex:1 1 auto[^}]*min-height:0/, 'the paired card body cannot fill or shrink inside its cap')
-  assert.match(source, /\.rtp-duo\.is-pair \.rtp-secbody>\.rtp-items,\.rtp-duo\.is-pair \.rtp-secbody>\.rtp-exp\{[^}]*max-height:none/, 'the paired list kept its old shorter cap instead of filling the card')
   assert.match(source, /className: 'rtp-secbody'/, 'the section body has no class for the paired layout')
   assert.match(source, /const duoOpen = folded\.cards !== true && folded\.runs !== true/, 'a folded card can still enter the pair')
   assert.match(source, /className: duoOpen \? 'rtp-duo is-pair' : 'rtp-duo'/, 'the pair class ignores the folded state')
   assert.match(source, /\[cardsSection, runsSection\]/, 'work items and experiments are not inside the pair wrapper')
-  assert.match(source, /\[teamSection, archSection, cardsAndRuns, literatureSection\]/, 'the pair wrapper is not between architecture and literature')
+  assert.match(source, /\[teamSection, archSection, cardsAndRuns, bottomPair\]/, 'the bottom pair wrapper is not between architecture and literature')
+})
+
+test('the four main cards keep a fixed 520px height while open at every width', () => {
+  assert.match(source, /\.rtp-section\.rtp-fixed\{[^}]*display:flex[^}]*flex-direction:column[^}]*height:520px/, 'the fixed card height rule is missing')
+  assert.match(source, /\.rtp-section\.rtp-fixed \.rtp-secbody\{[^}]*flex:1 1 auto[^}]*min-height:0/, 'the fixed card body cannot fill its height')
+  assert.match(source, /\.rtp-section\.rtp-fixed \.rtp-secbody>\.rtp-items,\.rtp-section\.rtp-fixed \.rtp-secbody>\.rtp-exp,\.rtp-section\.rtp-fixed \.rtp-secbody>\.rtp-lit\{[^}]*max-height:none/, 'a fixed card list kept its old cap')
+  for (const [name, title] of [['cards', '工作项'], ['runs', '实验'], ['literature', '文献'], ['activity', '最近动态']]) {
+    const pattern = new RegExp(
+      `const ${name}Section = h\\(Section, \\{[\\s\\S]{0,140}?fixedHeight: true,[\\s\\S]{0,140}?title: t\\('${title}'\\)`
+    )
+    assert.match(source, pattern, `${title} is not marked fixedHeight`)
+  }
+  for (const name of ['team', 'arch']) {
+    const start = source.indexOf(`const ${name}Section = h(Section, {`)
+    assert.notEqual(start, -1, `${name} section is missing`)
+    const block = source.slice(start, start + 1000)
+    assert.doesNotMatch(block, /fixedHeight: true/, `${name} must keep its content height`)
+  }
+})
+
+test('literature and recent activity share the bottom pair', () => {
+  assert.match(source, /const bottomOpen = folded\.literature !== true && folded\.activity !== true/, 'a folded bottom section can still enter the pair')
+  assert.match(source, /const bottomPair = h\('div', \{[\s\S]{0,140}?className: bottomOpen \? 'rtp-duo is-pair' : 'rtp-duo'/, 'the bottom pair class ignores the folded state')
+  assert.match(source, /\[literatureSection, activitySection\]/, 'literature and activity are not inside the bottom pair wrapper')
+  assert.match(source, /className: 'rtp-actlist rtp-items'/, 'recent activity is not wrapped in the shared scroller')
+  assert.match(source, /Array\.isArray\(state\?\.activity\)/, 'the panel does not read the activity feed from state')
+  assert.match(source, /activitySummary\(row\)/, 'activity summaries are not rendered through the formatter')
 })
 
 test('expanded work items scroll their children without shrinking rows or limiting their count', () => {
   assert.match(source, /\.rtp-subitems\{[^}]*max-height:min\(320px,40vh\)[^}]*overflow-y:auto/)
   assert.match(source, /\.rtp-subrow\{[^}]*flex:0 0 auto/)
   assert.match(source, /className: 'rtp-subitems'[^\n]*kids\.map\(/)
+})
+
+test('expanded experiments start with the four readiness chips', () => {
+  assert.match(
+    source,
+    /function readinessChips\(entry\) \{[\s\S]{0,700}?\['代码', entry\.codeReady === true\][\s\S]{0,180}?\['配置', entry\.configReady === true\][\s\S]{0,180}?\['启动', entry\.launcherReady === true\][\s\S]{0,180}?\['复核', entry\.reviewReady === true\]/
+  )
+  assert.match(source, /key: 'x', className: 'rtp-itemextra rtp-rowextra' \}, \[\s*readinessChips\(entry\),/, 'readiness chips do not lead the expanded experiment details')
+  assert.match(source, /className: ok \? 'rtp-ready is-ok' : 'rtp-ready'/, 'readiness chips lost their ready/unmet state class')
+  assert.match(source, /\.rtp-ready-row\{[^}]*display:flex[^}]*flex-wrap:wrap/, 'the readiness chips do not wrap in a narrow panel')
+  assert.match(source, /\.rtp-ready\.is-ok\{[^}]*state-success-primary/, 'a recorded readiness check is not toned green')
 })
 
 test('a list scroll box hands the leftover wheel to the panel', () => {
@@ -271,9 +317,9 @@ test('the host keeps the folded set under ~/.dsh and reads it back', async () =>
   const file = path.join(root, 'panel-ui.json')
   assert.deepEqual(readPanelUi({ file }).folded, {}, 'a missing file must read as nothing folded')
 
-  writePanelUi({ folded: { team: true, arch: true, runs: true, nonsense: true } }, { file })
-  assert.deepEqual(readPanelUi({ file }).folded, { team: true, arch: true, runs: true }, 'only the known sections are kept')
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { folded: { team: true, arch: true, runs: true } })
+  writePanelUi({ folded: { team: true, arch: true, runs: true, activity: true, nonsense: true } }, { file })
+  assert.deepEqual(readPanelUi({ file }).folded, { team: true, arch: true, runs: true, activity: true }, 'only the known sections are kept')
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { folded: { team: true, arch: true, runs: true, activity: true } })
 
   writePanelUi({ folded: { arch: true } }, { file })
   assert.deepEqual(readPanelUi({ file }).folded, { arch: true }, 'an unfolded section is dropped, not merged')

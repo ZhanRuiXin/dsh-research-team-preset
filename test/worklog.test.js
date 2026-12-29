@@ -18,6 +18,7 @@ const {
   claimItem,
   decideItem,
   gateItem,
+  listActivity,
   listDecisions,
   listEvidence,
   listItems,
@@ -517,4 +518,31 @@ test('advisor mode sends new blockers to the advisor and leaves old ones alone',
   assert.equal(kept.item.status, 'blocked')
   writeWorklogSettings(dir, { blockedMode: 'human' })
   assert.equal(upsertItem(dir, { id: 'b-2', title: 'Second', status: 'blocked', blocked: 'waiting', kind: 'gated' }).item.status, 'blocked')
+})
+
+test('recent activity merges progress, decisions, evidence and status history newest first', (t) => {
+  const dir = project(t)
+  upsertItem(dir, { id: 'a-1', title: 'First', owner: 'designer', kind: 'gated' })
+  claimItem(dir, { id: 'a-1', owner: 'designer' })
+  appendProgress(dir, { note: 'checked the baseline', item: 'a-1', by: 'designer' })
+  appendDecision(dir, { decision: 'choose the smaller batch', reason: 'lower cost', by: 'lead' })
+  appendEvidence(dir, { claim: 'the baseline reproduces', source: 'runs/a-1/summary.md', by: 'reviewer' })
+
+  const rows = listActivity(dir, 20)
+  assert.deepEqual(new Set(rows.map((row) => row.type)), new Set(['progress', 'decision', 'evidence', 'status']))
+  for (let index = 1; index < rows.length; index += 1) {
+    assert.ok(String(rows[index - 1].at) >= String(rows[index].at), 'activity is not newest first')
+  }
+  const progress = rows.find((row) => row.type === 'progress')
+  assert.equal(progress.ref, 'a-1')
+  assert.equal(progress.by, 'designer')
+  assert.equal(progress.summary, 'checked the baseline')
+  const decision = rows.find((row) => row.type === 'decision')
+  assert.match(decision.summary, /choose the smaller batch — lower cost/)
+  const evidence = rows.find((row) => row.type === 'evidence')
+  assert.equal(evidence.ref, 'runs/a-1/summary.md')
+  const status = rows.find((row) => row.type === 'status')
+  assert.equal(status.ref, 'a-1')
+  assert.match(status.summary, /new -> in_progress|todo -> in_progress/)
+  assert.equal(listActivity(dir, 2).length, 2)
 })

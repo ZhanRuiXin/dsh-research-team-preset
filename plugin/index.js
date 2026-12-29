@@ -38,6 +38,7 @@ import {
   claimItem,
   gateItem,
   listDecisions,
+  listActivity,
   listDesigns,
   listEvidence,
   listItems,
@@ -1525,7 +1526,7 @@ export function worklogItem(root, id) {
   return { item: { ...item } }
 }
 
-const FOLDED_SECTIONS = ['team', 'arch', 'cards', 'runs', 'literature']
+const FOLDED_SECTIONS = ['team', 'arch', 'cards', 'runs', 'literature', 'activity']
 const LITERATURE_CATEGORY_ID_LIMIT = 60
 
 /* Folded sections are a display preference for this machine: one file under
@@ -1735,6 +1736,7 @@ export function buildPanelState(root, options = {}) {
     folded: panelUi.folded,
     literatureOpen: panelUi.literatureOpen,
     worklog: plan,
+    activity: listActivity(root, 30),
     cards,
     itemsTotal: items.length,
     finishedItems: finished.length,

@@ -4,7 +4,7 @@
 
 **一個把單一工作階段變成小型、協同研究團隊的 DSH agent preset。**
 
-**版本 0.6.1** · **更新 2026-12-26**
+**版本 0.6.2** · **更新 2026-12-29**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <strong>繁體中文</strong> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -81,20 +81,20 @@ Research Team Mode 是**profile 層級的 DSH bundle**。此 bundle 不會安裝
 
 1. **在目標 profile 中啟用必要的 bundle**：Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness)。上述可選整合可以現在或稍後加入。
 2. 開啟 **設定 → 外掛**，點擊 **新增**。
-3. 貼上安裝來源：npm 套件用 `dsh-research-team-preset@0.6.1`；固定原始碼用 `github:ZhanRuiXin/dsh-research-team-preset#v0.6.1`；本機 checkout 用 `link:/absolute/path/to/dsh-research-team-preset`。
+3. 貼上安裝來源：npm 套件用 `dsh-research-team-preset@0.6.2`；固定原始碼用 `github:ZhanRuiXin/dsh-research-team-preset#v0.6.2`；本機 checkout 用 `link:/absolute/path/to/dsh-research-team-preset`。
 4. **重新啟動 DSH。** preset 列與 bundle 的用戶端部分在啟動時載入。
 5. **確認 bundle 在同一個 profile 中已啟用**，然後**開啟新工作階段**，在模式選擇器中選擇 **Research Mode** 或 **Research Team Mode**。
 
 ### 從命令列安裝
 
 ```text
-dsh plugin add dsh-research-team-preset@0.6.1
+dsh plugin add dsh-research-team-preset@0.6.2
 ```
 
 若要固定原始碼而不是從 registry 安裝：
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.1
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.2
 ```
 
 > 此模式是 profile 層級的 bundle：在一個 profile 中安裝不會在另一個 profile 中啟用。每個 profile 都要重複安裝與前置步驟。
@@ -192,7 +192,7 @@ builder 實作該設計，runner 執行該設計，reviewer 在提案關卡檢�
 
 *研究側欄（中性示範資料）：九位成員、依類別分組的架構卡片、含已完成項目的工作項、三條示範實驗和三條合成文獻條目。*
 
-本 preset 會在右側邊欄新增一個「研究面板」分頁。它回答團隊現在在做什麼、卡在哪裡、下一步是什麼：來自計畫的目標、來自 JSON 儲存的作用中工作項（已完成的項目在「已完成」開關之後）、帶有生命週期與核准狀態的執行（已結束的執行在同一個「已完成」開關之後，且只有 `runs/` 下帶有 `manifest.json` 的目錄才算一次執行）、依專案自訂分組顯示的架構卡（每組是一張有邊框的卡片，名稱在固定的左欄，標籤向右換行），以及目前團隊。點擊工作項或實驗可展開該列：工作項會打開完整標題、下一步、阻塞原因、證據與清單；執行會打開它的問題、假設、決策規則、原因與時間。再點一次即可收起。內部步驟若在 `parent` 指名它所服務的關卡工作項，就會巢狀在該工作項內，並在工作項展開時出現；進行中的關卡工作項預設展開。巢狀步驟的行為與頂層列相同——點擊可展開或收起，可同時展開多列——並按可能的執行順序排列：進行中優先，接著是待辦、阻塞、待審查，已完成的排最後，同一組內以最舊的戳記優先。「工作項」標題列還有「阻塞項決策方式」下拉選單：「人工決策」把新的阻塞留給你，「智能決策」把它們送給 advisor，由 advisor 用 `research_decision` 記錄答案，工作項便直接前往議定的下一步，而不是停在阻塞。「文獻」區塊會呈現團隊用 `research_literature` 維護的專案閱讀清單：分類由 agent 定義（相關工作、方法、模型、資料集……），每個 Zotero 條目鍵各一張卡片並顯示論文標題，展開後是帶有 `\cite{key}`、插入聊天輸入框與在 Zotero 中開啟等動作的 markdown 註記。架構、工作項、實驗、文獻與團隊區塊都可以從標題收起（展開時向下箭頭，收起時向右箭頭），並在這台機器上記住該狀態；它們在各自較高的卡片內捲動，列表到達第一列或最後一列後，滾輪會繼續捲動整個面板。每個文獻分類各自摺疊且預設摺疊，展開的集合會記在這台機器上；工作項與實驗列帶有 @ 按鈕，可把簡短參照插入聊天輸入框。
+本 preset 會在右側邊欄新增一個「研究面板」分頁。它回答團隊現在在做什麼、卡在哪裡、下一步是什麼：來自計畫的目標、來自 JSON 儲存的作用中工作項（已完成的項目在「已完成」開關之後）、帶有生命週期與核准狀態的執行（已結束的執行在同一個「已完成」開關之後，且只有 `runs/` 下帶有 `manifest.json` 的目錄才算一次執行）、依專案自訂分組顯示的架構卡（每組是一張有邊框的卡片，名稱在固定的左欄，標籤向右換行），以及目前團隊。點擊工作項或實驗可展開該列：工作項會打開完整標題、下一步、阻塞原因、證據與清單；執行會打開它的問題、假設、決策規則、原因與時間。再點一次即可收起。內部步驟若在 `parent` 指名它所服務的關卡工作項，就會巢狀在該工作項內，並在工作項展開時出現；進行中的關卡工作項預設展開。巢狀步驟的行為與頂層列相同——點擊可展開或收起，可同時展開多列——並按可能的執行順序排列：進行中優先，接著是待辦、阻塞、待審查，已完成的排最後，同一組內以最舊的戳記優先。「工作項」標題列還有「阻塞項決策方式」下拉選單：「人工決策」把新的阻塞留給你，「智能決策」把它們送給 advisor，由 advisor 用 `research_decision` 記錄答案，工作項便直接前往議定的下一步，而不是停在阻塞。「文獻」區塊會呈現團隊用 `research_literature` 維護的專案閱讀清單：分類由 agent 定義（相關工作、方法、模型、資料集……），每個 Zotero 條目鍵各一張卡片並顯示論文標題，展開後是帶有 `\cite{key}`、插入聊天輸入框與在 Zotero 中開啟等動作的 markdown 註記。架構、工作項、實驗、文獻與團隊區塊都可以從標題收起（展開時向下箭頭，收起時向右箭頭），並在這台機器上記住該狀態；它們在各自較高的卡片內捲動，列表到達第一列或最後一列後，滾輪會繼續捲動整個面板。每個文獻分類各自摺疊且預設摺疊，展開的集合會記在這台機器上；工作項與實驗列帶有 @ 按鈕，可把簡短參照插入聊天輸入框。 新增的「最近動態」區把進展、決策、證據與工作項狀態變更按最新在前合併，並在「文獻」旁形成底部雙欄；兩塊都展開時並排，任一收起時另一塊回到整行，兩塊仍可分別摺疊。
 
 架構卡片是以 JSON 形式存放在 `.research/architecture/` 下的節點與連線圖，一張卡片一個檔案。agent 用 `research_architecture` 工具讀取與更新它們，因此圖能與設計保持同步，而不是飄移在簡報裡。圖是為 agent 排版：儲存時會量測每個標籤，並用 dagre 放置方塊，偏好由左至右的流向，只有在側欄中明顯更易讀時才退回由上至下，因此沒有任何東西是手工定位的。在此排版出現前儲存的卡片，會在面板讀取時以同樣方式重新排版。由於 agent 看不見算繪後的畫面，`op=check` 會以數值稽核結果——重疊或過近的方塊、超出畫布的方塊、交叉的連線，以及穿過方塊的連線——而 `op=arrange` 會重新排版一張編輯無法挽救的卡片。卡片在面板內以互動式 React Flow 畫布呈現：每個節點會在其標題上方顯示彩色的類型徽章，然後是最多三行描述；連線帶有標籤；懸停在節點上時，會在摘要上方以兩個方框徽章顯示其類型與 id；拖曳或平移畫布會收起懸停卡，直到拖曳結束；在節點上拖出選取框可選取它們，選取內容可以引用到對話中；任何值得保留的內容都會以註記形式存在卡片上，agent 在回答前會先讀取。工作項可以在其 `architectures` 關聯清單中指名架構卡；展開的工作項會以按鈕顯示它們，點擊一個會展開架構區塊並開啟該卡片。卡片與節點描述是上限 120 字的摘要；懸停卡顯示完整摘要，較長的細節屬於註記。安裝了 `dsh-better-sidebar` 時，此分頁會透過它註冊，否則退回原生右側邊欄。
 

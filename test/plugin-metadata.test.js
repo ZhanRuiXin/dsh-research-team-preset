@@ -47,9 +47,10 @@ test('the bundle declares the DSH versions it was checked against', () => {
   const manifest = readJson('package.json')
   assert.equal(typeof manifest.engines?.dsh, 'string', 'engines.dsh is the only DSH compatibility gate')
   // A prerelease lower bound must carry its suffix, otherwise the running
-  // alpha is rejected by an otherwise matching range. 0.4.0-alpha.1 is the
-  // first release with the environment-backed workspace model this bundle reads.
-  assert.equal(manifest.engines.dsh, '^0.4.0-alpha.1')
+  // alpha is rejected by an otherwise matching range. 0.4.1-alpha.1 is the
+  // release whose Agent Mode tools (CUA, cordis and document) and model discovery
+  // this bundle's presets mount.
+  assert.equal(manifest.engines.dsh, '^0.4.1-alpha.1')
 })
 
 test('each locale carries a title and a description with the entry points', () => {

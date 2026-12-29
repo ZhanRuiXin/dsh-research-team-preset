@@ -39,6 +39,15 @@ test('the persona is the shared core with no role duties baked in', () => {
   assert.doesNotMatch(core, /todo_write|TodoWrite|todo list/i)
 })
 
+test('both research prompts name the Agent Mode CUA binding', () => {
+  const core = prompt.corePrompt()
+  assert.match(core, /Use `tools\.cua` for CUA when exposed\./)
+  assert.doesNotMatch(core, /tools\.cua_run_code/)
+  const lite = prompt.litePrompt()
+  assert.match(lite, /load `computer-use`, use `tools\.cua`/)
+  assert.doesNotMatch(lite, /tools\.cua_run_code/)
+})
+
 test('the reviewer can run a fresh final review and fall back at the depth limit', () => {
   const reviewer = readFileSync(new URL('../prompt/roles/reviewer.md', import.meta.url), 'utf8')
   assert.match(reviewer, /## Final independent review/)

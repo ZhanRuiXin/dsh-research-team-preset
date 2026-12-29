@@ -4,7 +4,7 @@
 
 **Пресет агента DSH, превращающий одну сессию в небольшую слаженную исследовательскую команду.**
 
-**Версия 0.6.2** · **Обновлено 2026-12-29**
+**Версия 0.6.3** · **Обновлено 2026-12-30**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <strong>Русский</strong> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -62,9 +62,10 @@ Research Team Mode — это **бандл DSH уровня профиля**. Б
 
 | Возможность | Провайдер | Примечания |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | Разработано для `0.4.0-alpha.1`; другие версии могут работать, но не гарантируются |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | Разработано для `0.4.1-alpha.1`; другие версии могут работать, но не гарантируются |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | Делит DAG задач и ожидание изменений в дереве subagent; участники — продолжаемые дочерние subagent, а пресет записывает работу в собственный worklog. Сессии в режиме Research Team Mode получают включённое командное взаимодействие, включая старые рабочие пространства, поэтому переключатель «Совместная работа агентов» не нужно задавать вручную; Research Mode его не включает и не требует этого пакета. |
 | Среда PTC | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) и [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | Входит в базовый DSH; включает `run_code` |
+| Паритет с Agent Mode | [`@deepseek-ai/dsh-tool-cua`](https://github.com/deepseek-ai/deepseek-harness), [`@deepseek-ai/dsh-tool-cordis`](https://github.com/deepseek-ai/deepseek-harness), [`@deepseek-ai/dsh-tool-document`](https://github.com/deepseek-ai/deepseek-harness) | Оба пресета, Research Mode и Research Team Mode, монтируют официальные инструменты Agent Mode: `cua` (`tools.cua` в PTC), `cordis_inspect`, инструменты Office `document_render`, `document_convert` и `document_recalculate`, встроенный каталог навыков DSH через `skill-filesystem` и обнаружение моделей для subagent. CUA требует нативной возможности Computer Use на хосте; без неё официальная строка отзывает инструмент и его навык. В DSH 0.4.1 Agent Mode остаётся единственным видимым нативным режимом, а Research Mode и Research Team Mode — отдельными пресетами-бандлами. |
 
 **Необязательные интеграции.** Это плагины других авторов. Пресет работает без них и ничего не устанавливает; добавьте плагин только для того, чтобы связать с ним команду:
 
@@ -81,20 +82,20 @@ Research Team Mode — это **бандл DSH уровня профиля**. Б
 
 1. **Включите необходимые бандлы** в целевом профиле: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). Необязательные интеграции выше можно добавить сейчас или позже.
 2. Откройте **Настройки → Плагины** и нажмите **Добавить**.
-3. Вставьте источник установки: `dsh-research-team-preset@0.6.2` для пакета npm, `github:ZhanRuiXin/dsh-research-team-preset#v0.6.2`, чтобы закрепить исходный код, или `link:/absolute/path/to/dsh-research-team-preset` для локального чекаута.
+3. Вставьте источник установки: `dsh-research-team-preset@0.6.3` для пакета npm, `github:ZhanRuiXin/dsh-research-team-preset#v0.6.3`, чтобы закрепить исходный код, или `link:/absolute/path/to/dsh-research-team-preset` для локального чекаута.
 4. **Перезапустите DSH.** Строки пресета и клиентская часть бандла загружаются при старте.
 5. **Убедитесь, что бандл включён** в том же профиле, затем **откройте новую сессию** и выберите **Research Mode** или **Research Team Mode** в выборе режима.
 
 ### Установка из командной строки
 
 ```text
-dsh plugin add dsh-research-team-preset@0.6.2
+dsh plugin add dsh-research-team-preset@0.6.3
 ```
 
 Чтобы закрепить исходный код вместо реестра:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.2
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.3
 ```
 
 > Режим является бандлом уровня профиля: установка в одном профиле не включает его в другом. Повторите установку и предварительные условия для каждого профиля.

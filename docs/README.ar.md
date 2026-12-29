@@ -4,7 +4,7 @@
 
 **إعداد وكيل في DSH يحوّل جلسة واحدة إلى فريق بحث صغير ومنسّق.**
 
-**الإصدار 0.6.2** · **آخر تحديث 2026-12-29**
+**الإصدار 0.6.3** · **آخر تحديث 2026-12-30**
 
 <p align="center"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <strong>العربية</strong> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -62,9 +62,10 @@
 
 | القدرة | المزوّد | ملاحظات |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | طُوِّر على `0.4.0-alpha.1`؛ قد تعمل إصدارات أخرى، لكن ذلك غير مضمون |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | طُوِّر على `0.4.1-alpha.1`؛ قد تعمل إصدارات أخرى، لكن ذلك غير مضمون |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | تتيح مشاركة DAG المهام وانتظارات التغيير عبر شجرة subagent؛ والزملاء أبناء subagent قابلون للاستمرار، ويسجّل الإعداد المسبق العمل في سجل العمل الخاص به. تُفتح جلسات Research Team Mode بتعاون الفريق مفعّلًا، بما في ذلك مساحات العمل الأقدم، فلا يلزم ضبط مفتاح `Agent teamwork` يدويًا؛ أما Research Mode فلا يفعّله ولا يحتاج هذه الحزمة. |
 | بيئة PTC | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) و[`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | جزء من أساس DSH؛ يتيح `run_code` |
+| تكافؤ Agent Mode | [`@deepseek-ai/dsh-tool-cua`](https://github.com/deepseek-ai/deepseek-harness), [`@deepseek-ai/dsh-tool-cordis`](https://github.com/deepseek-ai/deepseek-harness), [`@deepseek-ai/dsh-tool-document`](https://github.com/deepseek-ai/deepseek-harness) | يثبّت كل من Research Mode وResearch Team Mode أدوات Agent Mode الرسمية: `cua` (`tools.cua` في PTC)، و`cordis_inspect`، وأدوات Office ‏`document_render` و`document_convert` و`document_recalculate`، ودليل مهارات DSH المدمج عبر `skill-filesystem`، واكتشاف نموذج subagent. تتطلب CUA قدرة Computer Use الأصلية في المضيف؛ ومن دونها يسحب الصف الرسمي الأداة ومهارتها. يُبقي DSH 0.4.1 على Agent Mode بوصفه الوضع الأصلي المرئي الوحيد، بينما يظل Research Mode وResearch Team Mode إعدادين مسبقين مستقلين للحزمة. |
 
 **تكاملات اختيارية.** هذه إضافات من مؤلفين آخرين. يعمل الإعداد المسبق بدونها ولا يثبّتها؛ أضف واحدة فقط لربط الفريق بها:
 
@@ -81,20 +82,20 @@
 
 1. **فعّل الحزم المطلوبة** في ملف التعريف الهدف: Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness). ويمكن إضافة التكاملات الاختيارية أعلاه الآن أو لاحقًا.
 2. افتح **الإعدادات ← الإضافات** واضغط **إضافة**.
-3. الصق مواصفة التثبيت: `dsh-research-team-preset@0.6.2` لحزمة npm، أو `github:ZhanRuiXin/dsh-research-team-preset#v0.6.2` لتثبيت المصدر، أو `link:/absolute/path/to/dsh-research-team-preset` لنسخة محلية.
+3. الصق مواصفة التثبيت: `dsh-research-team-preset@0.6.3` لحزمة npm، أو `github:ZhanRuiXin/dsh-research-team-preset#v0.6.3` لتثبيت المصدر، أو `link:/absolute/path/to/dsh-research-team-preset` لنسخة محلية.
 4. **أعد تشغيل DSH.** تُحمَّل صفوف الإعداد المسبق والجزء العميل من الحزمة عند بدء التشغيل.
 5. **تحقق من تفعيل الحزمة** في ملف التعريف نفسه، ثم **افتح جلسة جديدة** واختر **Research Mode** أو **Research Team Mode** في محدِّد الوضع.
 
 ### التثبيت من سطر الأوامر
 
 ```text
-dsh plugin add dsh-research-team-preset@0.6.2
+dsh plugin add dsh-research-team-preset@0.6.3
 ```
 
 لتثبيت المصدر بدلًا من السجل:
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.2
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.3
 ```
 
 > الوضع هو حزمة على مستوى profile: تثبيته في ملف تعريف لا يفعّله في ملف آخر. أعد خطوات التثبيت والمتطلبات المسبقة لكل ملف تعريف.

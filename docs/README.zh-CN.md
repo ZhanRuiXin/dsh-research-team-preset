@@ -4,7 +4,7 @@
 
 **一个 DSH agent preset，把一次会话变成一个小型、协同工作的研究团队。**
 
-**版本 0.6.2** · **更新 2026-12-29**
+**版本 0.6.3** · **更新 2026-12-30**
 
 <p align="center"><a href="../README.md">English</a> · <strong>简体中文</strong> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a></p>
 
@@ -62,9 +62,10 @@ Research Team Mode 是一个 **profile 级 DSH bundle**。它不会安装或启�
 
 | 能力 | 提供方 | 说明 |
 | --- | --- | --- |
-| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | 基于 `0.4.0-alpha.1` 开发；其他版本可能可用，但不保证 |
+| DSH | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.4.x` | 基于 `0.4.1-alpha.1` 开发；其他版本可能可用，但不保证 |
 | Agent Teams | [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness) | 在子智能体树内共享任务 DAG 与变更等待；队友是可继续的子智能体，本预设把工作记录在自己的工作日志里。Research Team Mode的会话（较早的工作区也包括在内）会启用团队协作，因此「智能体团队协作」开关不必手工设置；Research Mode不启用它，也不需要此 bundle。 |
 | PTC 运行时 | [`@deepseek-ai/dsh-tool-registry-ptc`](https://github.com/deepseek-ai/deepseek-harness) 和 [`@deepseek-ai/dsh-ptc-runtime-node`](https://github.com/deepseek-ai/deepseek-harness) | DSH 基础组件的一部分；用于启用 `run_code` |
+| Agent Mode 对等能力 | [`@deepseek-ai/dsh-tool-cua`](https://github.com/deepseek-ai/deepseek-harness), [`@deepseek-ai/dsh-tool-cordis`](https://github.com/deepseek-ai/deepseek-harness), [`@deepseek-ai/dsh-tool-document`](https://github.com/deepseek-ai/deepseek-harness) | Research Mode 与 Research Team Mode 都挂载官方 Agent Mode 工具：`cua`（在 PTC 中为 `tools.cua`）、`cordis_inspect`、Office 工具 `document_render`、`document_convert` 和 `document_recalculate`、通过 `skill-filesystem` 提供的内置 DSH 技能目录，以及子代理的模型发现。CUA 需要宿主原生的 Computer Use 能力；缺少该能力时，官方行会撤下工具及其技能。在 DSH 0.4.1 中，Agent Mode 是唯一可见的原生模式，Research Mode 与 Research Team Mode 仍是独立的 bundle preset。 |
 
 **可选联动插件。** 这些是他人开发的插件。本 preset 不依赖它们，也不会安装它们；安装只为与团队联动：
 
@@ -81,20 +82,20 @@ Research Team Mode 是一个 **profile 级 DSH bundle**。它不会安装或启�
 
 1. **在目标 profile 中启用所需的 bundle**：Agent Teams [`@deepseek-ai/dsh-agent-team`](https://github.com/deepseek-ai/deepseek-harness)。上面的可选联动插件可以现在加，也可以稍后再加。
 2. 打开 **设置 → 插件**，点击 **添加**。
-3. 粘贴安装源：npm 包用 `dsh-research-team-preset@0.6.2`；固定源码用 `github:ZhanRuiXin/dsh-research-team-preset#v0.6.2`；本地 checkout 用 `link:/absolute/path/to/dsh-research-team-preset`。
+3. 粘贴安装源：npm 包用 `dsh-research-team-preset@0.6.3`；固定源码用 `github:ZhanRuiXin/dsh-research-team-preset#v0.6.3`；本地 checkout 用 `link:/absolute/path/to/dsh-research-team-preset`。
 4. **重启 DSH。** preset 行与 bundle 的客户端部分在启动时加载。
 5. **确认 bundle 在同一 profile 中已启用**，然后**新建会话**，在模式选择器中选择 **Research Mode** 或 **Research Team Mode**。
 
 ### 从命令行安装
 
 ```text
-dsh plugin add dsh-research-team-preset@0.6.2
+dsh plugin add dsh-research-team-preset@0.6.3
 ```
 
 若要固定源码而不是从 registry 安装：
 
 ```text
-dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.2
+dsh plugin add github:ZhanRuiXin/dsh-research-team-preset#v0.6.3
 ```
 
 > 该模式是 profile 级 bundle：在一个 profile 中安装不会在另一个 profile 中启用。每个 profile 都要重复安装与前置步骤。

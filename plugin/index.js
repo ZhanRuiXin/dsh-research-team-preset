@@ -22,7 +22,7 @@ import { execFile, spawn as spawnProcess } from 'node:child_process'
 import fs from 'node:fs'
 import { checks, pipelineParams, policyRequest, readPolicy, registration, stopAssessment } from './policy.js'
 import { hasApproval, pipelineFields, runArchitectures, summarizePipeline } from './pipeline.js'
-import { architectureDir, readArchitectureCard, sanitizeCardId, setArchitectureArchived } from './architecture-store.js'
+import { ARCH_ACTIVE_MAX, activeArchitectureCount, architectureArchiveHint, architectureDir, readArchitectureCard, sanitizeCardId, setArchitectureArchived } from './architecture-store.js'
 import { autoArchiveEnabled, finishPendingArchives, removalError, setAutoArchive } from './architecture-life.js'
 export { setPolicy } from './policy.js'
 import os from 'node:os'
@@ -1028,6 +1028,9 @@ export function saveArchitectureCard(root, input, expectedVersion) {
   if (overflow.length > 0) {
     return { error: `${overflow.join('; ')}. Keep descriptions to ${ARCH_DESC_MAX} characters and move longer detail into notes.` }
   }
+  if (previous === undefined && activeArchitectureCount(root) >= ARCH_ACTIVE_MAX) {
+    return { error: `Active architecture card limit reached (${ARCH_ACTIVE_MAX}). Archive an obsolete card with research_architecture op=archive before creating another.` }
+  }
   const normalized = normalizeArchitectureCard({ ...input, id }, previous)
   if (normalized.error !== undefined) return normalized
   const laid = layoutArchitectureCard(normalized)
@@ -1856,16 +1859,16 @@ async function sessionProjectRoot(ctx, sessionId) {
   }
 }
 
-function renderArchitecture(value, args) {
+export function renderArchitecture(value, args) {
   if (value !== null && typeof value === 'object' && typeof value.error === 'string') {
     return [{ type: 'text', text: value.error }]
   }
   if (Array.isArray(value)) {
     if (value.length === 0) return [{ type: 'text', text: 'No architecture cards yet.' }]
-    return [{
-      type: 'text',
-      text: value.map((card) => `${card.id} v${card.version}  [${card.group || '架构'}] ${card.title}${card.archived === true ? ' [archived]' : ''} (${card.nodes.length} nodes, ${card.notes.length} notes)`).join(NL)
-    }]
+    const lines = [value.map((card) => `${card.id} v${card.version}  [${card.group || '架构'}] ${card.title}${card.archived === true ? ' [archived]' : ''} (${card.nodes.length} nodes, ${card.notes.length} notes)`).join(NL)]
+    const hint = architectureArchiveHint(value.filter((card) => card.archived !== true).length)
+    if (hint !== '') lines.push(hint)
+    return [{ type: 'text', text: lines.join(NL) }]
   }
   if (value.removed === true) {
     return [{ type: 'text', text: `Removed architecture card "${value.id}".` }]
@@ -1878,16 +1881,15 @@ function renderArchitecture(value, args) {
     ]
     for (const issue of value.issues ?? []) lines.push(`- ${issue.message}`)
     if (value.moved !== undefined) lines.push(`Moved: ${value.moved.length === 0 ? 'nothing' : value.moved.join(', ')}`)
+    if (typeof value.archiveHint === 'string' && value.archiveHint !== '') lines.push(value.archiveHint)
     return [{ type: 'text', text: lines.join(NL) }]
   }
   if (args.op === 'get') {
     return [{ type: 'text', text: JSON.stringify(value, null, 2) }]
   }
   if (Array.isArray(value.nodes)) {
-    return [{
-      type: 'text',
-      text: `${value.id} v${value.version}: ${value.title} (${value.nodes.length} nodes, ${value.edges.length} edges, ${value.notes.length} notes)`
-    }]
+    const text = `${value.id} v${value.version}: ${value.title} (${value.nodes.length} nodes, ${value.edges.length} edges, ${value.notes.length} notes)${typeof value.archiveHint === 'string' && value.archiveHint !== '' ? NL + value.archiveHint : ''}`
+    return [{ type: 'text', text }]
   }
   return [{ type: 'text', text: JSON.stringify(value, null, 2) }]
 }
@@ -2918,7 +2920,7 @@ export function apply(ctx, config = {}) {
   const disposeArchitecture = ctx.tools.register({
     name: 'research_architecture',
     description:
-      'Read or update the architecture cards shown in the Research sidebar: the diagrams of this project, stored as JSON under .research/architecture/<id>.json. A project names its own groups, one group per aspect it wants to show (for example method, implementation, data or training), and the panel draws one chip row per group; put every card in the group it belongs to. Use op=list to see them, op=get to read one, op=save to create or update, op=check to audit the layout, op=arrange to re-lay it out automatically, op=remove to delete, op=archive to retire one and op=restore to bring it back. A card is a node/edge graph with absolute coordinates, a specific short title shown on its chip and a description shown in the chip hover card, and it already sits in its group row, so do not repeat the group name as a prefix (write Analysis path, not Implementation: Analysis path); before updating an existing card, read it and pass expectedVersion so a concurrent edit is not overwritten. Tag each node with its role when it is clear: `input` for an external source, `data` for a dataset or preprocessing step, `module` for an ordinary step (the default), `output` for a result, `loss` for an objective, and `note` for an annotation; the kind selects the accent and badge, so leaving every node at module makes the diagram uniform. op=archive retires a card without deleting it, and an archived card is hidden from the panel until op=restore brings it back. The user can select nodes in the sidebar and quote them into the conversation composer; when the point should stay with the card, record it in `notes` with op=save, and read the card before answering it. ' + (liteMode ? 'You own every architecture card in this mode: keep each card current in its project group with accurate coordinates, descriptions and notes, and have a fresh-context temporary subagent read the relevant cards before a results review.' : 'The designer owns the method card and the builder owns the implementation card; the advisor reads both before a review, and the reviewer checks them at the results gate.') + ' You cannot see the rendered picture, so after op=save call op=check: it reports boxes that overlap, sit closer than 24 px, run past the canvas, or edges that cross, in plain coordinates. Fix the coordinates yourself or call op=arrange: it sizes every box from its label exactly the way the panel draws it (CJK counts one em, Latin 0.55 em, width capped at 220), orders each level to reduce crossed edges, lays the card out left-to-right and falls back to top-to-bottom only when that is clearly more legible in the narrow sidebar, grows the canvas and saves the result; then op=check again until it is clean. Node w and h in the card are ignored, because the panel measures the box from the label. Both a card and a node may carry a `description` of up to 120 characters. The card description is the short summary in the chip hover card; the node description shows up to three lines on the box and the full text in its hover card. Keep them summaries: move longer detail into `notes` instead of stretching the hover card.',
+      'Read or update the architecture cards shown in the Research sidebar: the diagrams of this project, stored as JSON under .research/architecture/<id>.json. Show only the model-design computational structure/overview — not implementation module lists, file layout or data-flow details. A project names its own groups, one group per aspect it wants to show (for example model, training or data), and the panel draws one chip row per group; put every card in the group it belongs to. Use op=list to see them, op=get to read one, op=save to create or update, op=check to audit the layout, op=arrange to re-lay it out automatically, op=remove to delete, op=archive to retire one and op=restore to bring it back. A card is a node/edge graph with absolute coordinates, a specific short title shown on its chip and a description shown in the chip hover card, and it already sits in its group row, so do not repeat the group name as a prefix (write Analysis path, not Model: Analysis path); before updating an existing card, read it and pass expectedVersion so a concurrent edit is not overwritten. Tag each node with its role when it is clear: `input` for an external source, `data` for a dataset or preprocessing step, `module` for an ordinary step (the default), `output` for a result, `loss` for an objective, and `note` for an annotation; the kind selects the accent and badge, so leaving every node at module makes the diagram uniform. op=archive retires a card without deleting it, and an archived card is hidden from the panel until op=restore brings it back. Keep 3 to 16 nodes per card and at most 5 active unarchived cards; when more than 3 are active, the tool reminds the team to archive obsolete or superseded cards. The user can select nodes in the sidebar and quote them into the conversation composer; when the point should stay with the card, record it in `notes` with op=save, and read the card before answering it. ' + (liteMode ? 'You own every architecture card in this mode: keep each model design overview card current in its project group with accurate coordinates, descriptions and notes, and have a fresh-context temporary subagent read the relevant cards before a results review.' : 'The designer owns the model design overview card and the builder keeps it faithful to the implementation (implementation wins if they differ); the advisor reads it before a review, and the reviewer checks it at the results gate.') + ' You cannot see the rendered picture, so after op=save call op=check: it reports boxes that overlap, sit closer than 24 px, run past the canvas, or edges that cross, in plain coordinates. Fix the coordinates yourself or call op=arrange: it sizes every box from its label exactly the way the panel draws it (CJK counts one em, Latin 0.55 em, width capped at 220), orders each level to reduce crossed edges, lays the card out left-to-right and falls back to top-to-bottom only when that is clearly more legible in the narrow sidebar, grows the canvas and saves the result; then op=check again until it is clean. Node w and h in the card are ignored, because the panel measures the box from the label. Both a card and a node may carry a `description` of up to 120 characters. The card description is the short summary in the chip hover card; the node description shows up to three lines on the box and the full text in its hover card. Keep them summaries: move longer detail into `notes` instead of stretching the hover card.',
     parameters: {
       type: 'object',
       properties: {
@@ -2926,7 +2928,7 @@ export function apply(ctx, config = {}) {
         id: { type: 'string', description: 'Card id matching [a-z0-9][a-z0-9_-]{0,63}.' },
         card: {
           type: 'object',
-          description: 'Full card for op=save: id, title (a specific short title, under 40 characters, shown on the sidebar chip; the chip already sits in its group row, so do not prefix it with the group name), description (a short summary shown in the chip hover card, up to 120 characters), group (the aspect this card belongs to, up to 24 characters, for example method, implementation, data or training; a project defines its own), kind (an optional color hint: method, model, experiment, pipeline), canvas {width,height}, nodes, edges, and notes. The panel is a narrow column: keep 3 to 8 nodes and short labels (a label wraps to at most two lines), and call op=arrange to place them instead of hand-writing coordinates. Node w and h are ignored because the box is measured from the label. Set each node kind when its role is clear: input for a source, data for a dataset or preprocessing step, module for an ordinary step (the default), output for a result, loss for an objective, note for an annotation. The kind drives the node accent and badge.',
+          description: 'Full card for op=save: id, title (a specific short title, under 40 characters, shown on the sidebar chip; the chip already sits in its group row, so do not prefix it with the group name), description (a short summary shown in the chip hover card, up to 120 characters), group (the aspect this card belongs to, up to 24 characters, for example model, training or data; a project defines its own), kind (an optional color hint: method, model, experiment, pipeline), canvas {width,height}, nodes, edges, and notes. The panel is a narrow column: show only the model-design computational structure/overview, keep 3 to 16 nodes and short labels (a label wraps to at most two lines), and call op=arrange to place them instead of hand-writing coordinates. Node w and h are ignored because the box is measured from the label. Set each node kind when its role is clear: input for a source, data for a dataset or preprocessing step, module for an ordinary step (the default), output for a result, loss for an objective, note for an annotation. The kind drives the node accent and badge.',
           properties: {
             id: { type: 'string', description: 'Card id matching [a-z0-9][a-z0-9_-]{0,63}.' },
             title: { type: 'string', description: 'Short title shown on the sidebar chip; do not prefix it with the group name.' },
@@ -2936,7 +2938,7 @@ export function apply(ctx, config = {}) {
             canvas: { type: 'object', properties: { width: { type: 'number' }, height: { type: 'number' } } },
             nodes: {
               type: 'array',
-              description: 'Diagram nodes. Keep 3 to 8. Label wraps to at most two lines.',
+              description: 'Diagram nodes. Keep 3 to 16. Label wraps to at most two lines.',
               items: {
                 type: 'object',
                 properties: {
@@ -2999,6 +3001,7 @@ export function apply(ctx, config = {}) {
       const workspace = await workspaceOfSession(ctx, exec?.agent?.session?.id, cwd)
       const root = workspaceDirectory(ctx, workspace) ?? cwd
       const op = typeof args.op === 'string' ? args.op : ''
+      const hintAfter = () => architectureArchiveHint(activeArchitectureCount(root))
       if (op === 'list') return listArchitectureCards(root)
       if (op === 'get') {
         const card = readArchitectureCard(root, args.id)
@@ -3015,11 +3018,17 @@ export function apply(ctx, config = {}) {
         return { id, removed: true }
       }
       if (op === 'save') {
-        return saveArchitectureCard(root, args.card, args.expectedVersion)
+        const saved = saveArchitectureCard(root, args.card, args.expectedVersion)
+        if (saved.error !== undefined) return saved
+        const hint = hintAfter()
+        return hint === '' ? saved : { ...saved, archiveHint: hint }
       }
       if (op === 'check') {
         const card = readArchitectureCard(root, args.id)
-        return card === undefined ? { error: `No architecture card "${String(args.id)}".` } : checkArchitectureCard(card)
+        if (card === undefined) return { error: `No architecture card "${String(args.id)}".` }
+        const audit = checkArchitectureCard(card)
+        const hint = hintAfter()
+        return hint === '' ? audit : { ...audit, archiveHint: hint }
       }
       if (op === 'arrange') {
         const card = readArchitectureCard(root, args.id)
@@ -3028,7 +3037,7 @@ export function apply(ctx, config = {}) {
         const saved = saveArchitectureCard(root, { ...card, canvas: arranged.canvas, nodes: arranged.nodes }, card.version)
         if (saved.error !== undefined) return saved
         const audit = checkArchitectureCard(saved)
-        return {
+        const result = {
           ok: audit.ok,
           id: saved.id,
           version: saved.version,
@@ -3038,9 +3047,14 @@ export function apply(ctx, config = {}) {
           edges: audit.edges,
           issues: audit.issues
         }
+        const hint = hintAfter()
+        return hint === '' ? result : { ...result, archiveHint: hint }
       }
       if (op === 'archive' || op === 'restore') {
-        return setArchitectureArchived(root, args.id, op === 'archive')
+        const changed = setArchitectureArchived(root, args.id, op === 'archive')
+        if (changed.error !== undefined) return changed
+        const hint = hintAfter()
+        return hint === '' ? changed : { ...changed, archiveHint: hint }
       }
       return { error: `Unknown op "${op}"; expected list, get, save, check, arrange, remove, archive or restore.` }
     }

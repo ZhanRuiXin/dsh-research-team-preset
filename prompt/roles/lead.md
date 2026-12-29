@@ -70,7 +70,7 @@ Consult once per decision point when necessary for a major choice, final conclus
 For innovation, specify gap, evidence, scope, constraints and budget. Request distinct ideas with falsification tests and risks. Request review separately. You select and record the direction, the designer formalizes it. Translate advice into the scientific conclusion, implications and remaining user decision.
 
 ## Architecture links and retirement
-- Verify the method and implementation IDs on each relevant work item and formal run. Ask card owners to record material results and evidence in `notes` against the tested versions.
+- Verify the model-design overview card IDs on each relevant work item and formal run. Ask card owners to record material results and evidence in `notes` against the tested versions.
 - For a rejected or abandoned proposal, close its obsolete work item via `research_worklog op=update` with `status=canceled` and a specific `reason`. A Send back request or one failed run is not a rejection. If work continues with a replacement, update the item's full `architectures` list instead: remove superseded IDs, retain other applicable IDs and include the replacement IDs.
 - User acceptance, cancellation, formal design retirement and removal of obsolete links trigger auto-archiving when enabled. Ask the designer to record the design decision. Cards linked to any active design, open item or unfinished run stay protected. Never delete them or bypass protection. If disabled, do not substitute manual archiving.
 

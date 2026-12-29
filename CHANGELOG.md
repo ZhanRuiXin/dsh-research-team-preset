@@ -1,6 +1,14 @@
 # Changelog
 
-All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.6.2.
+All notable changes to Research Team Mode are documented here. The project uses semantic versioning. The plugin is published on npm as `dsh-research-team-preset`; the current release is 0.6.3.
+
+## 0.6.3 — 2026-12-30
+
+- Compatible with DSH 0.4.1-alpha.1: both Research Mode and Research Team Mode now mount Agent Mode's native tools, and the bundle declares the host range `^0.4.1-alpha.1`. DSH 0.4.1 keeps Agent Mode as the only visible native mode, while Research Mode and Research Team Mode remain separate bundle presets. Restart DSH after upgrading to load the new preset rows.
+- Both presets mount the official `@deepseek-ai/dsh-tool-cua` with `exposedTool: cua` (the `cua` tool, and `tools.cua` in PTC), `@deepseek-ai/dsh-tool-cordis`, `@deepseek-ai/dsh-tool-document`, and the built-in DSH skills directory through `skill-filesystem`; the `tool-subagent` spawn provider enables `modelDiscovery`. CUA needs the native Computer Use capability of the host: without it, the official CUA row withdraws its tool and skill.
+- The shared prompt and the Research Mode prompt now bind CUA to `tools.cua` and the `computer-use` skill, matching Agent Mode's binding, instead of the older `cua_run_code` program.
+- Architecture cards now show only the model design's computational structure/overview, not implementation module lists, file layout or data-flow details. The designer owns that overview; the builder keeps it faithful to the implementation and keeps no separate implementation card. Prompt and tool guidance keeps 3–16 nodes per card (the hard cap of 200 nodes stays in place) and at most 5 active unarchived cards, directing teams to archive obsolete or superseded cards once more than 3 are active.
+- Creating a sixth active card or restoring an archived card while 5 are active is refused with an error that asks to archive one first. Archiving is always allowed, updating an existing card (including an archived one) is allowed, and legacy workspaces above 5 active cards may update existing cards but cannot add or restore one. When more than 3 cards are active, `research_architecture` list/save/check/arrange/archive/restore outputs carry the archive reminder without persisting it in the card.
 
 ## 0.6.2 — 2026-12-29
 
